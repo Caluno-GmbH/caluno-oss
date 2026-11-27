@@ -1,0 +1,31 @@
+import { getTranslations } from 'next-intl/server';
+import { formatAddress } from '@/domain/org-unit/format-address';
+import { createShift } from '@/domain/shift/actions';
+import { ShiftForm } from '@/domain/shift/components/shift-form';
+import { EeSlot } from '@/edition/enterprise-slot';
+import { getDataClient } from '@/lib/data-client';
+
+interface CreateShiftPageProps {
+  params: Promise<{ orgUId: string; locale: string }>;
+}
+
+export default async function CreateShiftPage({
+  params,
+}: CreateShiftPageProps) {
+  const { orgUId, locale } = await params;
+  const t = await getTranslations({ locale, namespace: 'Shift.sheet' });
+  const data = await getDataClient({ orgUId });
+  const unit = await data.organizationUnit.findById(orgUId);
+
+  return (
+    <ShiftForm
+      reimbursementSlot={<EeSlot ee="shift-reimbursement-field" />}
+      title={t('createTitle')}
+      description={t('createDescription')}
+      orgUId={orgUId}
+      mutate={createShift.bind(null, orgUId)}
+      defaultLocation={formatAddress(unit)}
+      redirectToInviteOnCreate
+    />
+  );
+}

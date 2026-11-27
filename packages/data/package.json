@@ -1,0 +1,45 @@
+{
+  "name": "@repo/data",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.ts",
+    "./ee": "./src/ee/index.ts"
+  },
+  "scripts": {
+    "codegen": "graphql-codegen",
+    "codegen:watch": "graphql-codegen --watch",
+    "check-types": "tsc --noEmit",
+    "postinstall": "bun run codegen"
+  },
+  "dependencies": {
+    "better-auth": "1.7.28",
+    "date-fns": "^4.4.0",
+    "graphql": "^16.14.2",
+    "graphql-request": "^7.4.0",
+    "js-cookie": "^3.0.8"
+  },
+  "devDependencies": {
+    "@graphql-codegen/cli": "^8.0.0",
+    "@graphql-codegen/typescript": "^7.0.1",
+    "@graphql-codegen/typescript-graphql-request": "^8.0.2",
+    "@graphql-codegen/typescript-operations": "^7.0.2",
+    "@repo/typescript-config": "*",
+    "@tanstack/react-query": "^5.108.2",
+    "@tanstack/react-query-devtools": "^5.107.1",
+    "@types/bun": "^1.4.5",
+    "@types/js-cookie": "^3.0.6",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "typescript": "^6.0.3"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
+}

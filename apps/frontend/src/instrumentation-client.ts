@@ -1,0 +1,40 @@
+import {
+  buildBaseOptions,
+  TRACE_PROPAGATION_TARGETS,
+} from '@repo/observability';
+import * as Sentry from '@sentry/nextjs';
+import { installTranslationDomGuard } from '@/lib/translation-dom-guard';
+
+const replayEnabled = process.env.NEXT_PUBLIC_SENTRY_REPLAY_ENABLED === 'true';
+
+Sentry.init({
+  ...buildBaseOptions({
+    dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+    tracesSampleRateOverride: process.env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE,
+  }),
+  // Same-origin tunnel (app/sentry-tunnel): gets past ad blockers and keeps
+  // the visitor's IP out of what is forwarded to the Relay.
+  tunnel: '/sentry-tunnel',
+  tracePropagationTargets: TRACE_PROPAGATION_TARGETS,
+  integrations: [
+    ...(replayEnabled
+      ? [
+          Sentry.replayIntegration({
+            maskAllText: true,
+            maskAllInputs: true,
+            blockAllMedia: true,
+          }),
+        ]
+      : []),
+  ],
+  // Only sampled when replay is enabled above; safe defaults otherwise.
+  replaysSessionSampleRate: 0.1,
+  replaysOnErrorSampleRate: 1.0,
+});
+
+// Must run before React hydrates: keeps browser translation (e.g. Chrome
+// Translate) from crashing React DOM commits with NotFoundError.
+installTranslationDomGuard();
+
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

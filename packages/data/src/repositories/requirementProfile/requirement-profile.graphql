@@ -1,0 +1,18 @@
+query GetAdminUserProfile($userId: String!) {
+  user(id: $userId) {
+    id
+    email
+    firstname
+    lastname
+    preferredName
+    gender
+    phone
+    street
+    zip
+    city
+    birthdate
+    iban
+    accountHolder
+    bic
+  }
+}

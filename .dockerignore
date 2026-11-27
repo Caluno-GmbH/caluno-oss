@@ -1,0 +1,14 @@
+# Patterns without `**/` only match at the context root, so nested workspaces
+# (apps/*, packages/*) would otherwise leak host node_modules, build output and
+# .env files into the image.
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/build
+**/coverage
+.git
+**/.env
+**/.env.local
+**/*.log
+**/.DS_Store

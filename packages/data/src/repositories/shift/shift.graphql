@@ -1,0 +1,664 @@
+query GetShift($id: String!) {
+  shift(id: $id) {
+    id
+    title
+    slug
+    instructions
+    location
+    imageUrl
+    visibility
+    joinRequiresApproval
+    createdAt
+    maxVolunteers
+    minVolunteers
+    rrule
+    originalStartsAt
+    durationMinutes
+    organizationUnitId
+    requiredFormsCount
+    requiredForms {
+      ...RequiredFormRefFields
+    }
+    organizationUnit {
+      id
+      name
+      logoUrl
+      myMembershipState
+      requiredForms {
+        ...RequiredFormRefFields
+      }
+      organization {
+        id
+        name
+      }
+    }
+    createdBy {
+      id
+      name
+      image
+    }
+    event {
+      id
+      title
+      coverImageUrl
+    }
+  }
+}
+
+query GetShifts(
+  $limit: Int!
+  $offset: Int!
+  $sort: ShiftSortField
+  $order: SortOrder
+  $search: String
+  $dateFrom: DateTime
+  $dateTo: DateTime
+  $location: String
+  $visibility: ShiftVisibility
+  $fill: ShiftFillFilter
+) {
+  shifts(
+    limit: $limit
+    offset: $offset
+    sort: $sort
+    order: $order
+    search: $search
+    dateFrom: $dateFrom
+    dateTo: $dateTo
+    location: $location
+    visibility: $visibility
+    fill: $fill
+  ) {
+    items {
+      id
+      title
+      rrule
+      originalStartsAt
+      durationMinutes
+      visibility
+      location
+      maxVolunteers
+      minVolunteers
+      instances {
+        id
+        actualStartsAt
+        actualEndsAt
+        isCancelled
+        overrideLocation
+        overrideMinVolunteers
+        overrideMaxVolunteers
+        filledCount
+        pendingCount
+      }
+      createdBy {
+        id
+        name
+        email
+      }
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+query GetShiftLocations {
+  shiftLocations
+}
+
+query GetShiftCount {
+  shiftCount
+}
+
+query GetEventShifts($eventId: ID!, $limit: Int!, $offset: Int!) {
+  eventShifts(eventId: $eventId, limit: $limit, offset: $offset) {
+    items {
+      id
+      title
+      rrule
+      originalStartsAt
+      durationMinutes
+      visibility
+      maxVolunteers
+      minVolunteers
+      requiredFormsCount
+      createdBy {
+        id
+        name
+        email
+      }
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+query GetShiftInstancesByMasterIds($masterIds: [ID!]!) {
+  shiftInstancesByMasterIds(masterIds: $masterIds) {
+    masterId
+    instances {
+      id
+      masterId
+    }
+  }
+}
+
+mutation CreateShift($input: CreateShiftInput!) {
+  createShift(input: $input) {
+    id
+  }
+}
+
+mutation UpdateShift($id: String!, $input: UpdateShiftInput!) {
+  updateShift(id: $id, input: $input) {
+    id
+  }
+}
+
+mutation DuplicateShift($id: String!, $input: DuplicateShiftInput!) {
+  duplicateShift(id: $id, input: $input) {
+    id
+  }
+}
+
+mutation DeleteShift($id: String!) {
+  deleteShift(id: $id) {
+    id
+  }
+}
+
+mutation SetShiftRequiredForms($shiftId: ID!, $formIds: [String!]!) {
+  setShiftRequiredForms(shiftId: $shiftId, formIds: $formIds) {
+    ...RequiredFormRefFields
+  }
+}
+
+mutation SetShiftInstanceRequiredForms($instanceId: ID!, $formIds: [String!]!) {
+  setShiftInstanceRequiredForms(instanceId: $instanceId, formIds: $formIds) {
+    ...RequiredFormRefFields
+  }
+}
+
+mutation UpdateMembersForShiftInstance(
+  $instanceId: String!
+  $memberIds: [String!]!
+  $inviteToAllInstances: Boolean
+) {
+  updateMembersForShiftInstance(
+    instanceId: $instanceId
+    memberIds: $memberIds
+    inviteToAllInstances: $inviteToAllInstances
+  ) {
+    id
+  }
+}
+
+mutation UpdateShiftInstance(
+  $instanceId: String!
+  $input: UpdateShiftInstanceInput!
+  $applyToAllFuture: Boolean
+) {
+  updateShiftInstance(
+    instanceId: $instanceId
+    input: $input
+    applyToAllFuture: $applyToAllFuture
+  ) {
+    id
+  }
+}
+
+mutation DeleteShiftInstance($id: String!, $applyToAllFuture: Boolean) {
+  deleteShiftInstance(id: $id, applyToAllFuture: $applyToAllFuture) {
+    id
+    isCancelled
+  }
+}
+
+mutation UpdateShiftInstanceApproval(
+  $id: String!
+  $joinRequiresApproval: Boolean!
+  $applyToAllFuture: Boolean
+) {
+  updateShiftInstanceApproval(
+    id: $id
+    joinRequiresApproval: $joinRequiresApproval
+    applyToAllFuture: $applyToAllFuture
+  ) {
+    id
+    overrideJoinRequiresApproval
+    master {
+      id
+      joinRequiresApproval
+    }
+  }
+}
+
+mutation UpdateShiftInstanceVolunteers(
+  $instanceId: String!
+  $memberIds: [String!]!
+) {
+  updateMembersForShiftInstance(
+    instanceId: $instanceId
+    memberIds: $memberIds
+  ) {
+    id
+  }
+}
+
+mutation UpdateShiftInstanceInviteStatus(
+  $instanceId: String!
+  $status: ShiftInviteStatus!
+  $userId: String
+) {
+  updateShiftInstanceInviteStatus(
+    instanceId: $instanceId
+    status: $status
+    userId: $userId
+  ) {
+    status
+    userId
+  }
+}
+
+mutation SendShiftInstanceCallOut($instanceId: String!) {
+  sendShiftInstanceCallOut(instanceId: $instanceId) {
+    recipientCount
+    sentToManagerFallback
+  }
+}
+
+mutation RemindShiftInstanceInvite($instanceId: String!, $userId: String!) {
+  remindShiftInstanceInvite(instanceId: $instanceId, userId: $userId)
+}
+
+query GetShiftInstanceCallOutSummary($id: ID!) {
+  shiftInstance(id: $id) {
+    id
+    lastCallOut {
+      sentAt
+      recipientCount
+      source
+      sentBy {
+        id
+        name
+        image
+      }
+    }
+  }
+}
+
+query GetShiftInstanceCallOutHistory($id: ID!) {
+  shiftInstance(id: $id) {
+    id
+    callOuts {
+      sentAt
+      recipientCount
+      source
+      sentBy {
+        id
+        name
+        image
+      }
+    }
+  }
+}
+
+mutation JoinShiftInstance($instanceId: String!) {
+  joinShiftInstance(instanceId: $instanceId) {
+    status
+    shiftInstance {
+      id
+      myInviteStatus
+      actualStartsAt
+      actualEndsAt
+      overrideTitle
+      overrideInstructions
+      overrideLocation
+      overrideMaxVolunteers
+      isException
+      isCancelled
+      occurrenceIndex
+      master {
+        id
+        title
+      }
+    }
+    membershipRequestId
+    requiredForms {
+      ...RequiredFormWithStatusFields
+    }
+  }
+}
+
+query GetShiftVolunteers($instanceId: ID!, $statuses: [ShiftInviteStatus!]) {
+  shiftVolunteers(instanceId: $instanceId, statuses: $statuses) {
+    id
+    name
+    email
+    image
+  }
+}
+
+query GetActiveShiftInstances($userId: String!) {
+  activeShiftInstances {
+    id
+    actualStartsAt
+    actualEndsAt
+    overrideTitle
+    invite(userId: $userId) {
+      status
+    }
+    master {
+      id
+      title
+      location
+      instructions
+      visibility
+      maxVolunteers
+    }
+  }
+}
+
+query GetShiftInstances($shiftId: ID!) {
+  shiftInstances(shiftId: $shiftId) {
+    id
+    actualStartsAt
+    actualEndsAt
+    overrideTitle
+    isCancelled
+  }
+}
+
+query GetShiftInstance($id: ID!) {
+  shiftInstance(id: $id) {
+    id
+    actualStartsAt
+    actualEndsAt
+    overrideTitle
+    overrideLocation
+    overrideInstructions
+    overrideMaxVolunteers
+    overrideMinVolunteers
+    overrideJoinRequiresApproval
+    isCancelled
+    filledCount
+    spotsLeft
+    requiredFormsCount
+    requiredForms {
+      ...RequiredFormRefFields
+    }
+    master {
+      id
+      title
+      location
+      instructions
+      minVolunteers
+      maxVolunteers
+      joinRequiresApproval
+      visibility
+      rrule
+      createdAt
+      imageUrl
+      createdBy {
+        id
+        name
+        image
+      }
+    }
+    invites {
+      status
+      remindedAt
+      user {
+        id
+        name
+        email
+        image
+        checkInId
+      }
+    }
+    timeEntries {
+      id
+      status
+      startedAt
+      endedAt
+      volunteer {
+        id
+      }
+    }
+  }
+}
+
+query GetWeeklyShifts(
+  $startsAfter: DateTime!
+  $endsBefore: DateTime!
+  $eventId: ID
+) {
+  weeklyShifts(
+    startsAfter: $startsAfter
+    endsBefore: $endsBefore
+    eventId: $eventId
+  ) {
+    id
+    overrideTitle
+    actualStartsAt
+    actualEndsAt
+    isCancelled
+    overrideMinVolunteers
+    overrideMaxVolunteers
+    master {
+      id
+      title
+      minVolunteers
+      maxVolunteers
+      visibility
+      rrule
+    }
+    volunteers {
+      id
+      name
+    }
+    invites {
+      status
+      user {
+        id
+        name
+        email
+        image
+      }
+    }
+  }
+}
+
+fragment PublicShiftDetailInstanceFields on ShiftInstance {
+  id
+  actualStartsAt
+  actualEndsAt
+  overrideTitle
+  overrideMaxVolunteers
+  overrideJoinRequiresApproval
+  filledCount
+  spotsLeft
+  myInviteStatus
+  isIntendingToJoin
+  requiredFormsCount
+  requiredForms {
+    ...RequiredFormRefFields
+  }
+}
+
+query GetPublicShiftInstances($shiftId: ID!) {
+  publicShiftInstances(shiftId: $shiftId) {
+    ...PublicShiftDetailInstanceFields
+  }
+}
+
+query GetPublicShiftInstance($id: ID!) {
+  publicShiftInstance(id: $id) {
+    ...PublicShiftDetailInstanceFields
+  }
+}
+
+fragment VolunteerHomeShiftInstance on ShiftInstance {
+  id
+  overrideTitle
+  actualStartsAt
+  actualEndsAt
+  isCheckedIn
+  filledCount
+  spotsLeft
+  myInviteStatus
+  myInvitedAt
+  isIntendingToJoin
+  master {
+    id
+    title
+    location
+    rrule
+    maxVolunteers
+    organizationUnit {
+      id
+      name
+      logoUrl
+    }
+    event {
+      id
+      title
+      coverImageUrl
+    }
+  }
+}
+
+query GetMyShiftInstances(
+  $includePast: Boolean = false
+  $startsAfter: DateTime
+  $endsBefore: DateTime
+  $limit: Int = 15
+  $offset: Int = 0
+  $order: SortOrder = ASC
+  $statuses: [ShiftInviteStatus!]
+  $includeIntended: Boolean = false
+) {
+  myShiftInstances(
+    includePast: $includePast
+    startsAfter: $startsAfter
+    endsBefore: $endsBefore
+    limit: $limit
+    offset: $offset
+    order: $order
+    statuses: $statuses
+    includeIntended: $includeIntended
+  ) {
+    items {
+      ...VolunteerHomeShiftInstance
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+query GetAvailableShiftInstances(
+  $startsAfter: DateTime
+  $endsBefore: DateTime
+  $organizationUnitIds: [ID!]
+  $limit: Int = 15
+  $offset: Int = 0
+) {
+  availableShiftInstances(
+    startsAfter: $startsAfter
+    endsBefore: $endsBefore
+    organizationUnitIds: $organizationUnitIds
+    limit: $limit
+    offset: $offset
+  ) {
+    items {
+      ...VolunteerHomeShiftInstance
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+query GetAvailableShiftInstanceDayCounts(
+  $startsAfter: DateTime
+  $endsBefore: DateTime
+  $organizationUnitIds: [ID!]
+  $excludeIntended: Boolean = false
+) {
+  availableShiftInstanceDayCounts(
+    startsAfter: $startsAfter
+    endsBefore: $endsBefore
+    organizationUnitIds: $organizationUnitIds
+    excludeIntended: $excludeIntended
+  ) {
+    date
+    count
+  }
+}
+
+mutation CheckIn($shiftInstanceId: ID!) {
+  checkIn(shiftInstanceId: $shiftInstanceId) {
+    id
+  }
+}
+
+mutation CheckOut($shiftInstanceId: ID!) {
+  checkOut(shiftInstanceId: $shiftInstanceId) {
+    id
+  }
+}
+
+query GetCheckInShiftInstances(
+  $startsAfter: DateTime!
+  $endsBefore: DateTime!
+) {
+  checkInShiftInstances(startsAfter: $startsAfter, endsBefore: $endsBefore) {
+    id
+    actualStartsAt
+    actualEndsAt
+    overrideTitle
+    master {
+      id
+      title
+    }
+  }
+}
+
+query GetCheckInShifts($search: String) {
+  checkInShifts(search: $search) {
+    id
+    title
+  }
+}
+
+mutation CheckInAddToShiftInstance(
+  $checkInId: String!
+  $shiftInstanceId: ID!
+  $allowOverCapacity: Boolean! = false
+) {
+  checkInAddToShiftInstance(
+    checkInId: $checkInId
+    shiftInstanceId: $shiftInstanceId
+    allowOverCapacity: $allowOverCapacity
+  ) {
+    id
+  }
+}
+
+query GetEventShiftInstanceStarts($eventId: ID!) {
+  eventShiftInstanceStarts(eventId: $eventId)
+}

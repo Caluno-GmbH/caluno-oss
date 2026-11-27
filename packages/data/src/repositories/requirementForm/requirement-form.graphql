@@ -1,0 +1,670 @@
+query GetFormBlock($id: String!) {
+  formBlock(id: $id) {
+    id
+    organizationId
+    title
+    description
+    icon
+    isEditable
+    createdBy
+    updatedBy
+    createdAt
+    updatedAt
+    fields {
+      id
+      blockId
+      type
+      label
+      placeholder
+      description
+      required
+      lockType
+      profileKey
+      options
+      documents {
+        fileId
+        filename
+        downloadUrl
+      }
+      documentLabel
+      minAge
+      fieldOrder
+      createdAt
+      updatedAt
+    }
+  }
+}
+
+query GetFormBlocks($organizationId: String!, $limit: Int!, $offset: Int!) {
+  formBlocks(organizationId: $organizationId, limit: $limit, offset: $offset) {
+    items {
+      id
+      organizationId
+      title
+      description
+      icon
+      isEditable
+      createdBy
+      updatedBy
+      createdAt
+      updatedAt
+      fields {
+        id
+        blockId
+        type
+        label
+        placeholder
+        description
+        required
+        lockType
+        profileKey
+        options
+        documents {
+          fileId
+          filename
+          downloadUrl
+        }
+        documentLabel
+        minAge
+        fieldOrder
+        createdAt
+        updatedAt
+      }
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+mutation CreateFormBlock($input: CreateFormBlockInput!) {
+  createFormBlock(input: $input) {
+    id
+    organizationId
+    title
+    description
+    icon
+    isEditable
+    createdBy
+    updatedBy
+    createdAt
+    updatedAt
+    fields {
+      id
+      blockId
+      type
+      label
+      placeholder
+      description
+      required
+      lockType
+      profileKey
+      options
+      documents {
+        fileId
+        filename
+        downloadUrl
+      }
+      documentLabel
+      minAge
+      fieldOrder
+      createdAt
+      updatedAt
+    }
+  }
+}
+
+mutation UpdateFormBlock($id: String!, $input: UpdateFormBlockInput!) {
+  updateFormBlock(id: $id, input: $input) {
+    id
+    organizationId
+    title
+    description
+    icon
+    isEditable
+    createdBy
+    updatedBy
+    createdAt
+    updatedAt
+    fields {
+      id
+      blockId
+      type
+      label
+      placeholder
+      description
+      required
+      lockType
+      profileKey
+      options
+      documents {
+        fileId
+        filename
+        downloadUrl
+      }
+      documentLabel
+      minAge
+      fieldOrder
+      createdAt
+      updatedAt
+    }
+  }
+}
+
+mutation DeleteFormBlock($id: String!) {
+  deleteFormBlock(id: $id) {
+    id
+  }
+}
+
+mutation CreateFormBlockField(
+  $blockId: String!
+  $input: CreateFormBlockFieldInput!
+) {
+  createFormBlockField(blockId: $blockId, input: $input) {
+    id
+    organizationId
+    title
+    description
+    icon
+    isEditable
+    createdBy
+    updatedBy
+    createdAt
+    updatedAt
+    fields {
+      id
+      blockId
+      type
+      label
+      placeholder
+      description
+      required
+      lockType
+      profileKey
+      options
+      documents {
+        fileId
+        filename
+        downloadUrl
+      }
+      documentLabel
+      minAge
+      fieldOrder
+      createdAt
+      updatedAt
+    }
+  }
+}
+
+mutation UpdateFormBlockField(
+  $fieldId: String!
+  $input: UpdateFormBlockFieldInput!
+) {
+  updateFormBlockField(fieldId: $fieldId, input: $input) {
+    id
+    organizationId
+    title
+    description
+    icon
+    isEditable
+    createdBy
+    updatedBy
+    createdAt
+    updatedAt
+    fields {
+      id
+      blockId
+      type
+      label
+      placeholder
+      description
+      required
+      lockType
+      profileKey
+      options
+      documents {
+        fileId
+        filename
+        downloadUrl
+      }
+      documentLabel
+      minAge
+      fieldOrder
+      createdAt
+      updatedAt
+    }
+  }
+}
+
+mutation DeleteFormBlockField($fieldId: String!) {
+  deleteFormBlockField(fieldId: $fieldId) {
+    id
+    organizationId
+    title
+    description
+    icon
+    isEditable
+    createdBy
+    updatedBy
+    createdAt
+    updatedAt
+    fields {
+      id
+      blockId
+      type
+      label
+      placeholder
+      description
+      required
+      lockType
+      profileKey
+      options
+      documents {
+        fileId
+        filename
+        downloadUrl
+      }
+      documentLabel
+      minAge
+      fieldOrder
+      createdAt
+      updatedAt
+    }
+  }
+}
+
+query GetRequirementForm($id: String!) {
+  requirementForm(id: $id) {
+    id
+    organizationId
+    organizationUnitId
+    slug
+    name
+    description
+    shareToken
+    submissionCount
+    createdBy
+    updatedBy
+    createdAt
+    updatedAt
+    blockRefs {
+      id
+      formId
+      blockId
+      fieldOrder
+      createdAt
+      updatedAt
+      block {
+        id
+        organizationId
+        title
+        description
+        icon
+        isEditable
+        createdBy
+        updatedBy
+        createdAt
+        updatedAt
+        fields {
+          id
+          blockId
+          type
+          label
+          placeholder
+          description
+          required
+          lockType
+          profileKey
+          options
+          documents {
+            fileId
+            filename
+            downloadUrl
+          }
+          documentLabel
+          minAge
+          fieldOrder
+          createdAt
+          updatedAt
+        }
+      }
+    }
+  }
+}
+
+query GetRequirementFormByShareToken($token: String!) {
+  requirementFormByShareToken(token: $token) {
+    id
+    organizationUnitId
+    name
+    description
+    blockRefs {
+      id
+      formId
+      blockId
+      fieldOrder
+      block {
+        id
+        title
+        description
+        icon
+        fields {
+          id
+          blockId
+          type
+          label
+          placeholder
+          description
+          required
+          profileKey
+          options
+          documents {
+            fileId
+            filename
+            downloadUrl
+          }
+          documentLabel
+        }
+      }
+    }
+  }
+}
+
+query GetRequirementForms(
+  $organizationId: String!
+  $limit: Int!
+  $offset: Int!
+) {
+  requirementForms(
+    organizationId: $organizationId
+    limit: $limit
+    offset: $offset
+  ) {
+    items {
+      id
+      organizationId
+      organizationUnitId
+      slug
+      name
+      description
+      shareToken
+      submissionCount
+      createdBy
+      updatedBy
+      createdAt
+      updatedAt
+      blockRefs {
+        id
+        formId
+        blockId
+        fieldOrder
+        createdAt
+        updatedAt
+        block {
+          id
+          organizationId
+          title
+          description
+          icon
+          isEditable
+          createdBy
+          updatedBy
+          createdAt
+          updatedAt
+        }
+      }
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+mutation CreateRequirementForm($input: CreateRequirementFormInput!) {
+  createRequirementForm(input: $input) {
+    id
+    organizationId
+    organizationUnitId
+    slug
+    name
+    description
+    shareToken
+    submissionCount
+    createdAt
+    updatedAt
+  }
+}
+
+mutation UpdateRequirementForm(
+  $id: String!
+  $input: UpdateRequirementFormInput!
+) {
+  updateRequirementForm(id: $id, input: $input) {
+    id
+    organizationId
+    organizationUnitId
+    slug
+    name
+    description
+    shareToken
+    submissionCount
+    updatedAt
+  }
+}
+
+mutation DeleteRequirementForm($id: String!) {
+  deleteRequirementForm(id: $id) {
+    id
+  }
+}
+
+query GetRequirementFormDeleteImpact($id: String!) {
+  requirementFormDeleteImpact(id: $id) {
+    submissionCount
+    attachments {
+      targetType
+      targetId
+      name
+    }
+  }
+}
+
+mutation RegenerateFormShareToken($id: String!) {
+  regenerateFormShareToken(id: $id) {
+    id
+    shareToken
+  }
+}
+
+mutation SubmitForm(
+  $token: String!
+  $organizationUnitId: ID!
+  $input: SubmitFormInput!
+) {
+  submitForm(
+    token: $token
+    organizationUnitId: $organizationUnitId
+    input: $input
+  ) {
+    id
+    formId
+    userId
+    submittedAt
+  }
+}
+
+mutation SubmitRequiredForm(
+  $targetType: RequiredFormTargetType!
+  $targetId: String!
+  $formId: String!
+  $input: SubmitFormInput!
+) {
+  submitRequiredForm(
+    targetType: $targetType
+    targetId: $targetId
+    formId: $formId
+    input: $input
+  ) {
+    id
+    formId
+    userId
+    submittedAt
+  }
+}
+
+query GetMyFormSubmissionByToken($token: String!, $organizationUnitId: ID!) {
+  myFormSubmissionByToken(
+    token: $token
+    organizationUnitId: $organizationUnitId
+  ) {
+    id
+    formId
+    userId
+    organizationUnitId
+    submittedAt
+  }
+}
+
+query GetMyStoredFormFieldValues($organizationUnitId: ID!) {
+  myStoredFormFieldValues(organizationUnitId: $organizationUnitId) {
+    fieldId
+    value
+  }
+}
+
+query GetMyFormSubmissions($organizationUnitId: ID!) {
+  myFormSubmissions(organizationUnitId: $organizationUnitId) {
+    id
+    submittedAt
+    form {
+      id
+      name
+      description
+      shareToken
+    }
+  }
+}
+
+query GetFormSubmissionsByMembershipRequest($membershipRequestId: String!) {
+  formSubmissionsByMembershipRequest(
+    membershipRequestId: $membershipRequestId
+  ) {
+    id
+    submittedAt
+    form {
+      id
+      name
+    }
+  }
+}
+
+query GetFormSubmissionsForVolunteer($userId: String!) {
+  formSubmissionsForVolunteer(userId: $userId) {
+    id
+    submittedAt
+    form {
+      id
+      name
+    }
+  }
+}
+
+query GetAdminFormSubmission($id: String!) {
+  adminVolunteerSubmission(id: $id) {
+    id
+    submittedAt
+    user {
+      id
+      name
+      email
+      checkInId
+    }
+    form {
+      id
+      name
+      blockRefs {
+        fieldOrder
+        block {
+          id
+          fields {
+            id
+            label
+            type
+            profileKey
+            options
+          }
+        }
+      }
+    }
+    values {
+      fieldId
+      value
+    }
+  }
+}
+
+query GetFormSubmissionsByForm($formId: String!, $limit: Int!, $offset: Int!) {
+  formSubmissionsByForm(formId: $formId, limit: $limit, offset: $offset) {
+    items {
+      id
+      submittedAt
+      user {
+        id
+        name
+        email
+        checkInId
+        image
+      }
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+query MyRequiredOrgUnitForms($organizationUnitId: ID!) {
+  myRequiredOrgUnitForms(organizationUnitId: $organizationUnitId) {
+    id
+    name
+    description
+    shareToken
+  }
+}
+
+query MyFormSubmission($id: ID!) {
+  myFormSubmission(id: $id) {
+    id
+    submittedAt
+    form {
+      id
+      name
+      blockRefs {
+        fieldOrder
+        block {
+          id
+          fields {
+            id
+            label
+            type
+            profileKey
+            options
+          }
+        }
+      }
+    }
+    values {
+      fieldId
+      value
+    }
+  }
+}

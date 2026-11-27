@@ -1,0 +1,188 @@
+import { formatRrulePattern } from '@repo/data';
+import { Badge, Card, CardContent } from '@repo/ui';
+import {
+  Calendar,
+  CalendarFold,
+  CalendarSync,
+  Clock,
+  Clock10Icon,
+  FileText,
+  Inbox,
+  LockKeyholeOpen,
+  MapPin,
+  User,
+} from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
+import { DetailCoverImage } from '@/components/detail-entity-image';
+import { UserCard } from '@/components/user-card';
+import { ShiftRequiredFormsPopover } from '@/domain/shift/components/shift-required-forms-popover';
+import {
+  getApprovalConfig,
+  getVisibilityConfig,
+} from '@/domain/shift/lib/shift-badge-config';
+import { parseShiftListQuery } from '@/domain/shift/routes';
+import { getDataClient } from '@/lib/data-client';
+import { getFormatting } from '@/lib/formatting/formatting-server';
+import { requireFound } from '@/lib/require-found';
+import { ShiftViewActionBar } from './shift-view-action-bar';
+
+interface ShiftViewPageProps {
+  params: Promise<{ orgUId: string; shiftId: string }>;
+  searchParams: Promise<{
+    view?: string;
+    week?: string;
+    page?: string;
+  }>;
+}
+
+export default async function ShiftViewPage({
+  params,
+  searchParams,
+}: ShiftViewPageProps) {
+  const { orgUId, shiftId } = await params;
+  const returnQuery = parseShiftListQuery(await searchParams);
+
+  const t = await getTranslations('Shift');
+  const data = await getDataClient({ orgUId });
+  const { formatDateTime, formatDate, formatTimeRange } = await getFormatting();
+  const visibilityConfig = getVisibilityConfig(t);
+  const shift = await requireFound(() => data.shift.findById(shiftId));
+
+  const approvalConfig = getApprovalConfig(t, shift.joinRequiresApproval);
+
+  const startsAt = new Date(shift.originalStartsAt);
+  const endsAt = new Date(startsAt.getTime() + shift.durationMinutes * 60000);
+  const isFinished = new Date() > endsAt;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="page-title line-clamp-2">{shift.title}</h1>
+          <p className="text-muted-foreground mt-1">{t('page.subtitle')}</p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <ShiftRequiredFormsPopover orgUId={orgUId} shiftId={shiftId} />
+          <ShiftViewActionBar
+            id={shiftId}
+            organizationUnitId={orgUId}
+            size="sm"
+            returnQuery={returnQuery}
+          />
+        </div>
+      </div>
+
+      {shift.imageUrl ? (
+        <DetailCoverImage
+          src={shift.imageUrl}
+          alt={t('detail.imageAlt', { title: shift.title })}
+        />
+      ) : null}
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="md:col-span-2 space-y-6">
+          <Card>
+            <CardContent>
+              <ul className="space-y-4">
+                <li className="flex gap-2">
+                  <Calendar className="text-muted-foreground shrink-0" />
+                  <span>{formatDate(startsAt)}</span>
+                </li>
+                <li className="flex gap-2">
+                  <Clock10Icon className="text-muted-foreground shrink-0" />
+                  <span>{formatTimeRange(startsAt, endsAt)}</span>
+                </li>
+                <li className="flex gap-2">
+                  <CalendarSync className="text-muted-foreground shrink-0" />
+                  <span>{formatRrulePattern(shift.rrule)}</span>
+                </li>
+                {shift.location && (
+                  <li className="flex gap-2">
+                    <MapPin className="text-muted-foreground shrink-0" />
+                    <span>{shift.location}</span>
+                  </li>
+                )}
+                {shift.instructions && (
+                  <li className="flex gap-2">
+                    <FileText className="text-muted-foreground shrink-0" />
+                    <p className="whitespace-pre-wrap break-words min-w-0">
+                      {shift.instructions}
+                    </p>
+                  </li>
+                )}
+              </ul>
+            </CardContent>
+          </Card>
+        </div>
+
+        <aside>
+          <Card>
+            <CardContent>
+              <dl className="space-y-4">
+                <div>
+                  <dt className="text-muted-foreground mb-2 flex gap-2 items-center">
+                    <LockKeyholeOpen className="size-4 shrink-0" />{' '}
+                    {t('detail.visibilityLabel')}
+                  </dt>
+                  <dd className="ml-6">
+                    <Badge variant={visibilityConfig[shift.visibility].variant}>
+                      {visibilityConfig[shift.visibility].label}
+                    </Badge>
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="text-muted-foreground mb-2 flex gap-2 items-center">
+                    <Inbox className="size-4 shrink-0" />{' '}
+                    {t('detail.approvalLabel')}
+                  </dt>
+                  <dd className="ml-6">
+                    <Badge variant={approvalConfig.variant}>
+                      {approvalConfig.label}
+                    </Badge>
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="text-muted-foreground mb-2 flex gap-2 items-center">
+                    <CalendarFold className="size-4 shrink-0" />{' '}
+                    {t('detail.statusLabel')}
+                  </dt>
+                  <dd className="ml-6">
+                    {isFinished ? (
+                      <Badge variant="neutral">{t('status.finished')}</Badge>
+                    ) : (
+                      <Badge variant="success">{t('status.active')}</Badge>
+                    )}
+                  </dd>
+                </div>
+
+                {shift.createdBy && (
+                  <div>
+                    <dt className="text-muted-foreground mb-2 flex gap-2 items-center">
+                      <User className="size-4 shrink-0" />{' '}
+                      {t('detail.createdByLabel')}
+                    </dt>
+                    <dd className="ml-6">
+                      <UserCard user={shift.createdBy} size="sm" hideEmail />
+                    </dd>
+                  </div>
+                )}
+
+                <div>
+                  <dt className="text-muted-foreground mb-2 flex gap-2 items-center">
+                    <Clock className="size-4 shrink-0" />{' '}
+                    {t('detail.createdLabel')}
+                  </dt>
+                  <dd className="ml-6">
+                    {formatDateTime(new Date(shift.createdAt))}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,13 @@
+title = "Caluno gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholder env examples"
+paths = [
+  '''(^|/)\.env\.example$''',
+]
+regexes = [
+  '''your-secret-key-change-in-production''',
+]

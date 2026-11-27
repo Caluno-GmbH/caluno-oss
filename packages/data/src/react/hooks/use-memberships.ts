@@ -1,0 +1,95 @@
+'use client';
+
+import { MembershipRepository } from '@repo/data';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useSdk } from './use-graphql-client';
+import { useMutation } from './use-mutation';
+
+export function useMemberships(orgUId: string) {
+  const sdk = useSdk();
+  const repository = new MembershipRepository(sdk);
+
+  return useQuery({
+    queryKey: ['memberships', orgUId],
+    queryFn: () => repository.findAllByOrganizationUnitId(),
+    staleTime: 5 * 60 * 1000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useUpdateMembershipRoles() {
+  const sdk = useSdk();
+  const queryClient = useQueryClient();
+  const repository = new MembershipRepository(sdk);
+
+  return useMutation({
+    mutationFn: ({
+      membershipId,
+      roleIds,
+    }: {
+      membershipId: string;
+      roleIds: string[];
+    }) => repository.updateRoles(membershipId, roleIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ['memberships'],
+      });
+    },
+  });
+}
+
+export function useLeaveMembership() {
+  const sdk = useSdk();
+  const queryClient = useQueryClient();
+  const repository = new MembershipRepository(sdk);
+
+  return useMutation({
+    mutationFn: (membershipId: string) => repository.leave(membershipId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['memberships'] });
+      queryClient.invalidateQueries({ queryKey: ['membershipRequests'] });
+    },
+  });
+}
+
+export function useRemoveMembership() {
+  const sdk = useSdk();
+  const queryClient = useQueryClient();
+  const repository = new MembershipRepository(sdk);
+
+  return useMutation({
+    mutationFn: (membershipId: string) => repository.remove(membershipId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['memberships'] });
+    },
+  });
+}
+
+/**
+ * Pass `organizationUnitId` when the surrounding DataProvider carries no org
+ * unit header (e.g. the manual check-in page spans org units) — it is then
+ * sent per request.
+ */
+export function useSetMembershipIdVerified(organizationUnitId?: string) {
+  const sdk = useSdk();
+  const queryClient = useQueryClient();
+  const repository = new MembershipRepository(sdk);
+
+  return useMutation({
+    mutationFn: ({
+      membershipId,
+      verified,
+    }: {
+      membershipId: string;
+      verified: boolean;
+    }) => repository.setIdVerified(membershipId, verified, organizationUnitId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['memberships'] });
+      queryClient.invalidateQueries({ queryKey: ['check-in-readiness'] });
+    },
+  });
+}

@@ -1,0 +1,318 @@
+fragment EventListFields on Event {
+  id
+  title
+  slug
+  startsAt
+  endsAt
+  shiftsCount
+  requiredFormsCount
+  coverUrl
+  signedUpCount
+}
+
+fragment RequiredFormFields on RequirementForm {
+  id
+  name
+  description
+  blockRefs {
+    id
+    formId
+    blockId
+    fieldOrder
+    block {
+      id
+      organizationId
+      title
+      description
+      icon
+      isEditable
+      fields {
+        id
+        blockId
+        type
+        label
+        placeholder
+        description
+        required
+        lockType
+        profileKey
+        options
+        documents {
+          fileId
+          filename
+          downloadUrl
+        }
+        documentLabel
+        minAge
+        fieldOrder
+      }
+    }
+  }
+}
+
+fragment RequiredFormRefFields on RequiredFormRef {
+  form {
+    ...RequiredFormFields
+  }
+  order
+}
+
+fragment RequiredFormWithStatusFields on RequiredFormWithStatus {
+  form {
+    ...RequiredFormFields
+  }
+  order
+  submitted
+  submissionId
+  targetType
+  targetId
+}
+
+fragment EventDetailFields on Event {
+  ...EventListFields
+  createdAt
+  location
+  organizer {
+    id
+    name
+    image
+  }
+  coverUrl
+  logoUrl
+  requiredForms {
+    ...RequiredFormRefFields
+  }
+}
+
+query GetEvents($limit: Int!, $offset: Int!) {
+  events(limit: $limit, offset: $offset) {
+    items {
+      ...EventListFields
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+fragment MyEventFields on Event {
+  id
+  title
+  startsAt
+  endsAt
+  location
+  myInvitedAt
+  shiftsCount
+  coverUrl
+  organizationUnit {
+    id
+    name
+    logoUrl
+  }
+}
+
+query GetMyEvents(
+  $includePast: Boolean = false
+  $startsAfter: DateTime
+  $endsBefore: DateTime
+  $limit: Int = 15
+  $offset: Int = 0
+  $order: SortOrder = ASC
+  $statuses: [EventInviteStatus!]
+) {
+  myEvents(
+    includePast: $includePast
+    startsAfter: $startsAfter
+    endsBefore: $endsBefore
+    limit: $limit
+    offset: $offset
+    order: $order
+    statuses: $statuses
+  ) {
+    items {
+      ...MyEventFields
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+fragment DiscoverEventFields on Event {
+  id
+  title
+  startsAt
+  endsAt
+  shiftsCount
+  coverUrl
+  organizationUnit {
+    id
+    name
+    logoUrl
+  }
+}
+
+query GetAvailableEvents(
+  $startsAfter: DateTime
+  $endsBefore: DateTime
+  $limit: Int = 15
+  $offset: Int = 0
+  $organizationUnitIds: [ID!]
+) {
+  availableEvents(
+    startsAfter: $startsAfter
+    endsBefore: $endsBefore
+    limit: $limit
+    offset: $offset
+    organizationUnitIds: $organizationUnitIds
+  ) {
+    items {
+      ...DiscoverEventFields
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+query GetEvent($id: ID!) {
+  event(id: $id) {
+    ...EventDetailFields
+  }
+}
+
+query GetEventInvites($eventId: ID!) {
+  eventInvites(eventId: $eventId) {
+    id
+    status
+    user {
+      id
+      name
+      email
+      image
+      checkInId
+    }
+  }
+}
+
+mutation CreateEvent($input: CreateEventInput!) {
+  createEvent(input: $input) {
+    ...EventDetailFields
+  }
+}
+
+mutation UpdateEvent($id: ID!, $input: UpdateEventInput!) {
+  updateEvent(id: $id, input: $input) {
+    ...EventDetailFields
+  }
+}
+
+mutation DeleteEvent($id: ID!) {
+  deleteEvent(id: $id) {
+    id
+  }
+}
+
+mutation InviteMembersToEvent($eventId: ID!, $memberIds: [String!]!) {
+  inviteMembersToEvent(eventId: $eventId, memberIds: $memberIds) {
+    id
+  }
+}
+
+mutation UpdateEventInviteStatus(
+  $eventId: ID!
+  $status: EventInviteStatus!
+  $userId: String
+) {
+  updateEventInviteStatus(eventId: $eventId, status: $status, userId: $userId) {
+    id
+    status
+    userId
+  }
+}
+
+fragment PublicEventOrganizationUnitFields on EventOrganizationUnit {
+  id
+  name
+  slug
+  logoUrl
+  myMembershipState
+}
+
+fragment PublicShiftInstanceFields on ShiftInstance {
+  id
+  actualStartsAt
+  actualEndsAt
+  overrideTitle
+  overrideMaxVolunteers
+  filledCount
+  spotsLeft
+}
+
+fragment PublicShiftFields on Shift {
+  id
+  title
+  maxVolunteers
+  instances {
+    ...PublicShiftInstanceFields
+  }
+}
+
+fragment PublicEventFields on Event {
+  id
+  title
+  slug
+  description
+  location
+  coverImageUrl
+  startsAt
+  endsAt
+  shiftsCount
+  myJoinStatus
+  myInviteStatus
+  organizationUnit {
+    ...PublicEventOrganizationUnitFields
+    requiredForms {
+      ...RequiredFormRefFields
+    }
+  }
+  shifts {
+    ...PublicShiftFields
+  }
+  requiredForms {
+    ...RequiredFormRefFields
+  }
+}
+
+query GetPublicEvent($id: ID!) {
+  publicEvent(id: $id) {
+    ...PublicEventFields
+  }
+}
+
+mutation JoinEvent($eventId: ID!) {
+  joinEvent(eventId: $eventId) {
+    status
+    event {
+      id
+    }
+    requiredForms {
+      ...RequiredFormWithStatusFields
+    }
+  }
+}
+
+mutation SetEventRequiredForms($eventId: ID!, $formIds: [String!]!) {
+  setEventRequiredForms(eventId: $eventId, formIds: $formIds) {
+    ...RequiredFormRefFields
+  }
+}

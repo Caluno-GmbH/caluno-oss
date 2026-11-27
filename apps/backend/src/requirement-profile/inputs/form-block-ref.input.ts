@@ -1,0 +1,10 @@
+import { Field, InputType } from '@nestjs/graphql';
+
+@InputType()
+export class FormBlockRefInput {
+  @Field(() => String)
+  blockId!: string;
+
+  @Field(() => Number, { nullable: true })
+  order?: number | null;
+}

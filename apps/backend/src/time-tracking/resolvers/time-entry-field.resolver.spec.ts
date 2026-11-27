@@ -1,0 +1,172 @@
+jest.mock('nanoid', () => ({
+  customAlphabet: () => () => 'abcdefghijkl',
+}));
+
+import type { AuthenticatedGraphQLContext } from '../../graphql/graphql.context';
+import { ShiftVisibility } from '../../shift/enums';
+import { ShiftInstanceMapper } from '../../shift/mappers/shift-instance.mapper';
+import type { ShiftEntity } from '../../shift/schemas/shift.schema';
+import type { ShiftInstanceEntity } from '../../shift/schemas/shift-instance.schema';
+import { TimeEntryClosureKind } from '../enums/time-entry-closure-kind.enum';
+import { TimeEntryStatus } from '../enums/time-entry-status.enum';
+import type { TimeEntryEntity } from '../schemas/time-entry.schema';
+import type { TimeEntryLoader } from './time-entry.loader';
+import { TimeEntryFieldResolver } from './time-entry-field.resolver';
+
+const now = new Date('2026-06-24T09:00:00Z');
+
+const shift = {
+  id: 'shift-1',
+  title: 'Kitchen',
+  slug: 'kitchen',
+  instructions: null,
+  organizationUnitId: 'unit-1',
+  createdById: 'user-owner',
+  location: null,
+  imageUrl: null,
+  visibility: ShiftVisibility.ALL_MEMBERS,
+  maxVolunteers: null,
+  minVolunteers: null,
+  joinRequiresApproval: false,
+  rrule: null,
+  originalStartsAt: now,
+  durationMinutes: 120,
+  reimbursementTypeKey: null,
+  isDeleted: false,
+  eventId: null,
+  createdAt: now,
+  updatedAt: now,
+} satisfies ShiftEntity;
+
+const shiftInstance = {
+  id: 'shift-instance-1',
+  masterId: shift.id,
+  actualStartsAt: now,
+  actualEndsAt: new Date('2026-06-24T11:00:00Z'),
+  overrideTitle: null,
+  overrideInstructions: null,
+  overrideLocation: null,
+  overrideMaxVolunteers: null,
+  overrideMinVolunteers: null,
+  overrideReimbursementTypeKey: null,
+  overrideJoinRequiresApproval: null,
+  isException: false,
+  isCancelled: false,
+  cancelledBySync: false,
+  occurrenceIndex: 0,
+  createdAt: now,
+  updatedAt: now,
+  master: shift,
+} satisfies ShiftInstanceEntity & { master: ShiftEntity };
+
+const timeEntry = {
+  id: 'time-entry-1',
+  shiftInstanceId: shiftInstance.id,
+  organizationUnitId: 'unit-1',
+  volunteerId: 'user-volunteer',
+  startedAt: now,
+  endedAt: null,
+  closureKind: null,
+  notes: null,
+  reimbursementTypeKey: null,
+  isPaid: false,
+  createdById: null,
+  createdAt: now,
+  updatedAt: now,
+} satisfies TimeEntryEntity;
+
+describe('TimeEntryFieldResolver', () => {
+  let loader: { shiftInstanceById: { load: jest.Mock } };
+  let resolver: TimeEntryFieldResolver;
+
+  beforeEach(() => {
+    loader = {
+      shiftInstanceById: { load: jest.fn() },
+    };
+    resolver = new TimeEntryFieldResolver(new ShiftInstanceMapper());
+  });
+
+  it('uses a preloaded shift instance when the TimeEntry parent already has one', async () => {
+    const result = await resolver.shiftInstance(
+      { ...timeEntry, shiftInstance },
+      {} as AuthenticatedGraphQLContext,
+      loader as unknown as TimeEntryLoader,
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.id).toBe(shiftInstance.id);
+    expect(result?.master.id).toBe(shift.id);
+    expect(loader.shiftInstanceById.load).not.toHaveBeenCalled();
+  });
+
+  it('falls back to org-scoped DataLoader when the relation is not preloaded', async () => {
+    const mapped = { id: shiftInstance.id };
+    loader.shiftInstanceById.load.mockResolvedValue(mapped);
+
+    const result = await resolver.shiftInstance(
+      timeEntry,
+      { organizationUnitId: 'unit-1' } as AuthenticatedGraphQLContext,
+      loader as unknown as TimeEntryLoader,
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.id).toBe(shiftInstance.id);
+    expect(loader.shiftInstanceById.load).toHaveBeenCalledWith(
+      'unit-1:shift-instance-1',
+    );
+  });
+
+  it('returns null for shiftInstance when the entry has no shift instance', async () => {
+    const result = await resolver.shiftInstance(
+      { ...timeEntry, shiftInstanceId: null, shiftInstance: null },
+      {} as AuthenticatedGraphQLContext,
+      loader as unknown as TimeEntryLoader,
+    );
+
+    expect(result).toBeNull();
+    expect(loader.shiftInstanceById.load).not.toHaveBeenCalled();
+  });
+
+  it('resolves organizationUnit through the TimeEntryLoader', async () => {
+    const unit = { id: 'unit-1', name: 'Kitchen Crew' };
+    const load = jest.fn().mockResolvedValue(unit);
+    const loader = {
+      organizationUnitById: { load },
+    } as unknown as TimeEntryLoader;
+
+    const result = await resolver.organizationUnit(timeEntry, loader);
+
+    expect(result.id).toBe('unit-1');
+    expect(load).toHaveBeenCalledWith('unit-1');
+  });
+
+  describe('status', () => {
+    // Raw entities reach this resolver on every path, including
+    // ShiftInstance.timeEntries, which returns loader rows unmapped.
+    const closedAt = new Date('2026-06-24T12:00:00Z');
+
+    it('is OPEN for an entry without endedAt', () => {
+      expect(resolver.status(timeEntry)).toBe(TimeEntryStatus.OPEN);
+    });
+
+    it('is AUTO_CLOSED for an auto-closed entity', () => {
+      expect(
+        resolver.status({
+          ...timeEntry,
+          endedAt: closedAt,
+          closureKind: TimeEntryClosureKind.AUTO,
+        }),
+      ).toBe(TimeEntryStatus.AUTO_CLOSED);
+    });
+
+    it('is CLOSED for a manually closed entity', () => {
+      expect(
+        resolver.status({
+          ...timeEntry,
+          endedAt: closedAt,
+          closureKind: TimeEntryClosureKind.MANUAL,
+        }),
+      ).toBe(TimeEntryStatus.CLOSED);
+    });
+  });
+});

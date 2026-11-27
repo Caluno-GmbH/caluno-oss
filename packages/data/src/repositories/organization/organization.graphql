@@ -1,0 +1,414 @@
+query GetOrganization($id: String!) {
+  organization(id: $id) {
+    id
+    name
+    slug
+    description
+    logoUrl
+    websiteUrl
+    contactEmail
+    phone
+    street
+    zipCode
+    city
+    createdAt
+    updatedAt
+  }
+}
+
+query GetOrganizationBySlug($slug: String!) {
+  organizationBySlug(slug: $slug) {
+    id
+    name
+    slug
+    description
+    logoUrl
+    websiteUrl
+    contactEmail
+    phone
+    street
+    zipCode
+    city
+    createdAt
+  }
+}
+
+query GetOrganizationRoot($id: String!) {
+  organization(id: $id) {
+    id
+    root {
+      id
+    }
+  }
+}
+
+query GetOrganizationUnit($id: String!) {
+  organizationUnit(id: $id) {
+    id
+    slug
+    name
+    description
+    logoUrl
+    websiteUrl
+    contactEmail
+    contactPersonName
+    phone
+    welcomeMessage
+    street
+    zipCode
+    city
+    legalRep
+    idVerificationEnabled
+    organizationId
+    organization {
+      id
+      name
+    }
+    requiredForms {
+      form {
+        id
+        name
+        description
+        blockRefs {
+          id
+          formId
+          blockId
+          fieldOrder
+          block {
+            id
+            organizationId
+            title
+            description
+            icon
+            isEditable
+            fields {
+              id
+              blockId
+              type
+              label
+              placeholder
+              description
+              required
+              lockType
+              profileKey
+              options
+              documents {
+                fileId
+                filename
+                downloadUrl
+              }
+              documentLabel
+              minAge
+              fieldOrder
+            }
+          }
+        }
+      }
+      order
+    }
+    parent {
+      id
+      name
+    }
+    type {
+      id
+      name
+      icon
+    }
+  }
+}
+
+query GetOrganizationVolunteersByUnit($id: ID!) {
+  members(organizationUnitId: $id) {
+    id
+    name
+    email
+    image
+    checkInId
+  }
+}
+
+query GetOrganizationUnitWithOrg($id: String!) {
+  organizationUnit(id: $id) {
+    id
+    name
+    organization {
+      name
+    }
+  }
+}
+
+# Combines the membership check and the org-unit lookup used by
+# `requireOrgAccess`'s non-admin fallback into a single HTTP round trip —
+# two sequential requests left a window where the session could be
+# invalidated between them (session expiry / concurrent logout), losing the
+# redirect-to-login (see org-context-server.ts).
+query GetMyOrganizationUnitAccess($id: String!, $organizationUnitId: ID!) {
+  isMember: myMembershipStatus(organizationUnitId: $organizationUnitId)
+  organizationUnit(id: $id) {
+    id
+    slug
+    name
+    description
+    logoUrl
+    street
+    zipCode
+    city
+    legalRep
+    organizationId
+    organization {
+      name
+    }
+    parent {
+      id
+    }
+  }
+}
+
+query GetOrganizationsWithRoot($limit: Int!, $offset: Int!) {
+  organizations(limit: $limit, offset: $offset) {
+    items {
+      id
+      name
+      description
+      logoUrl
+      root {
+        id
+        slug
+        name
+        description
+        logoUrl
+        street
+        zipCode
+        city
+      }
+    }
+  }
+}
+
+query GetMyOrganizationUnits {
+  myOrganizationUnits {
+    id
+    slug
+    name
+    description
+    logoUrl
+    street
+    zipCode
+    city
+    legalRep
+    parent {
+      id
+    }
+    organization {
+      id
+      name
+      description
+      logoUrl
+      accountingEnabled
+    }
+  }
+}
+
+query GetMyAdminstableOrganizationUnits {
+  myAdminstableOrganizationUnits {
+    id
+    slug
+    name
+    description
+    logoUrl
+    street
+    zipCode
+    city
+    legalRep
+    parent {
+      id
+    }
+    organization {
+      id
+      name
+      description
+      logoUrl
+      accountingEnabled
+    }
+  }
+}
+
+query GetMyCheckInAdministrableOrganizationUnits {
+  myCheckInAdministrableOrganizationUnits {
+    id
+    slug
+    name
+    description
+    logoUrl
+    street
+    zipCode
+    city
+    legalRep
+    parent {
+      id
+    }
+    organization {
+      id
+      name
+      description
+      logoUrl
+      accountingEnabled
+    }
+  }
+}
+
+query GetOrganizations($limit: Int!, $offset: Int!) {
+  organizations(limit: $limit, offset: $offset) {
+    items {
+      id
+      name
+      slug
+      description
+      logoUrl
+      createdAt
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
+    }
+  }
+}
+
+mutation CreateOrganization($input: CreateOrganizationInput!) {
+  createOrganization(input: $input) {
+    id
+    name
+    slug
+    description
+    logoUrl
+    websiteUrl
+    createdAt
+    root {
+      id
+    }
+  }
+}
+
+mutation UpdateOrganization($id: ID!, $input: UpdateOrganizationInput!) {
+  updateOrganization(id: $id, input: $input) {
+    id
+    name
+    street
+    zipCode
+    city
+  }
+}
+
+query GetOrganizationTree {
+  organizationTree {
+    root
+  }
+}
+
+query GetOrganizationUnitTypes {
+  organizationUnitTypes {
+    id
+    name
+    description
+    icon
+  }
+}
+
+mutation CreateOrganizationUnit($input: CreateOrganizationUnitInput!) {
+  createOrganizationUnit(input: $input) {
+    id
+    name
+    slug
+    deletedAt
+    parent {
+      id
+      name
+    }
+    type {
+      id
+      name
+      icon
+    }
+  }
+}
+
+mutation UpdateOrganizationUnit(
+  $id: String!
+  $input: UpdateOrganizationUnitInput!
+) {
+  updateOrganizationUnit(id: $id, input: $input) {
+    id
+    name
+    slug
+    deletedAt
+    street
+    zipCode
+    city
+    legalRep
+    idVerificationEnabled
+    parent {
+      id
+    }
+    type {
+      id
+      name
+      icon
+    }
+  }
+}
+
+mutation RequestOrganizationUnitDeletion($id: String!, $message: String) {
+  requestOrganizationUnitDeletion(id: $id, message: $message) {
+    id
+    name
+  }
+}
+
+query IsMemberOfOrgUnitOrAncestor($organizationUnitId: ID!, $userId: String!) {
+  isMemberOfUnitOrAncestor(
+    organizationUnitId: $organizationUnitId
+    userId: $userId
+  )
+}
+mutation SetRequiredForms($organizationUnitId: String!, $formIds: [String!]!) {
+  setRequiredForms(organizationUnitId: $organizationUnitId, formIds: $formIds) {
+    form {
+      id
+      name
+      description
+    }
+    order
+  }
+}
+
+fragment OrganizationUnitAutomationFields on OrganizationUnitAutomation {
+  organizationUnitId
+  kind
+  enabled
+  activeDays
+  leadTimeHours
+  sendAtTime
+}
+
+query GetOrganizationUnitAutomations($organizationUnitId: ID!) {
+  organizationUnitAutomations(organizationUnitId: $organizationUnitId) {
+    ...OrganizationUnitAutomationFields
+  }
+}
+
+mutation UpdateOrganizationUnitAutomation(
+  $organizationUnitId: ID!
+  $kind: OrganizationUnitAutomationKind!
+  $input: UpdateOrganizationUnitAutomationInput!
+) {
+  updateOrganizationUnitAutomation(
+    organizationUnitId: $organizationUnitId
+    kind: $kind
+    input: $input
+  ) {
+    ...OrganizationUnitAutomationFields
+  }
+}

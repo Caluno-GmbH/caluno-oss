@@ -1,0 +1,282 @@
+import { PermissionKey } from '@repo/data';
+import {
+  Button,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@repo/ui';
+import { CalendarRange, Plus, UserPlus } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
+import {
+  DetailCoverImage,
+  DetailCoverImagePlaceholder,
+} from '@/components/detail-entity-image';
+import { EventDetailTabSwitcher } from '@/domain/event/components/event-detail-tab-switcher';
+import { EventInformationCard } from '@/domain/event/components/event-information-card';
+import { EventMetaCard } from '@/domain/event/components/event-meta-card';
+import { EventRequiredFormsPopover } from '@/domain/event/components/event-required-forms-popover';
+import { EventVolunteersSection } from '@/domain/event/components/event-volunteers-section';
+import { EventWeekEmptyNote } from '@/domain/event/components/event-week-empty-note';
+import { PendingEventWeekRedirect } from '@/domain/event/components/pending-event-week-redirect';
+import {
+  findAdjacentShiftWeek,
+  pickInitialWeek,
+} from '@/domain/event/lib/event-calendar-week';
+import {
+  eventDetailPath,
+  eventShiftNewPath,
+  inviteEventPath,
+} from '@/domain/event/routes';
+import { CreateShiftButton } from '@/domain/shift/components/create-shift-button';
+import { ShiftCreatedDialog } from '@/domain/shift/components/shift-created-dialog';
+import { WeeklyCalendar } from '@/domain/shift/components/weekly-calendar';
+import { WeeklyCalendarNav } from '@/domain/shift/components/weekly-calendar-nav';
+import { getWeekRange, toWeekParam } from '@/domain/shift/lib/shift-instances';
+import { Link } from '@/i18n/navigation';
+import { getDataClient } from '@/lib/data-client';
+import { checkPermission } from '@/lib/permissions-server';
+import { requireFound } from '@/lib/require-found';
+
+type EventDetailTab = 'shifts' | 'volunteers';
+
+interface EventDetailPageProps {
+  params: Promise<{ orgUId: string; eventId: string }>;
+  searchParams: Promise<{ tab?: string; week?: string }>;
+}
+
+function parseWeekStart(param: string | null | undefined): Date | null {
+  if (!param) return null;
+  const parsed = new Date(param);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Date(getWeekRange(parsed).weekStart.getTime());
+}
+
+function parseTab(param: string | null | undefined): EventDetailTab {
+  return param === 'volunteers' ? 'volunteers' : 'shifts';
+}
+
+export default async function EventDetailPage({
+  params,
+  searchParams,
+}: EventDetailPageProps) {
+  const { orgUId, eventId } = await params;
+  const { tab: tabParam, week } = await searchParams;
+  const t = await getTranslations('Event.detail');
+  const [canEdit = false] = await checkPermission(
+    orgUId,
+    PermissionKey.ShiftEdit,
+  );
+  const data = await getDataClient({ orgUId });
+
+  const event = await requireFound(() => data.event.findById(eventId));
+
+  const activeTab = parseTab(tabParam);
+  const parsedWeekStart = parseWeekStart(week);
+  const eventStartsAt = new Date(event.startsAt);
+
+  let weekStart: Date;
+  let instanceStarts: string[] = [];
+  let instances: Awaited<ReturnType<typeof data.shift.findForWeek>> | null =
+    null;
+
+  if (activeTab === 'shifts') {
+    if (parsedWeekStart) {
+      weekStart = parsedWeekStart;
+      [instances, instanceStarts] = await Promise.all([
+        data.shift.findForWeek(
+          weekStart,
+          getWeekRange(weekStart).weekEnd,
+          eventId,
+        ),
+        data.shift.findInstanceStartsForEvent(eventId),
+      ]);
+    } else {
+      instanceStarts = await data.shift.findInstanceStartsForEvent(eventId);
+      weekStart = pickInitialWeek({
+        instanceStarts,
+        now: new Date(),
+        eventStartsAt,
+      });
+      instances = await data.shift.findForWeek(
+        weekStart,
+        getWeekRange(weekStart).weekEnd,
+        eventId,
+      );
+    }
+  } else {
+    weekStart =
+      parsedWeekStart ??
+      new Date(getWeekRange(eventStartsAt).weekStart.getTime());
+  }
+
+  const weekIso = toWeekParam(weekStart);
+  const createShiftHref = eventShiftNewPath(orgUId, eventId);
+  const editHref = `/admin/${orgUId}/events/${eventId}/edit`;
+
+  const invites =
+    activeTab === 'volunteers' ? await data.event.findInvites(eventId) : null;
+
+  const adjacentWeek =
+    instanceStarts.length > 0
+      ? findAdjacentShiftWeek(instanceStarts, weekStart)
+      : null;
+  const adjacentWeekHref = adjacentWeek
+    ? `${eventDetailPath(orgUId, eventId)}?tab=shifts&week=${toWeekParam(adjacentWeek.weekStart)}`
+    : null;
+
+  return (
+    <div className="space-y-6">
+      <ShiftCreatedDialog />
+      <PendingEventWeekRedirect orgUId={orgUId} eventId={eventId} />
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="page-title line-clamp-2">{event.title}</h1>
+        </div>
+        {canEdit ? (
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Suspense fallback={null}>
+              <EventRequiredFormsPopover orgUId={orgUId} eventId={eventId} />
+            </Suspense>
+            <Button asChild variant="outline" size="sm">
+              <Link href={inviteEventPath(orgUId, eventId)}>
+                <UserPlus />
+                {t('inviteButton')}
+              </Link>
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      {event.coverUrl ? (
+        <DetailCoverImage
+          src={event.coverUrl}
+          alt={t('coverImageAlt', { title: event.title })}
+        />
+      ) : canEdit ? (
+        <Link
+          href={editHref}
+          className="block rounded-xl outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+        >
+          <DetailCoverImagePlaceholder
+            label={t('imagePlaceholder')}
+            className="transition-colors hover:bg-muted/70 hover:text-foreground"
+          />
+        </Link>
+      ) : (
+        <DetailCoverImagePlaceholder label={t('imagePlaceholder')} />
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+        <div className="md:col-span-2 h-full">
+          <EventInformationCard
+            orgUId={orgUId}
+            eventId={eventId}
+            startsAt={event.startsAt}
+            endsAt={event.endsAt}
+            location={event.location}
+            shiftsCount={event.shiftsCount}
+            canEdit={canEdit}
+          />
+        </div>
+        <aside className="h-full">
+          <EventMetaCard
+            endsAt={event.endsAt}
+            createdAt={event.createdAt}
+            organizer={event.organizer ?? null}
+          />
+        </aside>
+      </div>
+
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:items-center">
+        <div className="justify-self-start">
+          <EventDetailTabSwitcher
+            orgUId={orgUId}
+            eventId={eventId}
+            activeTab={activeTab}
+            week={parsedWeekStart ? weekIso : undefined}
+          />
+        </div>
+
+        <div className="justify-self-center">
+          {activeTab === 'shifts' ? (
+            <WeeklyCalendarNav
+              weekStart={weekStart}
+              pathname={eventDetailPath(orgUId, eventId)}
+              query={{ tab: 'shifts' }}
+            />
+          ) : null}
+        </div>
+
+        <div className="justify-self-end">
+          {activeTab === 'shifts' && canEdit ? (
+            <CreateShiftButton
+              orgUId={orgUId}
+              href={createShiftHref}
+              label={t('shiftsCard.addButton')}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      {activeTab === 'shifts' ? (
+        instances && instances.length > 0 ? (
+          <WeeklyCalendar
+            instances={instances}
+            canManage={canEdit}
+            weekStart={weekStart}
+            orgUId={orgUId}
+          />
+        ) : instanceStarts.length > 0 ? (
+          <div className="relative">
+            <WeeklyCalendar
+              instances={[]}
+              canManage={canEdit}
+              weekStart={weekStart}
+              orgUId={orgUId}
+            />
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+              <EventWeekEmptyNote
+                href={adjacentWeekHref}
+                direction={adjacentWeek?.direction ?? null}
+              />
+            </div>
+          </div>
+        ) : (
+          <Empty className="border border-dashed">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <CalendarRange />
+              </EmptyMedia>
+              <EmptyTitle>{t('shiftsCard.emptyTitle')}</EmptyTitle>
+              <EmptyDescription>
+                {t('shiftsCard.emptyDescription')}
+              </EmptyDescription>
+            </EmptyHeader>
+            {canEdit ? (
+              <EmptyContent>
+                <Link href={createShiftHref}>
+                  <Button>
+                    <Plus />
+                    {t('shiftsCard.addButton')}
+                  </Button>
+                </Link>
+              </EmptyContent>
+            ) : null}
+          </Empty>
+        )
+      ) : (
+        <EventVolunteersSection
+          orgUId={orgUId}
+          eventId={eventId}
+          invites={invites ?? []}
+          canEdit={canEdit}
+        />
+      )}
+    </div>
+  );
+}

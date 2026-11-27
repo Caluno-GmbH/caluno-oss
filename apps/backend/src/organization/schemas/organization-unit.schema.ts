@@ -1,0 +1,84 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  snakeCase,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { idColumn, timestampColumns } from '../../database/database-columns';
+import { organizations } from './organization.schema';
+import { organizationUnitTypes } from './organization-unit-type.schema';
+
+export const organizationUnits = snakeCase.table(
+  'organization_units',
+  {
+    ...idColumn,
+    organizationId: uuid('organization_id')
+      .references(() => organizations.id, {
+        onDelete: 'cascade',
+      })
+      .notNull(),
+    parentId: uuid('parent_id').references((): any => organizationUnits.id, {
+      onDelete: 'cascade',
+    }),
+    typeId: uuid('type_id')
+      .references(() => organizationUnitTypes.id, {
+        onDelete: 'restrict',
+      })
+      .notNull(),
+    name: text('name').notNull(),
+    slug: text('slug').notNull().unique(),
+    logoUrl: text('logo_url'),
+    coverUrl: text('cover_url'),
+    websiteUrl: text('website_url'),
+    contactEmail: text('contact_email'),
+    contactPersonName: text('contact_person_name'),
+    phone: text('phone'),
+    welcomeMessage: text('welcome_message'),
+    description: text('description'),
+    street: text('street'),
+    zipCode: text('zip_code'),
+    city: text('city'),
+    legalRep: text('legal_rep'),
+    idVerificationEnabled: boolean('id_verification_enabled')
+      .notNull()
+      .default(false),
+    deletedAt: timestamp('deleted_at'),
+    ...timestampColumns,
+  },
+  (table) => [
+    unique('uq_organization_units_organization_id_slug').on(
+      table.organizationId,
+      table.slug,
+    ),
+    unique('uq_organization_units_organization_id_id').on(
+      table.organizationId,
+      table.id,
+    ),
+    uniqueIndex('uq_organization_units_organization_id_is_root_true')
+      .on(table.organizationId)
+      .where(sql`${table.parentId} IS NULL`),
+    check(
+      'chk_organization_units_not_self_parent',
+      sql`${table.parentId} IS NULL OR ${table.parentId} <> ${table.id}`,
+    ),
+    foreignKey({
+      name: 'fk_organization_units_parent_same_organization',
+      columns: [table.organizationId, table.parentId],
+      foreignColumns: [table.organizationId, table.id],
+    }).onDelete('cascade'),
+    index('idx_organization_units_parent_id').on(table.parentId),
+    index('idx_organization_units_type_id').on(table.typeId),
+    index('idx_organization_units_name').on(table.name),
+    index('idx_organization_units_deleted_at').on(table.deletedAt),
+  ],
+);
+
+export type OrganizationUnitEntity = typeof organizationUnits.$inferSelect;
+export type OrganizationUnitInsert = typeof organizationUnits.$inferInsert;
