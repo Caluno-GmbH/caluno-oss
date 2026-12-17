@@ -38,7 +38,7 @@ import {
   resolveTimeEntryLocation,
   sumDurationMinutes,
 } from '@/domain/time-entry/location';
-import { describeRecorder } from '@/domain/time-entry/recorder';
+import { recordedByMessage } from '@/domain/time-entry/recorder';
 import { shiftTitle } from '@/domain/time-entry/shift-title';
 import { useTimesheetExportColumns } from '@/domain/time-entry/timesheet-export-columns';
 import { toTimesheetDateRange } from '@/domain/time-entry/timesheets-date-range';
@@ -357,14 +357,27 @@ export const TimesheetsTable = ({
         ),
         cell: ({ row }) => {
           const entry = row.original;
-          const recorder = describeRecorder(entry);
+          const recordedBy = recordedByMessage(entry);
+          const recordedByText = t(
+            recordedBy.key,
+            'values' in recordedBy ? recordedBy.values : undefined,
+          );
           return (
             <EntityCell
               title={formatDateTime(parseISO(entry.createdAt))}
+              // The column clamps this to one line; hover or focus shows it whole.
               subtitle={
-                recorder.name
-                  ? t('table.recordedBy', { name: recorder.name })
-                  : t('table.recordedByUnknown')
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="block w-full cursor-default truncate rounded-sm text-left"
+                    >
+                      {recordedByText}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>{recordedByText}</TooltipContent>
+                </Tooltip>
               }
             />
           );

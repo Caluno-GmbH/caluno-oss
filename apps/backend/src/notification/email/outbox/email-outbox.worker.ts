@@ -48,25 +48,25 @@ export class EmailOutboxWorkerService {
   }
 
   @Cron(CronExpression.EVERY_HOUR)
-  async clearExpiredFailedEmailContent(): Promise<void> {
+  async clearExpiredEmailContent(): Promise<void> {
     try {
-      const clearedCount = await this.outbox.clearExpiredFailedEmailContent();
+      const clearedCount = await this.outbox.clearExpiredEmailContent();
       if (clearedCount > 0) {
         this.logger.log(
           {
-            event: 'email_outbox.failed_content_cleared',
+            event: 'email_outbox.content_cleared',
             count: clearedCount,
           },
-          'Cleared content from expired failed outbox emails',
+          'Cleared content from expired outbox emails',
         );
       }
     } catch (clearError) {
       this.logger.error(
         {
-          event: 'email_outbox.failed_content_clear_failed',
+          event: 'email_outbox.content_clear_failed',
           err: clearError,
         },
-        'Failed outbox content clear failed',
+        'Outbox content clear failed',
       );
     }
   }

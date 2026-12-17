@@ -33,12 +33,26 @@ export default async function VolunteeringCheckInPage({
     return <CheckInUnavailableCard />;
   }
 
+  // Units tracking times from planning take no check-ins; the decide page
+  // sends the scan to the volunteer's profile when none is left.
+  const checkInUnitIds = new Set(context.checkInOrganizationUnitIds);
+  const orgUnits = checkInOrgUnits.filter((unit) =>
+    checkInUnitIds.has(unit.id),
+  );
+  if (orgUnits.length === 0) {
+    redirect({
+      href: `/check-in/${encodeURIComponent(checkInId)}/decide`,
+      locale,
+    });
+    return;
+  }
+
   // `eligibleOrganizationUnits` is the caller's check-in units intersected
   // with the volunteer's memberships; `pendingOrganizationUnits` likewise with
   // their PENDING requests (a unit may appear in both). Here they only order
   // the initial pick — every check-in unit stays selectable.
   const initialOrgUnitId = resolveInitialCheckInOrgUnit({
-    orgUnitIds: checkInOrgUnits.map((unit) => unit.id),
+    orgUnitIds: orgUnits.map((unit) => unit.id),
     memberOrgUnitIds: context.eligibleOrganizationUnits.map((unit) => unit.id),
     pendingOrgUnitIds: context.pendingOrganizationUnits.map((unit) => unit.id),
     orgUIdParam: orgUId,
@@ -53,7 +67,7 @@ export default async function VolunteeringCheckInPage({
     <ManualCheckInPage
       checkInId={checkInId}
       initialContext={context}
-      orgUnits={checkInOrgUnits.map((unit) => ({
+      orgUnits={orgUnits.map((unit) => ({
         id: unit.id,
         name: unit.name,
       }))}

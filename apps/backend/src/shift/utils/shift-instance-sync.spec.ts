@@ -113,3 +113,27 @@ describe('diffShiftInstances with fromDate-filtered inputs', () => {
     expect(plan.toUpdate[0]?.actualStartsAt).toEqual(newFutureStart);
   });
 });
+
+describe('diffShiftInstances — Berlin calendar day on a UTC host', () => {
+  it('keeps a row (and its signups) when the time moves across UTC midnight on the same Berlin day', () => {
+    // 00:30 Berlin on Jan 5 is 23:30Z on Jan 4; moving it to 01:30 Berlin is
+    // 00:30Z on Jan 5. Same Berlin day, different UTC date: must be an
+    // update, not a remove + insert that would drop the invites.
+    const existing = makeInstance({
+      id: 'row',
+      actualStartsAt: new Date('2026-01-04T23:30:00Z'),
+      actualEndsAt: new Date('2026-01-05T00:30:00Z'),
+    });
+    const target: ShiftInstanceData = {
+      actualStartsAt: new Date('2026-01-05T00:30:00Z'),
+      actualEndsAt: new Date('2026-01-05T01:30:00Z'),
+      occurrenceIndex: 0,
+    };
+
+    const plan = diffShiftInstances([existing], [target]);
+
+    expect(plan.toInsert).toEqual([]);
+    expect(plan.toRemove).toEqual([]);
+    expect(plan.toUpdate.map((u) => u.id)).toEqual(['row']);
+  });
+});

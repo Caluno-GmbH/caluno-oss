@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import { ShiftInviteStatus } from '@repo/data';
 import {
   alreadyCheckedInDecideHref,
+  canCheckIn,
   countMissingRequiredForms,
   resolveCheckInReadiness,
   resolvePendingMembershipView,
@@ -16,6 +18,7 @@ describe('resolveCheckInReadiness', () => {
         isMember: false,
         membershipRequest: null,
         isParticipating: false,
+        shiftInviteStatus: null,
       }),
     ).toBe('notMember');
   });
@@ -27,34 +30,53 @@ describe('resolveCheckInReadiness', () => {
         isMember: false,
         membershipRequest: { id: 'req-1' },
         isParticipating: false,
+        shiftInviteStatus: null,
       }),
     ).toBe('pendingMembership');
   });
 
-  it('returns notInShift for a member who is not participating', () => {
+  it('returns notSignedUp for a member without any invite', () => {
     expect(
       resolveCheckInReadiness({
         hasOpenTimeEntry: false,
         isMember: true,
         membershipRequest: null,
         isParticipating: false,
+        shiftInviteStatus: null,
       }),
-    ).toBe('notInShift');
+    ).toBe('notSignedUp');
   });
 
-  it('returns notInShift for a member with only an INVITED (not accepted) invite', () => {
-    // isParticipating is already false here — the backend's
-    // isParticipatingShiftInviteStatus excludes INVITED before this facts
-    // object is ever built. This fixture documents that boundary at this
-    // layer too, per the spec's testing section.
+  it('returns notSignedUp for every non-joined status except an admin rejection', () => {
+    for (const shiftInviteStatus of [
+      ShiftInviteStatus.AdminInvited,
+      ShiftInviteStatus.AwaitingAdminApproval,
+      ShiftInviteStatus.WaitlistJoined,
+      ShiftInviteStatus.VolunteerRejected,
+      ShiftInviteStatus.VolunteerCancelled,
+    ]) {
+      expect(
+        resolveCheckInReadiness({
+          hasOpenTimeEntry: false,
+          isMember: true,
+          membershipRequest: null,
+          isParticipating: false,
+          shiftInviteStatus,
+        }),
+      ).toBe('notSignedUp');
+    }
+  });
+
+  it('returns rejectedFromShift when an admin rejected the volunteer', () => {
     expect(
       resolveCheckInReadiness({
         hasOpenTimeEntry: false,
         isMember: true,
         membershipRequest: null,
         isParticipating: false,
+        shiftInviteStatus: ShiftInviteStatus.AdminRejected,
       }),
-    ).toBe('notInShift');
+    ).toBe('rejectedFromShift');
   });
 
   it('returns ready for a member who is participating', () => {
@@ -64,6 +86,7 @@ describe('resolveCheckInReadiness', () => {
         isMember: true,
         membershipRequest: null,
         isParticipating: true,
+        shiftInviteStatus: ShiftInviteStatus.Joined,
       }),
     ).toBe('ready');
   });
@@ -75,6 +98,7 @@ describe('resolveCheckInReadiness', () => {
         isMember: false,
         membershipRequest: null,
         isParticipating: false,
+        shiftInviteStatus: null,
       }),
     ).toBe('notMember');
   });
@@ -86,6 +110,7 @@ describe('resolveCheckInReadiness', () => {
         isMember: true,
         membershipRequest: null,
         isParticipating: true,
+        shiftInviteStatus: ShiftInviteStatus.Joined,
       }),
     ).toBe('alreadyCheckedIn');
   });
@@ -97,6 +122,7 @@ describe('resolveCheckInReadiness', () => {
         isMember: false,
         membershipRequest: null,
         isParticipating: false,
+        shiftInviteStatus: null,
       }),
     ).toBe('alreadyCheckedIn');
   });
@@ -113,6 +139,7 @@ describe('resolveCheckInReadiness without a shift', () => {
           isMember: true,
           membershipRequest: null,
           isParticipating: false,
+          shiftInviteStatus: null,
         },
         noShift,
       ),
@@ -127,6 +154,7 @@ describe('resolveCheckInReadiness without a shift', () => {
           isMember: true,
           membershipRequest: null,
           isParticipating: false,
+          shiftInviteStatus: null,
         },
         noShift,
       ),
@@ -141,6 +169,7 @@ describe('resolveCheckInReadiness without a shift', () => {
           isMember: false,
           membershipRequest: null,
           isParticipating: false,
+          shiftInviteStatus: null,
         },
         noShift,
       ),
@@ -155,10 +184,30 @@ describe('resolveCheckInReadiness without a shift', () => {
           isMember: false,
           membershipRequest: { id: 'req-1' },
           isParticipating: false,
+          shiftInviteStatus: null,
         },
         noShift,
       ),
     ).toBe('pendingMembership');
+  });
+});
+
+describe('canCheckIn', () => {
+  it('allows check-in when ready or only not signed up', () => {
+    expect(canCheckIn('ready')).toBe(true);
+    expect(canCheckIn('notSignedUp')).toBe(true);
+  });
+
+  it('blocks every other state and an unresolved one', () => {
+    for (const state of [
+      'alreadyCheckedIn',
+      'notMember',
+      'pendingMembership',
+      'rejectedFromShift',
+      null,
+    ] as const) {
+      expect(canCheckIn(state)).toBe(false);
+    }
   });
 });
 
@@ -192,12 +241,18 @@ describe('shouldShowIdVerification', () => {
     ).toBe(false);
   });
 
+  it('shows for a member who is not signed up but can still be checked in', () => {
+    expect(shouldShowIdVerification({ ...base, state: 'notSignedUp' })).toBe(
+      true,
+    );
+  });
+
   it('stays hidden while any readiness blocker is active', () => {
     for (const state of [
       'alreadyCheckedIn',
       'notMember',
       'pendingMembership',
-      'notInShift',
+      'rejectedFromShift',
     ] as const) {
       expect(shouldShowIdVerification({ ...base, state })).toBe(false);
     }
@@ -223,7 +278,7 @@ describe('resolveVisibleCheckInReadiness', () => {
   });
 
   it('hides shift-scoped states until a shift or without-assignment is chosen', () => {
-    expect(resolveVisibleCheckInReadiness('notInShift', noChoice)).toBeNull();
+    expect(resolveVisibleCheckInReadiness('notSignedUp', noChoice)).toBeNull();
     expect(resolveVisibleCheckInReadiness('ready', noChoice)).toBeNull();
     expect(
       resolveVisibleCheckInReadiness('alreadyCheckedIn', noChoice),
@@ -232,8 +287,8 @@ describe('resolveVisibleCheckInReadiness', () => {
 
   it('passes every state through once an instance is chosen', () => {
     const chosen = { withoutShift: false, shiftInstanceId: 'inst-1' };
-    expect(resolveVisibleCheckInReadiness('notInShift', chosen)).toBe(
-      'notInShift',
+    expect(resolveVisibleCheckInReadiness('notSignedUp', chosen)).toBe(
+      'notSignedUp',
     );
     expect(resolveVisibleCheckInReadiness('ready', chosen)).toBe('ready');
   });

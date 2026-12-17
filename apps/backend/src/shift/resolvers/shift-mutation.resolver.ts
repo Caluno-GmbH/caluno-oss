@@ -396,6 +396,30 @@ export class ShiftMutationResolver {
     return this.shiftInstanceInviteMapper.toModelOrThrow(invite);
   }
 
+  @Mutation(() => ShiftInstanceInvite)
+  async offerShiftInstanceSeat(
+    @Session() session: UserSession,
+    @Args('instanceId', { type: () => String }) instanceId: string,
+  ): Promise<ShiftInstanceInvite> {
+    const invite = await this.shiftService.offerShiftInstanceSeat(
+      session.user.id,
+      instanceId,
+    );
+    return this.shiftInstanceInviteMapper.toModelOrThrow(invite);
+  }
+
+  @Mutation(() => ShiftInstanceInvite)
+  async withdrawShiftInstanceSeatOffer(
+    @Session() session: UserSession,
+    @Args('instanceId', { type: () => String }) instanceId: string,
+  ): Promise<ShiftInstanceInvite> {
+    const invite = await this.shiftService.withdrawShiftInstanceSeatOffer(
+      session.user.id,
+      instanceId,
+    );
+    return this.shiftInstanceInviteMapper.toModelOrThrow(invite);
+  }
+
   @Permissions(PERMISSIONS.CHECK_IN_MANAGE)
   @Mutation(() => ShiftInstance)
   async checkInAddToShiftInstance(

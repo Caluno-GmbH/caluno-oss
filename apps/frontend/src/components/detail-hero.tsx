@@ -1,6 +1,7 @@
 import { cn } from '@repo/ui';
 import { CalendarDaysIcon, ChevronRightIcon } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
+import type { FocalPoint } from '@/lib/focal-point';
 import { DetailCoverImage, DetailLogoImage } from './detail-entity-image';
 
 interface DetailHeroBadge {
@@ -23,6 +24,7 @@ interface DetailHeroLogo {
 interface DetailHeroProps {
   title: string;
   coverImageUrl?: string | null;
+  coverFocalPoint?: FocalPoint | null;
   coverImageAlt: string;
   badge?: DetailHeroBadge | null;
   org?: DetailHeroOrg | null;
@@ -35,6 +37,7 @@ interface DetailHeroProps {
 export function DetailHero({
   title,
   coverImageUrl,
+  coverFocalPoint,
   coverImageAlt,
   badge,
   org,
@@ -57,6 +60,7 @@ export function DetailHero({
           <DetailCoverImage
             src={coverImageUrl}
             alt={coverImageAlt}
+            focalPoint={coverFocalPoint}
             className="h-full md:h-full rounded-none border-0"
           />
           <div

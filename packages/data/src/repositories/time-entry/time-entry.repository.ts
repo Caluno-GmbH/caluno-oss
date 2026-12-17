@@ -147,6 +147,17 @@ export class TimeEntryRepository extends BaseRepository {
     return data.checkInReadiness;
   }
 
+  async getCheckInPlannedShiftInstanceIds(
+    organizationUnitId: string,
+    checkInId: string,
+  ): Promise<string[]> {
+    const data = await this.sdk.GetCheckInPlannedShiftInstanceIds(
+      { checkInId },
+      { 'x-organization-unit-id': organizationUnitId },
+    );
+    return data.checkInPlannedShiftInstanceIds;
+  }
+
   async getCheckInVolunteerRequiredForms(
     organizationUnitId: string,
     checkInId: string,

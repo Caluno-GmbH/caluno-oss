@@ -8,6 +8,8 @@ import { StorageModule } from '../storage/storage.module';
 import { OrganizationMapper } from './mappers/organization.mapper';
 import { OrganizationUnitMapper } from './mappers/organization-unit.mapper';
 import { OrganizationUnitTypeMapper } from './mappers/organization-unit-type.mapper';
+import { PublicOrganizationMapper } from './mappers/public-organization.mapper';
+import { PublicOrganizationUnitMapper } from './mappers/public-organization-unit.mapper';
 import { OrganizationService } from './organization.service';
 import { OrganizationUnitService } from './organization-unit.service';
 import { OrganizationUnitAutomationService } from './organization-unit-automation.service';
@@ -21,6 +23,7 @@ import {
   OrganizationUnitFieldResolver,
   OrganizationUnitMutationResolver,
   OrganizationUnitQueryResolver,
+  PublicOrganizationUnitFieldResolver,
 } from './resolvers';
 
 @Module({
@@ -44,9 +47,12 @@ import {
     OrganizationUnitQueryResolver,
     OrganizationUnitMutationResolver,
     OrganizationUnitFieldResolver,
+    PublicOrganizationUnitFieldResolver,
     OrganizationUnitAutomationResolver,
     OrganizationMapper,
     OrganizationUnitMapper,
+    PublicOrganizationMapper,
+    PublicOrganizationUnitMapper,
     OrganizationUnitTypeMapper,
   ],
   exports: [
@@ -55,6 +61,8 @@ import {
     OrganizationUnitAutomationService,
     OrganizationMapper,
     OrganizationUnitMapper,
+    PublicOrganizationMapper,
+    PublicOrganizationUnitMapper,
   ],
 })
 export class OrganizationModule {}

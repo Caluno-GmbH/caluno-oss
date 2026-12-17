@@ -17,6 +17,10 @@
   },
   "Auth": {
     "brandName": "caluno",
+    "passwordToggle": {
+      "show": "Passwort anzeigen",
+      "hide": "Passwort verbergen"
+    },
     "joinTitle": "Tritt {orgName} bei",
     "poweredBy": "Powered by",
     "forgotPassword": {
@@ -68,7 +72,7 @@
       "missingToken": "Dieser Link ist unvollständig. Fordere bitte einen neuen an.",
       "newPasswordLabel": "Neues Passwort",
       "passwordMismatch": "Die Passwörter stimmen nicht überein",
-      "passwordPlaceholder": "••••••••",
+      "passwordPlaceholder": "Mindestens 8 Zeichen",
       "passwordTooShort": "Verwende mindestens 8 Zeichen.",
       "passwordTooWeak": "Dieses Passwort ist zu leicht zu erraten. Versuch es mit einem längeren Passwort aus Buchstaben, Zahlen und Sonderzeichen.",
       "resetFailed": "Passwort konnte nicht zurückgesetzt werden. Bitte fordere einen neuen Link an.",
@@ -89,7 +93,7 @@
       "lastnamePlaceholder": "Mustermann",
       "namePartsRequired": "Bitte gib Vor- und Nachname ein.",
       "passwordLabel": "Passwort",
-      "passwordPlaceholder": "••••••••",
+      "passwordPlaceholder": "Mindestens 8 Zeichen",
       "passwordTooShort": "Verwende mindestens 8 Zeichen.",
       "passwordTooWeak": "Dieses Passwort ist zu leicht zu erraten. Versuch es mit einem längeren Passwort aus Buchstaben, Zahlen und Sonderzeichen.",
       "privacyAcknowledge": "Ich habe die <privacyLink>Datenschutzhinweise</privacyLink> gelesen und akzeptiere sie.",
@@ -148,13 +152,17 @@
     "myQrCodeTab": "Mein QR-Code",
     "noShiftsFound": "Keine Einsätze gefunden",
     "noVolunteersFound": "Keine Freiwilligen gefunden",
-    "notInShiftDescription": "Diese Person ist diesem Einsatz noch nicht beigetreten.",
-    "addToShiftButton": "Zum Einsatz hinzufügen",
-    "addToShiftError": "Hinzufügen zum Einsatz hat nicht geklappt. Versuch es bitte erneut.",
-    "shiftFullTitle": "Dieser Einsatz ist voll",
-    "shiftFullDescription": "{name} trotzdem hinzufügen?",
-    "shiftFullConfirm": "Trotzdem hinzufügen",
-    "notInShiftTitle": "Nicht Teil dieses Einsatzes",
+    "notSignedUpTitle": "Nicht für diesen Einsatz eingeplant",
+    "notSignedUpStatus": {
+      "invited": "Eingeladen, aber noch nicht zugesagt.",
+      "awaitingApproval": "Wartet auf Freigabe für diesen Einsatz.",
+      "waitlist": "Steht auf der Warteliste.",
+      "declined": "Hat die Einladung abgelehnt.",
+      "cancelled": "Hat sich wieder abgemeldet."
+    },
+    "notSignedUpAddsToShift": "Beim Check-in wird die Person dem Einsatz hinzugefügt.",
+    "rejectedFromShiftTitle": "Für diesen Einsatz abgelehnt",
+    "rejectedFromShiftDescription": "Einchecken ist für diesen Einsatz nicht möglich.",
     "notMemberButton": "Einladen",
     "notMemberButtonAria": "Zu {unit} einladen",
     "inviteSent": "Einladung gesendet",
@@ -176,6 +184,7 @@
     "pendingMembershipTitleNamed": "{name} möchte {unit} beitreten",
     "acceptRequiresUnitManager": "Nur jemand, der {unit} verwaltet, kann diese Anfrage annehmen.",
     "qrScannerTab": "QR-Scanner",
+    "plannedHint": "Eingeplant für diesen Einsatz",
     "readyBannerTitle": "Bereit zum Check-in",
     "saveSelection": "Auswahl speichern",
     "scanACode": "Code scannen",
@@ -194,29 +203,31 @@
     "noPermissionTitle": "Keine Berechtigung zum Einchecken",
     "unavailableDescription": "Der gescannte Code gehört zu keiner Person aus deinen Organisationseinheiten.",
     "unavailableTitle": "Einchecken nicht möglich",
-    "agreementNoTemplateTitle": "Keine Vertragsvorlage vorhanden",
-    "agreementNoTemplateManageBody": "Richte zuerst die Vorlage ein, um Verträge mit Freiwilligen zu erstellen.",
-    "agreementNoTemplateNoRightsBody": "Für {reimbursementType}-Einsätze gibt es noch keine Vertragsvorlage. Bitte {admins}, eine einzurichten.",
+    "agreementNoTemplateTitle": "Keine Vorlage für Vereinbarungen vorhanden",
+    "agreementNoTemplateManageBody": "Richte zuerst die Vorlage ein, um Vereinbarungen mit Freiwilligen zu erstellen.",
+    "agreementNoTemplateNoRightsBody": "Für {reimbursementType}-Einsätze gibt es noch keine Vorlage für Vereinbarungen. Bitte {admins}, eine einzurichten.",
     "agreementSetUpTemplateButton": "Vorlage einrichten",
-    "agreementNoContractTitle": "Kein aktiver Vertrag",
-    "agreementNoContractManageBody": "Diese:r Freiwillige hat keinen aktiven Vertrag für {reimbursementType}-Einsätze.",
-    "agreementNoContractNoRightsBody": "Diese:r Freiwillige hat keinen aktiven Vertrag für {reimbursementType}-Einsätze. Bitte {admins}, einen zu erstellen.",
-    "agreementCreateButton": "Vertrag erstellen",
-    "agreementAwaitingCountersignTitle": "Vertrag braucht eine Gegenzeichnung",
-    "agreementAwaitingCountersignManageBody": "Der Vertrag für {reimbursementType}-Einsätze wartet darauf, von eurer Organisation gegengezeichnet zu werden.",
-    "agreementAwaitingCountersignNoRightsBody": "Der Vertrag für {reimbursementType}-Einsätze wartet auf eine Gegenzeichnung. Bitte {admins}, ihn abzuschließen.",
+    "agreementNoContractTitle": "Keine aktive Vereinbarung",
+    "agreementNoContractManageBody": "Diese:r Freiwillige hat keine aktive Vereinbarung für {reimbursementType}-Einsätze.",
+    "agreementNoContractNoRightsBody": "Diese:r Freiwillige hat keine aktive Vereinbarung für {reimbursementType}-Einsätze. Bitte {admins}, eine zu erstellen.",
+    "agreementCreateButton": "Vereinbarung erstellen",
+    "agreementAwaitingCountersignTitle": "Vereinbarung braucht eine Gegenzeichnung",
+    "agreementAwaitingCountersignManageBody": "Die Vereinbarung für {reimbursementType}-Einsätze wartet darauf, von eurer Organisation gegengezeichnet zu werden.",
+    "agreementAwaitingCountersignNoRightsBody": "Die Vereinbarung für {reimbursementType}-Einsätze wartet auf eine Gegenzeichnung. Bitte {admins}, sie abzuschließen.",
     "agreementCountersignButton": "Gegenzeichnen",
-    "agreementAwaitingVolunteerTitle": "Vertrag noch nicht unterzeichnet",
-    "agreementAwaitingVolunteerBody": "Diese:r Freiwillige hat den Vertrag für {reimbursementType}-Einsätze noch nicht unterzeichnet. Bitte sie/ihn, die App zu öffnen und den Vertrag vor dem Einsatz zu unterschreiben.",
+    "agreementAwaitingVolunteerTitle": "Vereinbarung noch nicht unterzeichnet",
+    "agreementAwaitingVolunteerBody": "Diese:r Freiwillige hat die Vereinbarung für {reimbursementType}-Einsätze noch nicht unterzeichnet. Bitte sie/ihn, die App zu öffnen und die Vereinbarung vor dem Einsatz zu unterschreiben.",
     "agreementColleagues": "{name} oder eine andere Person mit Zugriff auf Vergütungen",
-    "unverifiedCheckInButton": "Unverifizierter Check-in",
-    "unverifiedCheckInConfirmTitle": "Ohne gültigen Vertrag einchecken?",
-    "unverifiedCheckInConfirmBody": "Du kannst die Person einchecken, sie kann jedoch ohne Vertrag keine Vergütung erhalten.",
+    "checkInAnywayButton": "Trotzdem einchecken",
+    "unverifiedCheckInConfirmTitle": "Ohne gültige Vereinbarung einchecken?",
+    "unverifiedCheckInConfirmBody": "Du kannst die Person einchecken, sie kann jedoch ohne Vereinbarung keine Vergütung erhalten.",
     "unverifiedCheckInConfirmAction": "Trotzdem einchecken",
     "cancel": "Abbrechen",
     "unrelatedVolunteerTitle": "Person noch nicht in deinen Organisationseinheiten",
     "unrelatedVolunteerDescription": "Lade sie in die ausgewählte Organisationseinheit ein, um fortzufahren.",
-    "pollExpiredButton": "Noch am Warten? Status aktualisieren"
+    "pollExpiredButton": "Noch am Warten? Status aktualisieren",
+    "checkInOffTitle": "Hier wird nicht eingecheckt",
+    "checkInOffDescription": "In deinen Organisationseinheiten ist die exakte Zeiterfassung aus. Diese Person gehört zu keiner davon."
   },
   "Common": {
     "avatarAlt": "Avatar von {name}",
@@ -252,7 +263,11 @@
     "toggleTheme": "Design wechseln",
     "view": "Ansehen",
     "yes": "Ja",
-    "done": "Fertig"
+    "done": "Fertig",
+    "unsavedChangesTitle": "Ungespeicherte Änderungen",
+    "unsavedChangesDescription": "Du hast ungespeicherte Änderungen. Wenn du jetzt gehst, gehen sie verloren.",
+    "unsavedChangesStay": "Weiter bearbeiten",
+    "unsavedChangesLeave": "Ohne Speichern verlassen"
   },
   "Error": {
     "digestLabel": "ID: {digest}",
@@ -262,6 +277,7 @@
       "description": "Die gesuchte Seite existiert nicht.",
       "title": "Seite nicht gefunden"
     },
+    "reconnecting": "Wir versuchen es automatisch erneut …",
     "reloadPage": "Seite neu laden",
     "title": "Etwas ist schiefgelaufen",
     "tryAgain": "Erneut versuchen"
@@ -362,11 +378,10 @@
       "title": "Noch keine Veranstaltungen"
     },
     "form": {
-      "coverUrlLabel": "Cover-URL",
+      "coverUrlLabel": "Bild hinzufügen",
       "endsAtLabel": "Ende",
       "locationLabel": "Ort",
       "locationPlaceholder": "z. B. Stadtpark",
-      "logoUrlLabel": "Logo-URL",
       "startsAtLabel": "Beginn",
       "titleLabel": "Titel",
       "titlePlaceholder": "z. B. Sommerfestival",
@@ -495,7 +510,7 @@
   },
   "ShiftSettings": {
     "page": {
-      "title": "Einsätze und Check-in",
+      "title": "Einsätze und Zeiterfassung",
       "subtitle": "Einstellungen für Einsätze in {orgName}."
     },
     "actions": {
@@ -522,6 +537,33 @@
       "checkIn": {
         "title": "Check-in",
         "description": "Wie Freiwillige vor Ort eingecheckt werden."
+      },
+      "timeTracking": {
+        "title": "Zeiterfassung",
+        "description": "Wie die Zeiten von Freiwilligen erfasst werden."
+      }
+    },
+    "plannedAttendance": {
+      "exact": {
+        "title": "Exakte Zeiterfassung",
+        "help": "Mit Check-in per QR-Code",
+        "offHint": "Beim Scannen des QR-Codes öffnet sich das Profil der Person. Es wird nicht eingecheckt."
+      },
+      "simplified": {
+        "title": "Vereinfachte Zeiterfassung",
+        "help": "Auf Basis der Planung"
+      },
+      "bothHint": "Wer eingecheckt wurde, behält die eingecheckte Zeit. Für alle anderen wird die geplante Zeit erfasst.",
+      "lastMethodHint": "Eine Art der Zeiterfassung bleibt immer an.",
+      "modeLegend": "Wann werden die Zeiten erfasst?",
+      "confirm": {
+        "title": "Nach Bestätigung",
+        "help": "Nach jedem Einsatz bekommst du eine Aufgabe. Du wählst ab, wer nicht da war. Erst dann werden die Zeiten erfasst."
+      },
+      "auto": {
+        "title": "Automatisch",
+        "help": "Nach dem Ende eines Einsatzes werden die Zeiten für alle Angemeldeten erfasst. Zeiten von Freiwilligen, die nicht da waren, kannst du danach manuell löschen.",
+        "warning": "Zeiten werden auch für Personen erfasst, die nicht da waren, bis du sie löschst."
       }
     }
   },
@@ -712,7 +754,8 @@
     "summary": {
       "total": "Insgesamt geleistet"
     },
-    "title": "Deine Nachweise"
+    "title": "Deine Nachweise",
+    "fromPlanning": "Aus der Planung übernommen"
   },
   "Navigation": {
     "admin": "Admin",
@@ -736,7 +779,7 @@
     "timesheets": "Zeiterfassung",
     "volunteeringApp": "Freiwilligen-App",
     "volunteers": "Nutzende",
-    "shiftSettings": "Einsätze und Check-in"
+    "shiftSettings": "Einsätze & Zeiterfassung"
   },
   "OrgDetail": {
     "aboutHeading": "Über uns",
@@ -793,8 +836,8 @@
       "legalRepPlaceholder": "z. B. Erika Musterfrau",
       "contactPersonNameLabel": "Name der Ansprechperson",
       "contactPersonNamePlaceholder": "z. B. Erika Musterfrau",
-      "contactPersonSectionDescription": "Wird neuen Mitgliedern in der Willkommens-E-Mail und während ihrer ausstehenden Anfrage angezeigt.",
-      "contactPersonSectionTitle": "Ansprechperson für neue Mitglieder",
+      "contactPersonSectionDescription": "Neue Mitglieder sehen sie in der Willkommens-E-Mail und während ihrer ausstehenden Anfrage. Bestehende Freiwillige sehen sie als Kontaktmöglichkeit.",
+      "contactPersonSectionTitle": "Ansprechperson für eure Freiwilligen",
       "descriptionLabel": "Beschreibung",
       "descriptionPlaceholder": "Beschreibe diese Organisationseinheit",
       "emailLabel": "E-Mail",
@@ -918,7 +961,11 @@
     "saveFailed": "Dein Profil ließ sich nicht aktualisieren. Versuch es bitte erneut.",
     "saved": "Profil aktualisiert",
     "termsAndConditions": "Nutzungsbedingungen",
-    "title": "Profil bearbeiten"
+    "title": "Profil bearbeiten",
+    "unsavedChangesTitle": "Ungespeicherte Änderungen",
+    "unsavedChangesDescription": "Du hast ungespeicherte Änderungen. Wenn du jetzt gehst, gehen sie verloren.",
+    "unsavedChangesLeave": "Ohne Speichern verlassen",
+    "unsavedChangesStay": "Weiter bearbeiten"
   },
   "QRScanner": {
     "error": {
@@ -946,6 +993,15 @@
     "submitting": "Formular wird abgesendet...",
     "submitAll": "Alle Formulare absenden",
     "submittingAll": "Alle Formulare werden abgesendet..."
+  },
+  "RequiredFormsBanner": {
+    "title": "{count, plural, one {Du musst 1 Formular ausfüllen} other {Du musst # Formulare ausfüllen}}",
+    "description": "Deine Organisation braucht diese Angaben von dir. Bitte fülle sie möglichst bald aus.",
+    "action": "Formulare ausfüllen"
+  },
+  "RequiredFormsGate": {
+    "title": "Offene Formulare",
+    "description": "Deine Organisation benötigt noch Angaben von dir. Bitte fülle diese Formulare möglichst bald aus."
   },
   "RequirementForm": {
     "actions": {
@@ -1104,7 +1160,9 @@
       "noForms": "Noch keine Formulare. Erstelle dein erstes Formular.",
       "noFormsMatch": "Keine Formulare entsprechen den aktuellen Filtern.",
       "searchBlocks": "Blöcke suchen...",
-      "searchForms": "Formulare suchen..."
+      "searchForms": "Formulare suchen...",
+      "subtitle": "Verwalte die Anforderungsformulare für die gesamte Organisation",
+      "title": "Anforderungsformulare"
     },
     "fieldForm": {
       "add": "Hinzufügen",
@@ -1316,7 +1374,6 @@
       "title": "Rollen"
     },
     "permissions": {
-      "all": "Alle",
       "descriptions": {
         "checkInManage": "Freiwillige suchen; sehen, für welche Einsätze ein Check-in möglich ist; Freiwillige ein- und auschecken; Personen zu Einsätzen hinzufügen; direkt aus dieser Ansicht Personen in die Organisation einladen und Beitrittsanfragen annehmen.",
         "orgEdit": "Organisationsprofil ändern; Einheiten, denen sie angehören, erstellen, umbenennen oder löschen; ID-Verifizierung pro Einheit ein- oder ausschalten; Anforderungsformulare zur Organisation hinzufügen.",
@@ -1341,8 +1398,6 @@
         "volunteerEdit": "Bearbeiten",
         "volunteerView": "Ansehen"
       },
-      "none": "Keine",
-      "partial": "Teilweise",
       "titles": {
         "checkIn": "Check-in",
         "organization": "Organisationsweite Einstellungen",
@@ -1420,7 +1475,9 @@
     "calendar": {
       "nextAria": "Weiter",
       "prevAria": "Zurück",
-      "week": "KW {week}"
+      "week": "KW {week}",
+      "expandAll": "Alle ausklappen",
+      "collapseAll": "Alle einklappen"
     },
     "card": {
       "inviteAria": "Einladen",
@@ -1429,7 +1486,15 @@
       "openInstanceAria": "Öffnen",
       "waitlist": "Warteliste",
       "waitlistInviteError": "Die Einladung hat nicht geklappt. Versuch es bitte erneut.",
-      "waitlistInviteSuccess": "Freiwillige:r zum Einsatz eingeladen"
+      "waitlistInviteSuccess": "Freiwillige:r zum Einsatz eingeladen",
+      "recurring": "Wiederkehrender Einsatz: {pattern}",
+      "recurringOther": "Wiederkehrender Einsatz",
+      "staffing": {
+        "none": "Noch keine Zusagen",
+        "belowMin": "{count} von mindestens {min} Freiwilligen zugesagt",
+        "ofMax": "{count} von {max} Plätzen besetzt",
+        "noMax": "{count, plural, one {# Freiwillige:r zugesagt} other {# Freiwillige zugesagt}}"
+      }
     },
     "checkIn": {
       "checkInForAnotherShift": "Stattdessen für einen anderen Einsatz einchecken",
@@ -1471,6 +1536,7 @@
         "title": "Für Beitritt erforderliche Formulare",
         "updateFailedToast": "Die Formulare ließen sich nicht aktualisieren. Versuch es bitte erneut."
       },
+      "seriesInformationTitle": "Informationen zur Einsatzserie",
       "statusLabel": "Status",
       "urgentCallLabel": "Dringender Aufruf",
       "urgentCallNotified": "{count, plural, one {# Freiwillige:r benachrichtigt} other {# Freiwillige benachrichtigt}}",
@@ -1478,7 +1544,12 @@
       "urgentCallSentByPrefix": "Gesendet von",
       "urgentCallAutomaticBadge": "Automatisch",
       "urgentCallHistoryCount": "{count, plural, one {# Aufruf} other {# Aufrufe}}",
-      "visibilityLabel": "Sichtbarkeit"
+      "visibilityLabel": "Sichtbarkeit",
+      "datesTitle": "Termine ({count})",
+      "tabs": {
+        "calendar": "Kalender",
+        "list": "Liste"
+      }
     },
     "editInstanceForm": {
       "applyToAllDescription": "Die Änderungen gelten auch für alle zukünftigen Termine dieses Einsatzes. Frühere Änderungen an einzelnen Terminen werden dabei überschrieben. Vergangene Termine bleiben unverändert.",
@@ -1641,9 +1712,8 @@
     "loading": "Wird geladen...",
     "notFound": "Einsatz nicht gefunden.",
     "page": {
-      "paginationName": "Einsätze",
+      "paginationName": "Termine",
       "createButton": "Einsatz erstellen",
-      "subtitle": "Einsatzdetails und Freiwillige",
       "title": "Einsätze"
     },
     "recurrence": {
@@ -1668,6 +1738,47 @@
       "description": "Bitte versuche es erneut oder scanne eine andere Kopie der QR-ID.",
       "invalidToast": "Keine gültige Check-in-ID. Bitte versuche es erneut.",
       "title": "Ungültige Check-in-ID"
+    },
+    "seatOffer": {
+      "back": "Zurück",
+      "cancelBody": "Dein Platz wird sofort frei, und die Organisation bekommt Bescheid.",
+      "cancelBodyWithOffer": "Dein Platz wird sofort frei, und die Organisation bekommt Bescheid. Dein Angebot endet damit.",
+      "cancelFully": "Ganz absagen",
+      "cancelOption": "Absagen",
+      "cancelOptionBody": "Du kannst sicher nicht kommen. Dein Platz wird sofort frei.",
+      "cancelTitle": "Einsatz am {date} absagen",
+      "chooseBody": "Kein Problem. Wähle, was für dich passt.",
+      "chooseTitle": "Kannst du am {date} nicht?",
+      "confirmCancel": "Absagen",
+      "contactBody": "Deine Organisation muss jetzt schnell Ersatz finden. Magst du dich kurz {person, select, none {bei ihr} other {bei {person}}} melden? Das hilft sehr.",
+      "contactEmail": "E-Mail schreiben",
+      "contactMailBody": "Hallo,\n\nich kann am {date} leider nicht zum Einsatz „{title}“ kommen.\n\nViele Grüße",
+      "contactMailSubject": "Absage für {date} – {title}",
+      "contactShortNotice": "Das ist sehr kurzfristig.",
+      "discoveryBadge": "{n, plural, one {# Platz} other {# Plätze}} zur Übernahme",
+      "discoveryHeader": "Jemand sucht Ersatz. Kannst du übernehmen?",
+      "offerFailed": "Das hat nicht geklappt. Versuch es bitte erneut.",
+      "offerOption": "Platz anbieten",
+      "offerOptionBody": "Andere Freiwillige können ihn übernehmen. Bis dahin bleibst du eingeplant.",
+      "offeredBadge": "Platz angeboten",
+      "offeredNote": "Übernimmt jemand deinen Platz, bekommst du eine Bestätigung und bist ausgetragen. Bis dahin bist du eingeplant. Etwa 5 Stunden vor Beginn endet dein Angebot.",
+      "outcomeCancelledBody": "Danke, dass du Bescheid gibst. Dein Platz ist wieder frei, und die Organisation weiß Bescheid.",
+      "outcomeCancelledBodyShort": "Danke, dass du Bescheid gibst. Dein Platz ist wieder frei.",
+      "outcomeCancelledBodyShortNoContact": "Danke, dass du Bescheid gibst. Dein Platz ist wieder frei. Weil es so kurzfristig ist, melde dich bitte zusätzlich bei deiner Koordination.",
+      "outcomeCancelledTitle": "Du hast abgesagt",
+      "outcomeDone": "Fertig",
+      "outcomeOfferedBody": "Du bleibst eingeplant, bis jemand deinen Platz übernimmt.",
+      "outcomeOfferedStep1": "Wer auf der Warteliste steht, bekommt sofort Bescheid. Auch andere Freiwillige sehen deinen Platz.",
+      "outcomeOfferedStep2": "Übernimmt jemand deinen Platz, bekommst du eine Bestätigung und bist ausgetragen.",
+      "outcomeOfferedStep3": "Findet sich niemand, endet dein Angebot etwa 5 Stunden vor Beginn. Wir erinnern dich dann, dass du weiter eingeplant bist.",
+      "outcomeOfferedTitle": "Dein Platz ist angeboten",
+      "stay": "Doch dabei bleiben",
+      "takeOverCta": "Platz übernehmen",
+      "takenOver": "Du übernimmst einen angebotenen Platz",
+      "toTakeOver": "{n} zur Übernahme",
+      "withdraw": "Angebot zurückziehen",
+      "withdrawn": "Angebot zurückgezogen",
+      "withdrawnBody": "Du bist wie geplant dabei."
     },
     "selector": {
       "chooseShift": "Wähle einen Einsatz",
@@ -1724,10 +1835,9 @@
       "visibility": "Sichtbarkeit",
       "location": "Ort",
       "staffing": "Besetzung",
-      "recurrenceSince": "Seit {date}",
-      "expandOccurrences": "Termine ausklappen",
       "pendingCount": "{count, plural, one {# offene Einladung} other {# offene Einladungen}}",
-      "collapseOccurrences": "Termine einklappen"
+      "recurringHint": "Wiederkehrender Einsatz: alle Termine ansehen",
+      "date": "Datum"
     },
     "filter": {
       "location": "Ort",
@@ -1832,6 +1942,8 @@
     "joinedNote": "Du bist für diesen Einsatz angemeldet.",
     "later": "Später",
     "locationDivider": "·",
+    "nextInstanceCta": "Zum nächsten Termin",
+    "pastInstanceNote": "Dieser Termin liegt in der Vergangenheit. Eine Anmeldung ist nicht mehr möglich.",
     "pendingMembershipNote": "Deine Mitgliedschaftsanfrage ist ausstehend. Du wirst diesem Einsatz hinzugefügt, sobald sie genehmigt wurde.",
     "pendingApprovalNote": "Deine Zulassung zu diesem Einsatz steht noch aus. Du wirst benachrichtigt, sobald über Deine Zulassung entschieden wurde.",
     "pickDayLabel": "Wähle einen Tag",
@@ -1856,15 +1968,55 @@
       "clear": "Entfernen",
       "dropHint": "Datei hierher ziehen oder zum Durchsuchen klicken",
       "failed": "Das Hochladen hat nicht geklappt. Versuch es bitte erneut.",
-      "documentHint": "PDF, JPEG, PNG, WebP oder GIF, bis zu 10 MB",
-      "imageHint": "Empfohlen: JPEG, PNG oder WebP, bis zu 10 MB",
+      "documentHint": "PDF, JPEG, PNG oder WebP bis zu 10 MB",
+      "imageHint": "Empfohlen: JPEG, PNG oder WebP bis zu 10 MB",
       "invalidFileType": "Dieser Dateityp ist nicht erlaubt. Verwende JPEG, PNG oder WebP.",
-      "invalidFileTypeDocument": "Dieser Dateityp ist nicht erlaubt. Verwende PDF, JPEG, PNG, oder WebP.",
+      "invalidFileTypeDocument": "Dieser Dateityp ist nicht erlaubt. Verwende PDF, JPEG, PNG oder WebP.",
       "label": "Datei hochladen",
       "previewAlt": "Vorschau der hochgeladenen Datei",
       "replace": "Ersetzen",
       "uploaded": "Datei hochgeladen",
       "uploading": "Wird hochgeladen..."
+    },
+    "focalPoint": {
+      "button": "Fokus",
+      "title": "Fokus festlegen",
+      "hint": "Zieh den Punkt auf das, was immer sichtbar bleiben soll.",
+      "reset": "Zurücksetzen",
+      "frameLabel": "Bildausschnitt: klicken, ziehen oder Pfeiltasten nutzen, um den Fokus zu setzen",
+      "volunteersHeading": "So wird dein Bild für Freiwillige aussehen:",
+      "organizersHeading": "So sehen Organisator:innen dein Bild:",
+      "placements": {
+        "eventPagePhone": {
+          "title": "Veranstaltungsseite am Handy",
+          "description": "Ganz oben auf der Seite."
+        },
+        "eventPageDesktop": {
+          "title": "Veranstaltungsseite am Computer",
+          "description": "Ganz oben auf der Seite, sehr breit."
+        },
+        "discoverAssignments": {
+          "title": "Entdecken: Einsätze dieser Veranstaltung",
+          "description": "Über jedem Einsatz in der Liste."
+        },
+        "eventOverview": {
+          "title": "Übersicht der Veranstaltungen",
+          "description": "Karte in deiner Veranstaltungsübersicht."
+        },
+        "assignmentPagePhone": {
+          "title": "Einsatzseite am Handy",
+          "description": "Ganz oben auf der Seite."
+        },
+        "assignmentPageDesktop": {
+          "title": "Einsatzseite am Computer",
+          "description": "Ganz oben auf der Seite, sehr breit."
+        },
+        "assignmentDetail": {
+          "title": "Detailseite des Einsatzes",
+          "description": "Titelbild auf der Detailseite."
+        }
+      },
+      "position": "Fokus bei {x} % von links und {y} % von oben"
     }
   },
   "DataTable": {
@@ -1949,7 +2101,9 @@
       "emailsCopied": "{count, plural, one {1 E-Mail-Adresse kopiert} other {# E-Mail-Adressen kopiert}}",
       "loading": "Zeiterfassungen werden geladen…",
       "truncatedNotice": "Es werden die ersten 50.000 Einträge angezeigt. Bitte Filter einschränken, um alle Einträge zu sehen.",
-      "loadError": "Zeiteinträge konnten nicht geladen werden. Bitte versuche es erneut."
+      "loadError": "Zeiteinträge konnten nicht geladen werden. Bitte versuche es erneut.",
+      "fromPlanningAuto": "automatisch aus Planung",
+      "fromPlanningConfirmed": "aus Planung · bestätigt von {name}"
     },
     "csv": {
       "volunteerName": "Name",
@@ -2077,7 +2231,23 @@
       "submittedForms": "Eingereichte Formulare",
       "titleFallback": "Freiwillige:r",
       "userInfo": "Persönliche Informationen",
-      "zipLabel": "PLZ"
+      "zipLabel": "PLZ",
+      "activity": {
+        "title": "Einsätze",
+        "hours": "{hours, number, ::.#} Std.",
+        "statWeek": "Diese Woche",
+        "tabUpcoming": "Anstehend ({count})",
+        "tabPast": "Vergangen ({count})",
+        "statusAttended": "Teilgenommen",
+        "emptyUpcoming": "Gerade in keinem Einsatz eingeplant.",
+        "emptyPast": "Noch keine vergangenen Einsätze.",
+        "showAll": "Alle {count} anzeigen",
+        "showLess": "Weniger anzeigen",
+        "statusCancelled": "Abgesagt",
+        "statPlanned": "eingeplant",
+        "statUpcoming": "davon {hours, number, ::.#} Std. anstehend",
+        "loadError": "Die Einsätze konnten nicht geladen werden."
+      }
     },
     "configureView": {
       "label": "Ansicht konfigurieren",
@@ -2173,6 +2343,7 @@
     "timerVolunteering": "Du bist seit {time} im Einsatz",
     "todayButton": "Heute",
     "waitlistBadge": "Du bist auf der Warteliste",
+    "daily": "Täglich",
     "weekly": "Wöchentlich",
     "yourEventsEmpty": "Du hast keine bevorstehenden Veranstaltungen.",
     "yourEventsHeading": "Deine Veranstaltungen",
@@ -2290,5 +2461,194 @@
   "AdminWelcome": {
     "title": "Willkommen bei {orgUnitName}",
     "metaTitle": "Willkommen"
+  },
+  "CalendarExport": {
+    "addToCalendar": "Zum Kalender hinzufügen",
+    "downloadAll": "Einsätze und Veranstaltungen herunterladen",
+    "downloadAllShort": "Alle",
+    "calendarName": "Caluno – meine Termine",
+    "allFileName": "caluno meine termine",
+    "joinedTitle": "Du bist dabei!",
+    "joinedBodyShift": "Schön, dass du mitmachst. Trag dir den Einsatz gleich in deinen Kalender ein, dann hast du ihn im Blick.",
+    "joinedBodyEvent": "Schön, dass du mitmachst. Trag dir die Veranstaltung gleich in deinen Kalender ein, dann hast du sie im Blick.",
+    "joinedDone": "Fertig",
+    "addToCalendarShort": "Zum Kalender"
+  },
+  "Onboarding": {
+    "steps": {
+      "organisation": "Organisation",
+      "assignment": "Erster Einsatz",
+      "account": "Konto erstellen",
+      "trial": "Testphase starten"
+    },
+    "trust": "Keine Zahlungsdaten nötig. Die Datenschutzerklärung findet ihr <privacyLink>hier.</privacyLink>",
+    "organisation": {
+      "heading": "Lege deine Organisation an",
+      "subtitle": "In zwei Minuten startklar!",
+      "nameLabel": "Name der Organisation",
+      "namePlaceholder": "z. B. Altonaer Lesepaten",
+      "emailLabel": "Kontakt-E-Mail",
+      "emailHint": "· unter dieser Adresse erreichen wir eure Organisation",
+      "emailPlaceholder": "kontakt@verein.de",
+      "volunteerCountLabel": "Anzahl Ehrenamtliche",
+      "volunteerCountHint": "· grobe Schätzung reicht",
+      "volunteerCountPlaceholder": "z. B. 15",
+      "descriptionLabel": "Beschreibung",
+      "descriptionHint": "· optional",
+      "descriptionPlaceholder": "Worum geht es bei euch?",
+      "phoneLabel": "Telefon",
+      "phoneHint": "· optional",
+      "phonePlaceholder": "+49 …",
+      "websiteLabel": "Website",
+      "websiteHint": "· optional",
+      "websitePlaceholder": "https://…",
+      "addressLabel": "Adresse",
+      "addressHint": "· optional",
+      "streetPlaceholder": "Straße und Hausnummer",
+      "zipPlaceholder": "PLZ",
+      "cityPlaceholder": "Stadt",
+      "moreDetails": "Weitere Angaben",
+      "cta": "Weiter zum ersten Einsatz",
+      "optional": "optional",
+      "errorRequired": "Bitte fülle dieses Feld aus.",
+      "errorEmail": "Bitte gib eine gültige E-Mail-Adresse ein.",
+      "errorUrl": "Bitte gib eine gültige Webadresse ein, die mit http:// oder https:// beginnt.",
+      "errorVolunteerCount": "Bitte gib eine ganze Zahl ein, z. B. 15."
+    },
+    "step1": {
+      "headline": "Finde heraus, wie Caluno <circle>zu deiner Organisation</circle> passt.",
+      "subtitle": "14 Tage alle Funktionen kostenlos. Danach wählst du den passenden Tarif.",
+      "footnote": "Bis zu 20 Ehrenamtliche, 5 Einsätze und einfache Zeiterfassung bleiben dauerhaft kostenlos. Deine Daten bleiben nach der Testphase 3 Monate gespeichert.",
+      "cards": {
+        "inviteTitle": "Freiwillige einladen",
+        "inviteHint": "Plane deine Einsätze und Veranstaltungen so, wie es zu euch passt. Übersichtlich und einfach zu bedienen.",
+        "projects": "Arbeit in Projekten oder Standorten organisieren",
+        "appointments": "Termine erstellen und Teilnehmende verwalten",
+        "events": "Einsätze planen und Anmeldungen verwalten",
+        "contribution": "Freiwillige Stunden erfassen",
+        "reimbursements": "Aufwandsentschädigungen aller Art abwickeln",
+        "eventsHint": "Plane deine Einsätze und Veranstaltungen so, wie es zu euch passt. Übersichtlich und einfach zu bedienen.",
+        "contributionHint": "Jede geleistete Stunde sichtbar und belegt",
+        "projectsHint": "Einsätze nach Projekt oder Standort gebündelt",
+        "appointmentsHint": "Zu- und Absagen immer im Blick",
+        "reimbursementsHint": "Faire Erstattung ohne Zettelwirtschaft"
+      }
+    },
+    "assignment": {
+      "heading": "Erstelle deinen ersten Einsatz",
+      "subtitle": "Sobald der Einsatz erstellt ist, kannst du deine Freiwilligen direkt dazu einladen.",
+      "imageLabel": "Titelbild",
+      "imageRemove": "Bild entfernen",
+      "nameLabel": "Wie heißt dein Einsatz?",
+      "namePlaceholder": "z. B. Leseförderung Gruppe A",
+      "datePlaceholder": "Datum wählen",
+      "locationLabel": "Ort",
+      "locationHint": "· optional",
+      "locationPlaceholder": "z. B. Stadtbibliothek, Raum 2",
+      "instructionsLabel": "Was machen Freiwillige?",
+      "instructionsHint": "· optional",
+      "instructionsPlaceholder": "Beschreibe kurz, was beim Einsatz gemacht wird …",
+      "cta": "Einsatz speichern und weiter",
+      "skipCta": "Überspringen und später anlegen →",
+      "preview": {
+        "placeholder": "Vorschau: dein Einsatz",
+        "placeholderSub": "Hier siehst du, wie Freiwillige den Einsatz sehen.",
+        "join": "Jetzt anmelden",
+        "joinCaption": "So sehen die Freiwilligen den Einsatz",
+        "shareUrl": "caluno.org/s/vorschau"
+      },
+      "errorRequired": "Bitte fülle dieses Feld aus.",
+      "errorDateRequired": "Bitte wähle Datum und Uhrzeit.",
+      "errorEndBeforeStart": "Das Ende muss nach dem Beginn liegen."
+    },
+    "account": {
+      "signupHeading": "Konto erstellen",
+      "signupSubtitle": "Du bekommst alle Rechte für {orgName}.",
+      "signupSubtitleGeneric": "Richte dein persönliches Konto ein.",
+      "loginHeading": "Willkommen zurück",
+      "loginSubtitle": "Melde dich an, um deine Organisation zu erstellen.",
+      "tabSignup": "Neues Konto erstellen",
+      "tabLogin": "Anmelden",
+      "firstnameLabel": "Vorname",
+      "firstnamePlaceholder": "z. B. Maria",
+      "lastnameLabel": "Nachname",
+      "lastnamePlaceholder": "z. B. Müller",
+      "emailLabel": "E-Mail-Adresse",
+      "emailPlaceholder": "deine@email.de",
+      "passwordLabel": "Passwort",
+      "passwordPlaceholder": "Mindestens 8 Zeichen",
+      "legalText": "Mit der Registrierung akzeptierst du die <termsLink>Nutzungsbedingungen</termsLink> und <communityLink>Gemeinschaftsstandards</communityLink>. Wie wir deine Daten verarbeiten, steht in der <privacyLink>Datenschutzerklärung</privacyLink>.",
+      "signupCta": "Konto erstellen",
+      "loginCta": "Anmelden",
+      "errorEmailTaken": "Diese E-Mail-Adresse ist bereits registriert. Melde dich stattdessen an.",
+      "errorLogin": "E-Mail oder Passwort ungültig.",
+      "errorRequired": "Pflichtfeld",
+      "errorEmail": "Bitte eine gültige E-Mail-Adresse eingeben.",
+      "errorPasswordMin": "Mindestens 8 Zeichen",
+      "passwordHint": "· mind. 8 Zeichen",
+      "errorPasswordWeak": "Dieses Passwort ist zu leicht zu erraten. Versuch es mit einem längeren Passwort aus Buchstaben, Zahlen und Sonderzeichen.",
+      "errorSignupFailed": "Wir konnten dein Konto nicht anlegen. Bitte prüf deine Angaben und versuch es noch einmal.",
+      "errorPasswordMax": "Verwende höchstens 128 Zeichen."
+    },
+    "trial": {
+      "panel": {
+        "tagline1": "Ehrenamt.",
+        "tagline2": "Einfach machen.",
+        "heading1": "Gleich",
+        "heading2": "geht's",
+        "heading3": "los.",
+        "subtitle": "Danach hast du Zugriff auf:",
+        "feature1Title": "Einsatzplanung",
+        "feature1Body": "Erstelle und manage alle deine Einsätze",
+        "feature2Title": "Freiwilligen-Team",
+        "feature2Body": "Verwalte alle Mitglieder an einem Ort",
+        "feature3Title": "Zeiterfassung",
+        "feature3Body": "Automatisch für jeden Einsatz",
+        "feature4Title": "Org-Verwaltung",
+        "feature4Body": "Rollen, Einheiten und Berechtigungen",
+        "afterStart": "Wir richten deine Organisation in wenigen Sekunden ein. Danach kannst du Einsätze planen und Freiwillige einladen."
+      },
+      "form": {
+        "heading": "Testphase starten",
+        "subtitle": "Alle Funktionen kostenlos testen",
+        "trialDaysUnit": "Tage",
+        "benefitAllFeatures": "Alle Funktionen freigeschaltet",
+        "benefitUnlimitedAssignments": "Unbegrenzte Einsätze & Veranstaltungen",
+        "benefitVolunteers": "Für bis zu 20 Freiwillige",
+        "afterFree": "Danach bleiben 20 Freiwillige und 5 Einsätze pro Woche dauerhaft kostenlos.",
+        "consentLabel": "Ich akzeptiere die <trialTermsLink>Bedingungen der Testphase</trialTermsLink>, die <servicesAndFeesLink>Leistungs- und Entgeltübersicht</servicesAndFeesLink>, die allgemeinen <termsLink>Nutzungsbedingungen von Caluno</termsLink> und den <avvLink>Auftragsverarbeitungsvertrag</avvLink>. Ich darf die Organisation vertreten.",
+        "cta": "Testphase starten",
+        "errorNoAuth": "Bitte erstelle zuerst dein Konto.",
+        "errorConsent": "Bitte stimme den Bedingungen zu, um fortzufahren."
+      },
+      "creating": {
+        "heading": "Deine Organisation wird eingerichtet …",
+        "body": "Einen Moment, bitte.",
+        "createError": "Es ist ein Fehler aufgetreten. Bitte versuche es erneut.",
+        "retry": "Erneut versuchen",
+        "defaultShiftTitle": "Mein erster Einsatz"
+      }
+    }
+  },
+  "InstallApp": {
+    "button": "App installieren",
+    "helpTitle": "Caluno zum Startbildschirm hinzufügen",
+    "helpBody": "So öffnest du Caluno künftig mit einem Tipp.",
+    "iosStep1": "Tippe in der Leiste auf <share></share> „Teilen“. Siehst du es nicht, tippe zuerst auf <more></more>.",
+    "iosStep2": "Scrolle nach unten und wähle <add></add> „Zum Home-Bildschirm“.",
+    "iosStep3": "Tippe oben rechts auf „Hinzufügen“.",
+    "macTitle": "Caluno zum Dock hinzufügen",
+    "macBody": "So öffnest du Caluno künftig direkt aus dem Dock. „Zum Dock hinzufügen“ findest du ab macOS Sonoma.",
+    "macStep1": "Klicke oben rechts auf <share></share> „Teilen“. Siehst du es nicht, klicke zuerst auf <overflow></overflow>.",
+    "macStep2": "Wähle „Zum Dock hinzufügen …“.",
+    "macStep3": "Klicke auf „Hinzufügen“.",
+    "manualStep1": "Öffne das Menü deines Browsers, meist über <menu></menu> oben oder unten rechts.",
+    "manualStep2": "Wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.",
+    "inAppTitle": "Öffne Caluno im Browser",
+    "inAppBody": "Diese Seite ist im Browser einer anderen App geöffnet. Dort lässt sich Caluno nicht installieren. Öffne sie zuerst in Safari oder Chrome.",
+    "inAppStep1": "Tippe auf <menu></menu> und wähle „Im Browser öffnen“.",
+    "inAppStep2": "Füge Caluno dann in Safari oder Chrome zum Startbildschirm hinzu.",
+    "dontShowAgain": "Nicht mehr anzeigen",
+    "gotIt": "Verstanden"
   }
 }

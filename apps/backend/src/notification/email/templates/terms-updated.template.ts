@@ -50,6 +50,7 @@ export async function termsUpdatedTemplate(
 
   return renderEmail({
     templateName: 'termsUpdatedTemplate',
+    t,
     subject: t('termsUpdated.subject'),
     previewText: isMajor
       ? t('termsUpdated.previewText', {

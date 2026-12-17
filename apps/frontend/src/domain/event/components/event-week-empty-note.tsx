@@ -18,7 +18,7 @@ export async function EventWeekEmptyNote({
       {t('weekEmpty')}
       {href && direction ? (
         <Button asChild variant="link" size="sm">
-          <Link href={href}>
+          <Link href={href} scroll={false}>
             {direction === 'next'
               ? t('nextWeekWithShifts')
               : t('previousWeekWithShifts')}

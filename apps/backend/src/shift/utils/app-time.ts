@@ -36,6 +36,23 @@ function timeZoneOffsetMs(date: Date): number {
   return asUtc - date.getTime();
 }
 
+/**
+ * The app-timezone wall clock of an instant, as a "floating" Date whose UTC
+ * fields hold the Berlin digits. Host-timezone independent; use it to run
+ * calendar arithmetic (recurrence rules) that must ignore DST.
+ */
+export function toAppWallClock(date: Date): Date {
+  return new Date(date.getTime() + timeZoneOffsetMs(date));
+}
+
+/** Inverse of `toAppWallClock`: the instant whose Berlin wall clock reads the floating Date's UTC fields. */
+export function fromAppWallClock(floating: Date): Date {
+  const firstGuess = floating.getTime() - timeZoneOffsetMs(floating);
+  // Re-read the offset at the guess so wall times just after a DST switch
+  // resolve with the correct side's offset.
+  return new Date(floating.getTime() - timeZoneOffsetMs(new Date(firstGuess)));
+}
+
 /** The calendar date of an instant in the app timezone (month is 0-based). */
 export function appDateParts(date: Date): {
   year: number;

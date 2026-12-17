@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   DEFAULT_MEMBER_ROLE_NAME,
   DEFAULT_OWNER_ROLE_NAME,
@@ -37,6 +37,7 @@ import { type Organization } from './models/organization.model';
 import { OrganizationTree } from './models/organization-tree.model';
 import { OrganizationUnitService } from './organization-unit.service';
 import { TenantScopeService } from './tenant-scope.service';
+import { rootUnitTimeTracking } from './time-tracking-defaults';
 import { OrganizationNode } from './types/organization-node';
 
 type OrganizationUnitWithType = OrganizationUnitEntity & {
@@ -46,6 +47,8 @@ type OrganizationUnitWithType = OrganizationUnitEntity & {
 type SeedMembership = {
   organizationUnit: { id: string; organizationId: string | null } | null;
 };
+
+export const MAX_ESTIMATED_VOLUNTEER_COUNT = 1_000_000;
 
 @Injectable()
 export class OrganizationService {
@@ -64,12 +67,6 @@ export class OrganizationService {
   async findById(id: string): Promise<OrganizationEntity | undefined> {
     return this.db.query.organizations.findFirst({
       where: { id },
-    });
-  }
-
-  async findBySlug(slug: string): Promise<OrganizationEntity | undefined> {
-    return this.db.query.organizations.findFirst({
-      where: { slug },
     });
   }
 
@@ -243,18 +240,23 @@ export class OrganizationService {
       return [];
     }
 
-    const accessibleByOrg = await Promise.all(
-      [...memberUnitIdsByOrgId.entries()].map(
-        async ([organizationId, memberUnitIds]) => {
-          const units = await this.db.query.organizationUnits.findMany({
-            where: { organizationId },
-          });
-          return this.collectUnitsAccessibleFromMemberships(
-            units,
-            memberUnitIds,
-          );
-        },
-      ),
+    // One query for all organizations
+    const units = await this.db.query.organizationUnits.findMany({
+      where: { organizationId: { in: [...memberUnitIdsByOrgId.keys()] } },
+    });
+    const unitsByOrgId = new Map<string, OrganizationUnitEntity[]>();
+    for (const unit of units) {
+      const orgUnits = unitsByOrgId.get(unit.organizationId) ?? [];
+      orgUnits.push(unit);
+      unitsByOrgId.set(unit.organizationId, orgUnits);
+    }
+
+    const accessibleByOrg = [...memberUnitIdsByOrgId.entries()].map(
+      ([organizationId, memberUnitIds]) =>
+        this.collectUnitsAccessibleFromMemberships(
+          unitsByOrgId.get(organizationId) ?? [],
+          memberUnitIds,
+        ),
     );
 
     return accessibleByOrg.flat().sort((a, b) => a.name.localeCompare(b.name));
@@ -377,7 +379,7 @@ export class OrganizationService {
   }
 
   /**
-   * The organisation's root unit, or a not-found error. Prefer this over
+   * The organization's root unit, or a not-found error. Prefer this over
    * `findRootUnit` when the caller cannot continue without a root.
    */
   async requireRootUnit(
@@ -431,7 +433,17 @@ export class OrganizationService {
       throw new BadRequestGraphQLError('Organization name is required');
     }
 
-    const { logoFileId, ...organizationInput } = input;
+    const { logoFileId, estimatedVolunteerCount, ...organizationInput } = input;
+    if (
+      estimatedVolunteerCount != null &&
+      (!Number.isInteger(estimatedVolunteerCount) ||
+        estimatedVolunteerCount < 1 ||
+        estimatedVolunteerCount > MAX_ESTIMATED_VOLUNTEER_COUNT)
+    ) {
+      throw new BadRequestGraphQLError(
+        `Estimated volunteer count must be between 1 and ${MAX_ESTIMATED_VOLUNTEER_COUNT}`,
+      );
+    }
     const logoUrl = logoFileId
       ? await this.resolveLogoUrl(logoFileId)
       : (organizationInput.logoUrl ?? null);
@@ -440,122 +452,159 @@ export class OrganizationService {
       (permission) => !permission.startsWith('org-role:'),
     );
 
-    const [organization, rootUnit] = await this.db.transaction(async (tx) => {
-      // Create organization first to get the canonical base data.
-      const [createdOrganization] = await tx
-        .insert(schema.organizations)
-        .values({
-          ...organizationInput,
-          name,
-          logoUrl,
-          slug: slugify(name),
-          accountingEnabled: process.env.APP_ENV !== 'production',
-        })
-        .returning();
+    const [organization, rootUnit, isFirstOrganization] =
+      await this.db.transaction(async (tx) => {
+        // Each organization has exactly one root unit, and its creator becomes
+        // that root's Owner — so an existing root Owner membership means this
+        // is not the user's first organization.
+        const [existingRootOwnership] = await tx
+          .select({ id: schema.memberships.id })
+          .from(schema.memberships)
+          .innerJoin(
+            schema.organizationUnits,
+            eq(
+              schema.organizationUnits.id,
+              schema.memberships.organizationUnitId,
+            ),
+          )
+          .innerJoin(
+            schema.membershipRoles,
+            eq(schema.membershipRoles.membershipId, schema.memberships.id),
+          )
+          .innerJoin(
+            schema.roles,
+            eq(schema.roles.id, schema.membershipRoles.roleId),
+          )
+          .where(
+            and(
+              eq(schema.memberships.userId, userId),
+              isNull(schema.organizationUnits.parentId),
+              eq(schema.roles.isInternal, true),
+              eq(schema.roles.name, DEFAULT_OWNER_ROLE_NAME),
+            ),
+          )
+          .limit(1);
 
-      // Create the default root unit type.
-      const [rootType] = await tx
-        .insert(schema.organizationUnitTypes)
-        .values({
-          organizationId: createdOrganization.id,
-          name: 'organisation unit',
-          description: `organization unit for ${createdOrganization.name}`,
-          icon: 'building-2',
-        })
-        .returning();
+        // Create organization first to get the canonical base data.
+        const [createdOrganization] = await tx
+          .insert(schema.organizations)
+          .values({
+            ...organizationInput,
+            name,
+            logoUrl,
+            slug: slugify(name),
+            accountingEnabled: process.env.APP_ENV !== 'production',
+          })
+          .returning();
 
-      // Create root unit mirroring organization fields.
-      const [rootUnit] = await tx
-        .insert(schema.organizationUnits)
-        .values({
-          organizationId: createdOrganization.id,
-          parentId: null,
-          typeId: rootType.id,
-          name: createdOrganization.name,
-          slug: createdOrganization.slug,
-          logoUrl: createdOrganization.logoUrl,
-          websiteUrl: createdOrganization.websiteUrl,
-          contactEmail: createdOrganization.contactEmail,
-          phone: createdOrganization.phone,
-          description: createdOrganization.description,
-          street: createdOrganization.street,
-          zipCode: createdOrganization.zipCode,
-          city: createdOrganization.city,
-        })
-        .returning();
+        // Create the default root unit type.
+        const [rootType] = await tx
+          .insert(schema.organizationUnitTypes)
+          .values({
+            organizationId: createdOrganization.id,
+            name: 'organization unit',
+            description: `organization unit for ${createdOrganization.name}`,
+            icon: 'building-2',
+          })
+          .returning();
 
-      const [ownerRole] = await tx
-        .insert(schema.roles)
-        .values({
-          name: DEFAULT_OWNER_ROLE_NAME,
-          description: `Owner role for organization ${createdOrganization.name}`,
-          isInternal: true,
-          organizationId: createdOrganization.id,
-        })
-        .returning();
+        // Create root unit mirroring organization fields.
+        const [rootUnit] = await tx
+          .insert(schema.organizationUnits)
+          .values({
+            organizationId: createdOrganization.id,
+            parentId: null,
+            typeId: rootType.id,
+            name: createdOrganization.name,
+            slug: createdOrganization.slug,
+            logoUrl: createdOrganization.logoUrl,
+            websiteUrl: createdOrganization.websiteUrl,
+            contactEmail: createdOrganization.contactEmail,
+            phone: createdOrganization.phone,
+            description: createdOrganization.description,
+            street: createdOrganization.street,
+            zipCode: createdOrganization.zipCode,
+            city: createdOrganization.city,
+            ...rootUnitTimeTracking(),
+            // Only assignments ending after creation are recorded.
+            plannedAttendanceModeChangedAt: new Date(),
+          })
+          .returning();
 
-      // Create the default member role.
-      const [memberRole] = await tx
-        .insert(schema.roles)
-        .values({
-          name: DEFAULT_MEMBER_ROLE_NAME,
-          description: `Member role for organization ${createdOrganization.name}`,
-          isInternal: true,
-          organizationId: createdOrganization.id,
-        })
-        .returning();
+        const [ownerRole] = await tx
+          .insert(schema.roles)
+          .values({
+            name: DEFAULT_OWNER_ROLE_NAME,
+            description: `Owner role for organization ${createdOrganization.name}`,
+            isInternal: true,
+            organizationId: createdOrganization.id,
+          })
+          .returning();
 
-      const memberPermissionRows = await tx
-        .select({
-          id: schema.permissions.id,
-          key: schema.permissions.key,
-        })
-        .from(schema.permissions)
-        .where(inArray(schema.permissions.key, MEMBER_DEFAULT_PERMISSIONS));
+        // Create the default member role.
+        const [memberRole] = await tx
+          .insert(schema.roles)
+          .values({
+            name: DEFAULT_MEMBER_ROLE_NAME,
+            description: `Member role for organization ${createdOrganization.name}`,
+            isInternal: true,
+            organizationId: createdOrganization.id,
+          })
+          .returning();
 
-      // Attach default member permissions.
-      if (memberPermissionRows.length > 0) {
-        await tx.insert(schema.rolePermissions).values(
-          memberPermissionRows.map((permission) => ({
-            roleId: memberRole.id,
-            permissionId: permission.id,
-          })),
+        const memberPermissionRows = await tx
+          .select({
+            id: schema.permissions.id,
+            key: schema.permissions.key,
+          })
+          .from(schema.permissions)
+          .where(inArray(schema.permissions.key, MEMBER_DEFAULT_PERMISSIONS));
+
+        // Attach default member permissions.
+        if (memberPermissionRows.length > 0) {
+          await tx.insert(schema.rolePermissions).values(
+            memberPermissionRows.map((permission) => ({
+              roleId: memberRole.id,
+              permissionId: permission.id,
+            })),
+          );
+        }
+
+        const permissionRows = await tx
+          .select({
+            id: schema.permissions.id,
+            key: schema.permissions.key,
+          })
+          .from(schema.permissions)
+          .where(inArray(schema.permissions.key, allPermissionKeys));
+
+        // Attach all permissions to the owner role.
+        if (permissionRows.length > 0) {
+          await tx.insert(schema.rolePermissions).values(
+            permissionRows.map((permission) => ({
+              roleId: ownerRole.id,
+              permissionId: permission.id,
+            })),
+          );
+        }
+
+        // Link creator as owner member of the organization.
+        await this.organizationUnitService.addOwnerMembership(
+          userId,
+          rootUnit.id,
+          createdOrganization.id,
+          tx,
         );
-      }
 
-      const permissionRows = await tx
-        .select({
-          id: schema.permissions.id,
-          key: schema.permissions.key,
-        })
-        .from(schema.permissions)
-        .where(inArray(schema.permissions.key, allPermissionKeys));
-
-      // Attach all permissions to the owner role.
-      if (permissionRows.length > 0) {
-        await tx.insert(schema.rolePermissions).values(
-          permissionRows.map((permission) => ({
-            roleId: ownerRole.id,
-            permissionId: permission.id,
-          })),
-        );
-      }
-
-      // Link creator as owner member of the organization.
-      await this.organizationUnitService.addOwnerMembership(
-        userId,
-        rootUnit.id,
-        createdOrganization.id,
-        tx,
-      );
-
-      return [createdOrganization, rootUnit];
-    });
+        return [createdOrganization, rootUnit, !existingRootOwnership] as const;
+      });
 
     this.notificationService.notifyOrganizationCreated({
       organizationUnitId: rootUnit.id,
       organizationName: organization.name,
       userId,
+      isFirstOrganization,
+      estimatedVolunteerCount: estimatedVolunteerCount ?? null,
     });
 
     this.postHogService.capture({

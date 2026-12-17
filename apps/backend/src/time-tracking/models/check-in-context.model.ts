@@ -1,4 +1,4 @@
-import { Field, ObjectType } from '@nestjs/graphql';
+import { Field, ID, ObjectType } from '@nestjs/graphql';
 import { OrganizationUnit } from '../../organization/models/organization-unit.model';
 import { User } from '../../user/models/user.model';
 import { TimeEntry } from './time-entry.model';
@@ -17,4 +17,11 @@ export class CheckInContext {
 
   @Field(() => [TimeEntry])
   openTimeEntries!: TimeEntry[];
+
+  /**
+   * The caller's check-in units that track times exactly (QR check-in). Units
+   * tracking from planning are left out: a scan opens the profile there.
+   */
+  @Field(() => [ID])
+  checkInOrganizationUnitIds!: string[];
 }

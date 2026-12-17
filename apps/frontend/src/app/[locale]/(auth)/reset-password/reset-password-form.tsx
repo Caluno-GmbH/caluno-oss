@@ -1,11 +1,12 @@
 'use client';
 
-import { Button, Input } from '@repo/ui';
+import { MIN_PASSWORD_LENGTH } from '@repo/password-policy';
+import { Button } from '@repo/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { PasswordField } from '@/components/password-field';
 import { Link, useRouter } from '@/i18n/navigation';
 import { resetPassword } from '@/lib/auth';
-import { PasswordStrengthMeter } from '../password-strength-meter';
 
 interface ResetPasswordFormProps {
   token?: string;
@@ -24,17 +25,6 @@ export function ResetPasswordForm({
     tokenError ? t('invalidToken') : null,
   );
   const [isPending, setIsPending] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-
-  function handleFieldChange(event: React.ChangeEvent<HTMLFormElement>) {
-    if (!(event.target instanceof HTMLInputElement)) {
-      return;
-    }
-
-    if (event.target.name === 'newPassword') {
-      setNewPassword(event.target.value);
-    }
-  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -91,11 +81,7 @@ export function ResetPasswordForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      onChange={handleFieldChange}
-      className="space-y-6"
-    >
+    <form onSubmit={handleSubmit} method="post" className="space-y-6">
       {error && (
         <div className="rounded-md bg-destructive/10 p-4 text-sm text-destructive">
           {error}
@@ -107,17 +93,16 @@ export function ResetPasswordForm({
           <label htmlFor="newPassword" className="block text-sm font-medium">
             {t('newPasswordLabel')}
           </label>
-          <Input
+          <PasswordField
             id="newPassword"
             name="newPassword"
-            type="password"
             required
-            minLength={8}
-            className="mt-1"
+            minLength={MIN_PASSWORD_LENGTH}
+            wrapperClassName="mt-1"
             placeholder={t('passwordPlaceholder')}
             disabled={isPending || !token}
+            strength={{}}
           />
-          <PasswordStrengthMeter className="mt-2" password={newPassword} />
         </div>
 
         <div>
@@ -127,13 +112,13 @@ export function ResetPasswordForm({
           >
             {t('confirmPasswordLabel')}
           </label>
-          <Input
+          <PasswordField
             id="confirmPassword"
             name="confirmPassword"
-            type="password"
+            autoComplete="new-password"
             required
-            minLength={8}
-            className="mt-1"
+            minLength={MIN_PASSWORD_LENGTH}
+            wrapperClassName="mt-1"
             placeholder={t('passwordPlaceholder')}
             disabled={isPending || !token}
           />

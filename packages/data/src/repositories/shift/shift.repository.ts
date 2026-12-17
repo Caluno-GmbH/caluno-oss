@@ -7,6 +7,7 @@ import {
   type CreateShiftInput,
   type DuplicateShiftInput,
   type ShiftFillFilter,
+  type ShiftInstanceSortField,
   type ShiftInviteStatus,
   type ShiftSortField,
   type ShiftVisibility,
@@ -28,6 +29,7 @@ import type {
   GetShiftInstancesQuery,
   GetShiftLocationsQuery,
   GetShiftQuery,
+  GetVolunteerShiftActivityQuery,
   GetWeeklyShiftsQuery,
   JoinShiftInstanceMutation,
   RemindShiftInstanceInviteMutation,
@@ -51,12 +53,19 @@ export interface ShiftListOptions extends PaginationOptions {
   fill?: ShiftFillFilter | null;
 }
 
+export interface ShiftInstanceListOptions
+  extends Omit<ShiftListOptions, 'sort'> {
+  sort?: ShiftInstanceSortField;
+}
+
 export type ActiveShiftInstance =
   GetActiveShiftInstancesQuery['activeShiftInstances'][number];
 export type ShiftInstanceItem =
   GetShiftInstancesQuery['shiftInstances'][number];
 export type RawShift = GetShiftQuery['shift'];
 export type WeeklyShiftInstance = GetWeeklyShiftsQuery['weeklyShifts'][number];
+export type VolunteerActivityEntry =
+  GetVolunteerShiftActivityQuery['volunteerShiftActivity'][number];
 export type MyShiftInstance =
   GetMyShiftInstancesQuery['myShiftInstances']['items'][number];
 export type AvailableShiftInstance =
@@ -130,6 +139,23 @@ export class ShiftRepository extends BaseRepository {
       fill: options.fill ?? null,
     });
     return data.shifts;
+  }
+
+  /** Admin date list: one row per non-cancelled date (shift instance). */
+  async findInstanceList(options: ShiftInstanceListOptions = {}) {
+    const data = await this.sdk.GetShiftInstanceList({
+      limit: options.limit ?? 10,
+      offset: options.offset ?? 0,
+      sort: options.sort,
+      order: options.order,
+      search: options.search ?? null,
+      dateFrom: options.dateFrom ?? null,
+      dateTo: options.dateTo ?? null,
+      location: options.location ?? null,
+      visibility: options.visibility ?? null,
+      fill: options.fill ?? null,
+    });
+    return data.shiftInstanceList;
   }
 
   async findLocations(): Promise<ShiftLocations> {
@@ -325,6 +351,22 @@ export class ShiftRepository extends BaseRepository {
     return data.updateShiftInstanceInviteStatus;
   }
 
+  async offerShiftInstanceSeat(instanceId: string) {
+    const data = await this.sdk.OfferShiftInstanceSeat({ instanceId });
+    return data.offerShiftInstanceSeat;
+  }
+
+  async withdrawShiftInstanceSeatOffer(instanceId: string) {
+    const data = await this.sdk.WithdrawShiftInstanceSeatOffer({ instanceId });
+    return data.withdrawShiftInstanceSeatOffer;
+  }
+
+  /** Every date of one series, shaped like the admin date list rows. */
+  async findDateList(shiftId: string) {
+    const data = await this.sdk.GetShiftDateList({ shiftId });
+    return data.shiftInstances;
+  }
+
   async findInstances(shiftId: string) {
     const data = await this.sdk.GetShiftInstances({ shiftId });
     return data.shiftInstances;
@@ -334,13 +376,28 @@ export class ShiftRepository extends BaseRepository {
     startsAfter: Date,
     endsBefore: Date,
     eventId?: string | null,
+    shiftId?: string | null,
   ): Promise<WeeklyShiftInstance[]> {
     const data = await this.sdk.GetWeeklyShifts({
       startsAfter: startsAfter.toISOString(),
       endsBefore: endsBefore.toISOString(),
       eventId: eventId ?? undefined,
+      shiftId: shiftId ?? undefined,
     });
     return data.weeklyShifts;
+  }
+
+  async findVolunteerActivity(
+    volunteerId: string,
+    startsAfter: Date,
+    endsBefore: Date,
+  ): Promise<VolunteerActivityEntry[]> {
+    const data = await this.sdk.GetVolunteerShiftActivity({
+      volunteerId,
+      startsAfter: startsAfter.toISOString(),
+      endsBefore: endsBefore.toISOString(),
+    });
+    return data.volunteerShiftActivity;
   }
 
   async findInstanceStartsForEvent(eventId: string): Promise<string[]> {

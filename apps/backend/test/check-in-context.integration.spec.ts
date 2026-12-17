@@ -9,10 +9,12 @@ import {
   setDefaultTimeout,
 } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
 import type { Database } from '../src/database/database.module';
 import * as schema from '../src/database/schema';
 import { MembershipRequestStatus } from '../src/membership/enums';
 import { MembershipService } from '../src/membership/membership.service';
+import { PlannedAttendanceMode } from '../src/organization/enums/planned-attendance-mode.enum';
 import { TimeTrackingService } from '../src/time-tracking/time-tracking.service';
 import { createMembershipRequest, createShift, createUser } from './factories';
 import {
@@ -141,7 +143,56 @@ describe('TimeTrackingService.getCheckInContext', () => {
       eligibleOrganizationUnits: [],
       pendingOrganizationUnits: [],
       openTimeEntries: [],
+      checkInOrganizationUnitIds: expect.any(Array),
     });
+  });
+
+  it('leaves units with exact time tracking off out of check-in and refuses check-ins there', async () => {
+    const org = await createOrganizationWithType(
+      db,
+      `Planning ${crypto.randomUUID()}`,
+    );
+    const planningUnit = await createUnit(db, {
+      organizationId: org.organization.id,
+      typeId: org.type.id,
+      name: 'Planning Unit',
+    });
+    await db
+      .update(schema.organizationUnits)
+      .set({
+        plannedAttendanceMode: PlannedAttendanceMode.AUTO,
+        checkInTimeTrackingEnabled: false,
+      })
+      .where(eq(schema.organizationUnits.id, planningUnit.id));
+    await grantCheckInManage(db, {
+      organizationId: org.organization.id,
+      organizationUnitId: planningUnit.id,
+      userId: testUserId,
+    });
+    const volunteer = await createUser(db);
+    await addMembership(db, volunteer.id, planningUnit.id);
+
+    const result = await service.getCheckInContext(
+      testUserId,
+      volunteer.checkInId,
+    );
+
+    // Still related (the scan can open the profile), but no check-in there.
+    expect(result?.eligibleOrganizationUnits.map((u) => u.id)).toContain(
+      planningUnit.id,
+    );
+    expect(result?.checkInOrganizationUnitIds).not.toContain(planningUnit.id);
+    expect(result?.checkInOrganizationUnitIds).toContain(organizationUnitId);
+
+    await expect(
+      service.checkInVolunteer(
+        planningUnit.id,
+        volunteer.id,
+        null,
+        testUserId,
+        null,
+      ),
+    ).rejects.toThrow('check-in is off');
   });
 
   it('returns null for a caller without any check-in:manage unit', async () => {

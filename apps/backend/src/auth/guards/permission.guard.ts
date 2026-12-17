@@ -14,6 +14,15 @@ import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 
 @Injectable({ scope: Scope.REQUEST })
 export class PermissionGuard implements CanActivate {
+  // Request-scoped: the guard runs once per guarded field, so a list of N
+  // instances would otherwise run N identical permission queries. Besides the
+  // wasted queries, their uneven completion time staggers the field resolvers
+  // and splits DataLoader batches into many small ones (N+1).
+  private readonly permissionKeysCache = new Map<
+    string,
+    Promise<Set<string>>
+  >();
+
   constructor(
     private readonly reflector: Reflector,
     private readonly authService: AuthService,
@@ -36,12 +45,22 @@ export class PermissionGuard implements CanActivate {
       this.throwForbidden('You are not authenticated', isGraphql);
     }
 
-    const hasRequiredPermissions =
-      await this.authService.hasRequiredPermissions(
+    const cacheKey = `${user.id}:${organizationUnitId ?? ''}`;
+    let permissionKeys = this.permissionKeysCache.get(cacheKey);
+    if (!permissionKeys) {
+      permissionKeys = this.authService.findUserPermissionKeys(
         user.id,
         organizationUnitId ?? '',
-        requiredPermissions,
       );
+      this.permissionKeysCache.set(cacheKey, permissionKeys);
+      // Don't cache failures.
+      permissionKeys.catch(() => this.permissionKeysCache.delete(cacheKey));
+    }
+
+    const keys = await permissionKeys;
+    const hasRequiredPermissions = requiredPermissions.every((permission) =>
+      keys.has(permission),
+    );
 
     if (!hasRequiredPermissions) {
       this.throwForbidden(

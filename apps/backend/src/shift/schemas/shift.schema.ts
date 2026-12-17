@@ -2,6 +2,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgEnum,
   snakeCase,
   text,
@@ -13,6 +14,7 @@ import { idColumn, timestampColumns } from '../../database/database-columns';
 import { enumValues } from '../../database/typeutil';
 import { events } from '../../event/schemas/event.schema';
 import { organizationUnits } from '../../organization/schemas/organization-unit.schema';
+import type { FocalPoint } from '../../shared/focal-point';
 import {
   ReimbursementTypeKey,
   reimbursementTypeKeyEnum,
@@ -39,6 +41,7 @@ export const shifts = snakeCase.table(
       .notNull(),
     location: text('location'),
     imageUrl: text('image_url'),
+    imageFocalPoint: jsonb('image_focal_point').$type<FocalPoint>(),
     visibility: shiftVisibilityEnum('visibility')
       .$type<ShiftVisibility>()
       .notNull()

@@ -50,6 +50,7 @@ export async function documentAwaitingSignatureTemplate(
 
   return renderEmail({
     templateName: 'documentAwaitingSignatureTemplate',
+    t,
     subject: t('documentAwaitingSignature.subject', {
       documentName: data.documentName,
       organizationName: data.organizationName,

@@ -63,11 +63,7 @@ export function MembershipCard({ entry }: Props) {
                 ? 'meta.requestedDate'
                 : 'meta.declinedDate',
             {
-              date: formatDate(date, {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-              }),
+              date: formatDate(date, 'dayMonthYearShort'),
             },
           )}
         </p>

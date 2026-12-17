@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, setSystemTime } from 'bun:test';
 import { BadRequestGraphQLError } from '../graphql/errors';
 import { validateProfileKeyValue } from './profile-validation';
 
@@ -65,5 +65,30 @@ describe('validateProfileKeyValue', () => {
       expectBad('non-binary', 'gender');
       expectBad('anything', 'gender');
     });
+  });
+});
+
+describe('validateProfileKeyValue — birthdate minimum age (Berlin day)', () => {
+  afterEach(() => setSystemTime());
+
+  const check = (birthdate: string) =>
+    validateProfileKeyValue(birthdate, 'birthdate', 'Birth date', 18);
+
+  it('accepts someone who turns 18 today in Berlin, even while it is still the day before in UTC', () => {
+    // 00:30 Berlin on 2026-06-15 is 22:30Z on 2026-06-14.
+    setSystemTime(new Date('2026-06-14T22:30:00Z'));
+    expect(() => check('2008-06-15')).not.toThrow();
+  });
+
+  it('rejects someone who turns 18 tomorrow in Berlin', () => {
+    // 23:30 Berlin on 2026-06-14 is 21:30Z the same day.
+    setSystemTime(new Date('2026-06-14T21:30:00Z'));
+    expect(() => check('2008-06-15')).toThrow(BadRequestGraphQLError);
+  });
+
+  it('rejects someone under 18 and accepts someone well over', () => {
+    setSystemTime(new Date('2026-06-14T12:00:00Z'));
+    expect(() => check('2010-01-01')).toThrow(BadRequestGraphQLError);
+    expect(() => check('1990-01-01')).not.toThrow();
   });
 });

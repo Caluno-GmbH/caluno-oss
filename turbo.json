@@ -37,9 +37,9 @@
     "check-types": {
       "dependsOn": ["^build", "^check-types", "codegen"]
     },
-    "all-checks": {
+    "check-all": {
       "dependsOn": [
-        "^all-checks",
+        "^check-all",
         "//#format-and-lint:fix",
         "check-types",
         "codegen"
@@ -59,15 +59,11 @@
       "persistent": true,
       "dependsOn": ["^build", "db:up", "codegen"]
     },
-    "db:up": {
-      "cache": false
-    },
-    "db:down": {
-      "cache": false
-    },
+    "db:up": { "cache": false },
+    "db:down": { "cache": false },
     "//#format-and-lint": {},
-    "//#format-and-lint:fix": {
-      "cache": false
-    }
+    "//#format-and-lint:fix": { "cache": false },
+    "outdated": { "cache": false },
+    "update": { "cache": false }
   }
 }

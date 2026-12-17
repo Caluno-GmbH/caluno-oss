@@ -3,14 +3,16 @@
   "private": true,
   "scripts": {
     "build": "turbo run build",
+    "outdated": "turbo run outdated",
+    "update": "turbo run update",
     "test": "bun test",
     "dev": "bun run db:up && turbo run dev",
     "mdev": "bun run --cwd apps/backend db:migrate && turbo run dev",
     "lint": "turbo run format-and-lint",
     "format": "turbo run format-and-lint:fix",
     "check-types": "turbo run check-types",
-    "all-checks": "turbo run all-checks",
-    "check": "turbo run all-checks && bun test",
+    "check-all": "turbo run check-all",
+    "check": "turbo run check-all && bun test",
     "format-and-lint": "biome check .",
     "format-and-lint:fix": "biome check . --write",
     "format-and-lint:staged": "biome check --staged --write",
@@ -27,15 +29,16 @@
     "terms:publish": "bun run --cwd apps/backend terms:publish"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.11",
     "@svgr/webpack": "^8.1.0",
-    "turbo": "^2.11.13",
+    "turbo": "^2.11.14",
     "typescript": "6.0.3",
+    "typescript-7": "npm:typescript@7.0.2",
     "typescript-language-server": "^6.1.0",
     "vite-plugin-svgr": "^5.2.0"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "packageManager": "bun@1.4.5",
   "workspaces": [

@@ -36,7 +36,7 @@ function recordingFetch(response = new Response('{}', { status: 200 })) {
 
 describe('forwardSentryEnvelope', () => {
   it('forwards the envelope to the server DSN host without client headers', async () => {
-    const body = envelope('https://browserkey@o1.ingest.de.sentry.io/42');
+    const body = envelope('https://browserkey@browser.example.org/42');
     const { calls, fetchImpl } = recordingFetch();
 
     const res = await forwardSentryEnvelope(

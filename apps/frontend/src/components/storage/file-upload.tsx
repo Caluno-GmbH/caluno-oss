@@ -14,9 +14,10 @@ import {
   FieldError,
   FieldLabel,
 } from '@repo/ui';
-import { FileIcon, Loader2, Upload, X } from 'lucide-react';
+import { Crosshair, FileIcon, Loader2, Upload, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
+import { type FocalPoint, toObjectPosition } from '@/lib/focal-point';
 import {
   getAcceptForPurpose,
   isDocumentPurpose,
@@ -28,6 +29,7 @@ import {
   uploadFile,
 } from '@/lib/storage/upload-file';
 import { hasFileSelection } from './file-upload-state';
+import { type FocalPlacementSet, FocalPointPicker } from './focal-point-picker';
 
 interface FileUploadProps {
   purpose: UploadPurpose;
@@ -44,6 +46,12 @@ interface FileUploadProps {
   id?: string;
   onUploaded: (result: UploadFileResult) => void;
   onClear?: () => void;
+  /** Lets the admin choose which part of the image stays visible when cropped. */
+  focalPoint?: {
+    placements: FocalPlacementSet;
+    value: FocalPoint | null;
+    onChange: (point: FocalPoint | null) => void;
+  };
 }
 
 function isImageFile(mimeType: string | undefined, accept?: string): boolean {
@@ -73,8 +81,10 @@ export function FileUpload({
   id: idProp,
   onUploaded,
   onClear,
+  focalPoint,
 }: FileUploadProps) {
   const t = useTranslations('Storage.upload');
+  const tFocus = useTranslations('Storage.focalPoint');
   const generatedId = useId();
   const inputId = idProp ?? generatedId;
   const inputRef = useRef<HTMLInputElement>(null);
@@ -106,6 +116,8 @@ export function FileUpload({
     Boolean(previewUrl) &&
     (mimeType ? isImageFile(mimeType, resolvedAccept) : true);
   const isInteractive = !disabled && !isUploading;
+  const [isPickingFocus, setIsPickingFocus] = useState(false);
+  const canPickFocus = Boolean(focalPoint && showImagePreview && previewUrl);
 
   const processFile = async (file: File) => {
     setError(null);
@@ -132,6 +144,7 @@ export function FileUpload({
       });
       setClearedInitialKey(null);
       setUploadedResult(result);
+      focalPoint?.onChange(null);
       onUploaded(result);
     } catch (uploadError) {
       setError(
@@ -178,6 +191,8 @@ export function FileUpload({
   const handleClear = () => {
     setClearedInitialKey(initialKey);
     setUploadedResult(null);
+    setIsPickingFocus(false);
+    focalPoint?.onChange(null);
     onClear?.();
   };
 
@@ -200,63 +215,89 @@ export function FileUpload({
       {hasFile || isUploading ? (
         <div
           className={cn(
-            'flex items-center gap-3 rounded-md border bg-background p-3',
+            'overflow-hidden rounded-md border bg-background',
             displayError && 'border-destructive',
           )}
         >
-          {showImagePreview ? (
-            // biome-ignore lint/performance/noImgElement: blob/presigned preview URLs are not compatible with next/image
-            <img
-              src={previewUrl ?? undefined}
-              alt={t('previewAlt')}
-              className="size-12 shrink-0 rounded-md border object-cover"
-            />
-          ) : (
-            <EmptyMedia variant="icon" className="mb-0 size-12 shrink-0">
-              <FileIcon />
-            </EmptyMedia>
-          )}
+          <div className="flex items-center gap-3 p-3">
+            {showImagePreview ? (
+              // biome-ignore lint/performance/noImgElement: blob/presigned preview URLs are not compatible with next/image
+              <img
+                src={previewUrl ?? undefined}
+                alt={t('previewAlt')}
+                className="size-12 shrink-0 rounded-md border object-cover"
+                style={{ objectPosition: toObjectPosition(focalPoint?.value) }}
+              />
+            ) : (
+              <EmptyMedia variant="icon" className="mb-0 size-12 shrink-0">
+                <FileIcon />
+              </EmptyMedia>
+            )}
 
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">
-              {filename ?? t('uploaded')}
-            </p>
-            {isUploading ? (
-              <p className="text-sm text-muted-foreground">{t('uploading')}</p>
-            ) : null}
-          </div>
-
-          {isUploading ? (
-            <Loader2
-              className="size-4 shrink-0 animate-spin text-muted-foreground"
-              aria-hidden
-            />
-          ) : (
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!isInteractive}
-                onClick={openFilePicker}
-              >
-                <Upload />
-                {t('replace')}
-              </Button>
-              {onClear ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  tooltip={t('clear')}
-                  disabled={!isInteractive}
-                  onClick={handleClear}
-                >
-                  <X />
-                </Button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">
+                {filename ?? t('uploaded')}
+              </p>
+              {isUploading ? (
+                <p className="text-sm text-muted-foreground">
+                  {t('uploading')}
+                </p>
               ) : null}
             </div>
-          )}
+
+            {isUploading ? (
+              <Loader2
+                className="size-4 shrink-0 animate-spin text-muted-foreground"
+                aria-hidden
+              />
+            ) : (
+              <div className="flex shrink-0 items-center gap-1">
+                {canPickFocus ? (
+                  <Button
+                    type="button"
+                    variant={isPickingFocus ? 'secondary' : 'outline'}
+                    size="sm"
+                    disabled={!isInteractive}
+                    aria-pressed={isPickingFocus}
+                    onClick={() => setIsPickingFocus((open) => !open)}
+                  >
+                    <Crosshair />
+                    {tFocus('button')}
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!isInteractive}
+                  onClick={openFilePicker}
+                >
+                  <Upload />
+                  {t('replace')}
+                </Button>
+                {onClear ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    tooltip={t('clear')}
+                    disabled={!isInteractive}
+                    onClick={handleClear}
+                  >
+                    <X />
+                  </Button>
+                ) : null}
+              </div>
+            )}
+          </div>
+          {focalPoint && canPickFocus && isPickingFocus && previewUrl ? (
+            <FocalPointPicker
+              src={previewUrl}
+              value={focalPoint.value}
+              onChange={focalPoint.onChange}
+              placements={focalPoint.placements}
+            />
+          ) : null}
         </div>
       ) : (
         <Empty

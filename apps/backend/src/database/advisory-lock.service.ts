@@ -34,7 +34,7 @@ export class AdvisoryLockService {
       );
       locked = result.rows[0]?.locked === true;
       if (!locked) {
-        this.logger.log(
+        this.logger.debug(
           { event: 'advisory_lock.not_acquired', lock_key: key },
           'Another instance holds the advisory lock; skipping',
         );

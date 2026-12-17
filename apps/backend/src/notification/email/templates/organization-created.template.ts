@@ -6,12 +6,17 @@ import {
   emailTheme,
   escapeHtml,
   heading,
+  link,
   orderedListItem,
   organizationAdminUrl,
   paragraph,
   renderEmail,
   strong,
+  supportEmailAddress,
 } from './shared';
+
+const GUIDE_URL = 'https://www.caluno.org/guide';
+const GUIDE_LABEL = 'caluno.org/guide';
 
 export interface OrganizationCreatedTemplateData {
   organizationUnitId: string;
@@ -27,33 +32,37 @@ export async function organizationCreatedTemplate(
   const organizationName = escapeHtml(data.organizationName);
   const organizationUrl = organizationAdminUrl(data.organizationUnitId);
   const brandName = emailTheme.brandName;
+  const supportEmail = supportEmailAddress();
 
   const body = card(`
-    ${heading(t('organizationCreated.heading'))}
+    ${heading(t('organizationCreated.heading', { brandName }))}
+    ${paragraph(t('organizationCreated.greeting', { firstName }), { padding: '0 0 16px' })}
     ${paragraph(
-      `${t('organizationCreated.greetingBefore', { firstName })} ${strong(organizationName)} ${t('organizationCreated.greetingAfter', { brandName })}`,
+      `${t('organizationCreated.introBefore')} ${strong(organizationName)} ${t('organizationCreated.introAfter')}`,
     )}
     ${button({
       href: organizationUrl,
-      label: t('organizationCreated.buttonLabel', {
-        organizationName: data.organizationName,
-      }),
+      label: t('organizationCreated.buttonLabel', { organizationName }),
     })}
     ${divider()}
     ${heading(t('organizationCreated.nextStepsHeading'), { size: '18px', padding: '0 0 16px', letterSpacing: '-0.01em' })}
-    ${orderedListItem(1, `${strong(t('organizationCreated.step1Title'))}: ${t('organizationCreated.step1Detail')}`)}
-    ${orderedListItem(2, `${strong(t('organizationCreated.step2Title'))}: ${t('organizationCreated.step2Detail')}`)}
-    ${orderedListItem(3, `${strong(t('organizationCreated.step3Title'))}: ${t('organizationCreated.step3Detail')}`, { last: true })}
+    ${orderedListItem(1, `${strong(`${t('organizationCreated.step1Title')}:`)} ${t('organizationCreated.step1Detail')}`)}
+    ${orderedListItem(2, `${strong(`${t('organizationCreated.step2Title')}:`)} ${t('organizationCreated.step2Detail')}`)}
+    ${orderedListItem(3, `${strong(`${t('organizationCreated.step3Title')}:`)} ${t('organizationCreated.step3Detail')}`, { last: true })}
+    ${divider('24px 0')}
+    ${paragraph(t('organizationCreated.guide', { guideLink: link(GUIDE_URL, GUIDE_LABEL) }), { padding: '0 0 16px' })}
+    ${paragraph(t('organizationCreated.support', { supportLink: link(`mailto:${supportEmail}`, supportEmail) }))}
+    ${paragraph(t('organizationCreated.signOff', { brandName }), { padding: '0' })}
   `);
 
   return renderEmail({
     templateName: 'organizationCreatedTemplate',
+    t,
     subject: t('organizationCreated.subject', {
-      organizationName: data.organizationName,
+      brandName,
+      firstName: data.recipientFirstName,
     }),
-    previewText: t('organizationCreated.previewText', {
-      organizationName: data.organizationName,
-    }),
+    previewText: t('organizationCreated.previewText', { organizationName }),
     body,
     footerNote: t('organizationCreated.footerNote', { brandName }),
   });

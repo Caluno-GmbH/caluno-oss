@@ -106,3 +106,11 @@ export function mergeShareFormWithRequiredForms(options: {
     ...requiredForms,
   ];
 }
+
+/** Completion is per target + form: the same form required by two targets needs two submissions. */
+export function requiredFormItemKey(
+  item: Pick<RequiredFormItem, 'form' | 'targetType' | 'targetId'>,
+  defaults: { targetType: RequiredFormTargetType; targetId: string },
+): string {
+  return `${item.targetType ?? defaults.targetType}:${item.targetId ?? defaults.targetId}:${item.form.id}`;
+}

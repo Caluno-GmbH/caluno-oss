@@ -1,13 +1,20 @@
 import { request } from '@playwright/test';
 
 // Staging mail goes to a shared Mailpit sink with a REST API behind basic auth.
-// Prefer setting MAILBOX_PASSWORD via a CI secret over the committed default.
+// MAILBOX_PASSWORD is required (CI secret locally via env); no committed default.
 const MAILBOX_URL =
   process.env.MAILBOX_URL ?? 'https://staging.mailbox.caluno.org';
 const MAILBOX_USER = process.env.MAILBOX_USER ?? 'mailpit';
-const MAILBOX_PASSWORD = process.env.MAILBOX_PASSWORD ?? '3%vBBfEM';
 
-const authHeader = `Basic ${Buffer.from(`${MAILBOX_USER}:${MAILBOX_PASSWORD}`).toString('base64')}`;
+function authHeader(): string {
+  const password = process.env.MAILBOX_PASSWORD;
+  if (!password) {
+    throw new Error(
+      'MAILBOX_PASSWORD is not set. It is required to read verification emails from the staging mailbox.',
+    );
+  }
+  return `Basic ${Buffer.from(`${MAILBOX_USER}:${password}`).toString('base64')}`;
+}
 
 // biome-ignore lint/complexity/noStaticOnlyClass: namespacing mailbox helpers under a class for a cleaner import surface
 export class Mailbox {
@@ -25,7 +32,7 @@ export class Mailbox {
   ): Promise<string> {
     const api = await request.newContext({
       baseURL: MAILBOX_URL,
-      extraHTTPHeaders: { Authorization: authHeader },
+      extraHTTPHeaders: { Authorization: authHeader() },
       // Don't inherit the suite's storageState (may not exist yet in beforeAll).
       storageState: undefined,
     });
@@ -35,6 +42,11 @@ export class Mailbox {
         const search = await api.get('/api/v1/search', {
           params: { query: `to:${address}` },
         });
+        if (!search.ok()) {
+          throw new Error(
+            `Mailbox search failed: HTTP ${search.status()} from ${MAILBOX_URL} (check MAILBOX_USER/MAILBOX_PASSWORD)`,
+          );
+        }
         const { messages } = await search.json();
         if (messages?.length) {
           const message = await api.get(`/api/v1/message/${messages[0].ID}`);

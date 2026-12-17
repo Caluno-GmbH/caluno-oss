@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "845e7d05-9599-42fd-a550-0c327a0dd8cb",
+  "prevIds": ["6d535a19-a6a9-4e9f-a4bb-717394ad0215"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "cover_focal_point"],
+      "writes": [
+        "s|col|public.events.cover_focal_point",
+        "n|col|public.events.cover_focal_point",
+        "e|col|public.events.cover_focal_point"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "shifts", "image_focal_point"],
+      "writes": [
+        "s|col|public.shifts.image_focal_point",
+        "n|col|public.shifts.image_focal_point",
+        "e|col|public.shifts.image_focal_point"
+      ],
+      "reads": ["n|tbl|public.shifts", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "cover_focal_point",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shifts",
+        "name": "image_focal_point",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

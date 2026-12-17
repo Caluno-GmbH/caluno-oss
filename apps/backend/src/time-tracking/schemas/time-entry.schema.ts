@@ -21,10 +21,16 @@ import {
 import type { ShiftInstanceEntity } from '../../shift/schemas/shift-instance.schema';
 import { shiftInstances } from '../../shift/schemas/shift-instance.schema';
 import { TimeEntryClosureKind } from '../enums/time-entry-closure-kind.enum';
+import { TimeEntrySource } from '../enums/time-entry-source.enum';
 
 export const timeEntryClosureKindEnum = pgEnum(
   'time_entry_closure_kind',
   enumValues(TimeEntryClosureKind),
+);
+
+export const timeEntrySourceEnum = pgEnum(
+  'time_entry_source',
+  enumValues(TimeEntrySource),
 );
 
 export const timeEntries = snakeCase.table(
@@ -45,6 +51,7 @@ export const timeEntries = snakeCase.table(
     endedAt: timestamp('ended_at'),
     closureKind:
       timeEntryClosureKindEnum('closure_kind').$type<TimeEntryClosureKind>(),
+    source: timeEntrySourceEnum('source').$type<TimeEntrySource>(),
     notes: text('notes'),
     reimbursementTypeKey: reimbursementTypeKeyEnum(
       'reimbursement_type_key',

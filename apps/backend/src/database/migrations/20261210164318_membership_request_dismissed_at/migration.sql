@@ -1,0 +1,1 @@
+ALTER TABLE "membership_requests" ADD COLUMN "dismissed_at" timestamp;

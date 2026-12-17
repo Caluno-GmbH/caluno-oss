@@ -5,6 +5,7 @@ import { clearSharedBrowserQueryClient } from '@repo/data/react';
 import { Button, Input } from '@repo/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { PasswordField } from '@/components/password-field';
 import { Link, useRouter } from '@/i18n/navigation';
 import { signIn } from '@/lib/auth';
 import { setLocaleCookieIfSupported } from '@/lib/locale-cookie';
@@ -78,7 +79,7 @@ export function LoginForm({ redirectTo = '/', orgUId }: LoginFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} method="post" className="space-y-6">
       {error && (
         <div className="rounded-md bg-destructive/10 p-4 text-sm text-destructive">
           {error}
@@ -117,13 +118,11 @@ export function LoginForm({ redirectTo = '/', orgUId }: LoginFormProps) {
               {t('forgotPasswordLink')}
             </Link>
           </div>
-          <Input
+          <PasswordField
             id="password"
             name="password"
-            type="password"
             required
-            minLength={6}
-            className="mt-1"
+            wrapperClassName="mt-1"
             placeholder={t('passwordPlaceholder')}
             disabled={isPending}
           />

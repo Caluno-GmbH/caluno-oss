@@ -1,8 +1,9 @@
 import mjml2html from 'mjml';
+import type { EmailTranslate } from '../../../../i18n/email-translate';
 import { emailBrandLogo } from './logo';
-import { emailTheme } from './theme';
+import { emailTheme, supportEmailAddress } from './theme';
 
-const { colors, fontStack, brandName, supportEmail } = emailTheme;
+const { colors, fontStack, brandName } = emailTheme;
 
 export interface RenderEmailOptions {
   /** Used only to label MJML compilation errors. */
@@ -14,6 +15,7 @@ export interface RenderEmailOptions {
   body: string;
   /** Optional extra line in the footer explaining why the email was sent. */
   footerNote?: string;
+  t: EmailTranslate;
 }
 
 /**
@@ -25,13 +27,13 @@ export interface RenderEmailOptions {
 export async function renderEmail(
   options: RenderEmailOptions,
 ): Promise<{ subject: string; html: string }> {
-  const { templateName, subject, previewText, body, footerNote } = options;
+  const { templateName, subject, previewText, body, footerNote, t } = options;
+  const supportEmail = supportEmailAddress();
 
   const { html, errors } = await mjml2html(`
     <mjml>
       <mj-head>
         <mj-preview>${previewText}</mj-preview>
-        <mj-font name="Geologica" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;600;700&display=swap" />
         <mj-attributes>
           <mj-all font-family="${fontStack}" />
           <mj-text font-size="16px" line-height="1.6" color="${colors.ink}" />
@@ -54,7 +56,7 @@ export async function renderEmail(
         <mj-section padding="24px 32px 40px">
           <mj-column>
             <mj-text align="center" font-size="13px" line-height="1.6" color="${colors.muted}" padding="0">
-              Need a hand? Reach us at <a href="mailto:${supportEmail}">${supportEmail}</a>.${footerNote ? `<br />${footerNote}` : ''}
+              ${t('layout.supportFooter', { supportLink: `<a href="mailto:${supportEmail}">${supportEmail}</a>` })}${footerNote ? `<br />${footerNote}` : ''}
             </mj-text>
           </mj-column>
         </mj-section>
@@ -87,7 +89,6 @@ export async function renderInternalEmail(
     <mjml>
       <mj-head>
         <mj-preview>${previewText}</mj-preview>
-        <mj-font name="Geologica" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;600;700&display=swap" />
         <mj-attributes>
           <mj-all font-family="${fontStack}" />
           <mj-text font-size="16px" line-height="1.6" color="${colors.ink}" />

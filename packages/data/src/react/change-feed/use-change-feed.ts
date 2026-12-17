@@ -8,12 +8,14 @@ import { isUnauthenticatedDataError } from '../../errors/data-error';
 import { sdkErrorTranslation } from '../../errors/translate';
 import { getSdk } from '../../generated/graphql';
 import { ChangeFeedRepository } from '../../repositories/change-feed/change-feed.repository';
+import { AreaListenerRegistry } from './area-listeners';
 import type { BackgroundRefreshHoldState } from './background-refresh-hold';
 import { ChangeFeedPoller } from './change-feed-poller';
 import {
   invalidateAllQueries,
   invalidateChangedAreas,
 } from './invalidate-query-clients';
+import type { ChangeArea } from './query-meta';
 
 export interface UseChangeFeedOptions {
   /** When false, nothing is built and no request ever fires. */
@@ -63,6 +65,15 @@ export function useChangeFeed({
     };
   });
 
+  // Area listeners (e.g. server-rendered pages that refresh on change). Kept
+  // outside the effect like the nested clients, so registrations survive a
+  // poller recreation.
+  const areaListenersRef = useRef(new AreaListenerRegistry());
+  const registerAreaListenerRef = useRef(
+    (areas: readonly ChangeArea[], callback: () => void) =>
+      areaListenersRef.current.register(areas, callback),
+  );
+
   // Stable identity for the hold closure: it always resolves the current
   // poller, which may be recreated across effect runs.
   const holdRef = useRef<() => () => void>(() => {
@@ -90,6 +101,7 @@ export function useChangeFeed({
       credentials: 'include',
       locale,
       headers: getHeaders,
+      logger: console,
     });
     const sdk = getSdk(client, sdkErrorTranslation);
     const repository = new ChangeFeedRepository(sdk);
@@ -101,9 +113,11 @@ export function useChangeFeed({
           [queryClient, ...nestedClientsRef.current],
           areas,
         );
+        areaListenersRef.current.notifyAreas(areas);
       },
       invalidateAll: () => {
         invalidateAllQueries([queryClient, ...nestedClientsRef.current]);
+        areaListenersRef.current.notifyAll();
       },
       isUnauthenticated: isUnauthenticatedDataError,
       setTimer: (fn, ms) => globalThis.setTimeout(fn, ms),
@@ -158,6 +172,7 @@ export function useChangeFeed({
       hold: holdRef.current,
       generation,
       registerQueryClient: registerQueryClientRef.current,
+      registerAreaListener: registerAreaListenerRef.current,
     };
   }, [enabled, generation]);
 }

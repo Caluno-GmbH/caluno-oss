@@ -43,6 +43,7 @@ export async function membershipRejectedTemplate(
 
   return renderEmail({
     templateName: 'membershipRejectedTemplate',
+    t,
     subject: t('membershipRejected.subject', {
       organizationName: data.organizationName,
     }),

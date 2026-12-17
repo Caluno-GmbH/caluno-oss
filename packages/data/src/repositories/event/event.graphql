@@ -7,6 +7,10 @@ fragment EventListFields on Event {
   shiftsCount
   requiredFormsCount
   coverUrl
+  coverFocalPoint {
+    x
+    y
+  }
   signedUpCount
 }
 
@@ -78,7 +82,10 @@ fragment EventDetailFields on Event {
     image
   }
   coverUrl
-  logoUrl
+  coverFocalPoint {
+    x
+    y
+  }
   requiredForms {
     ...RequiredFormRefFields
   }
@@ -107,6 +114,10 @@ fragment MyEventFields on Event {
   myInvitedAt
   shiftsCount
   coverUrl
+  coverFocalPoint {
+    x
+    y
+  }
   organizationUnit {
     id
     name
@@ -151,6 +162,10 @@ fragment DiscoverEventFields on Event {
   endsAt
   shiftsCount
   coverUrl
+  coverFocalPoint {
+    x
+    y
+  }
   organizationUnit {
     id
     name
@@ -274,6 +289,10 @@ fragment PublicEventFields on Event {
   description
   location
   coverImageUrl
+  coverFocalPoint {
+    x
+    y
+  }
   startsAt
   endsAt
   shiftsCount

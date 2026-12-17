@@ -16,6 +16,8 @@ export interface ExportCollectorContext {
   unitIds: string[];
   /** The rows the caller selected. Empty exports a header-only file. */
   rowIds: string[];
+  /** Translates a key in the export's locale, for cell values that are copy. */
+  translate: (key: string, args?: Record<string, string | number>) => string;
 }
 
 export interface CollectedExport {

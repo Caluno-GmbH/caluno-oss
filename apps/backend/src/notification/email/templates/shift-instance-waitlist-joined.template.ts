@@ -93,6 +93,7 @@ export async function shiftInstanceWaitlistJoinedTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceWaitlistJoinedTemplate',
+    t,
     subject: t('shiftInstanceWaitlistJoined.subject', {
       shiftTitle: data.shiftTitle,
       organizationName: data.organizationUnitName,

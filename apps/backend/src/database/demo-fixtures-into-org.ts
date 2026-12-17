@@ -52,6 +52,7 @@ import {
   ensureMembershipWithRole,
   type FixtureUser,
   insertAuthUser,
+  QR_CHECK_IN_TIME_TRACKING,
 } from './fixture-helpers';
 import { relations } from './relations';
 import * as schema from './schema';
@@ -185,6 +186,7 @@ const ensureRegionUnit = async (
     .values({
       organizationId: rootUnit.organizationId,
       parentId: rootUnit.id,
+      ...QR_CHECK_IN_TIME_TRACKING,
       typeId: rootUnit.typeId,
       name,
       slug,

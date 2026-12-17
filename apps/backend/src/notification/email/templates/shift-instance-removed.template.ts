@@ -7,6 +7,7 @@ import {
   emailTheme,
   escapeHtml,
   heading,
+  infoBox,
   note,
   paragraph,
   renderEmail,
@@ -14,6 +15,8 @@ import {
 } from './shared';
 
 export interface ShiftInstanceRemovedTemplateData {
+  /** Set for recipients who had a seat; the email then carries a calendar cancellation. */
+  calendarCancellation?: boolean;
   organizationUnitName: string;
   shiftTitle: string;
   shiftLocation?: string | null;
@@ -81,12 +84,14 @@ export async function shiftInstanceRemovedTemplate(
       padding: '0 0 16px',
     })}
     ${detailTable(buildDetailRows(data, context))}
+    ${data.calendarCancellation ? infoBox(t('calendarCancellation.title'), t('calendarCancellation.body')) : ''}
     ${divider('0 0 16px')}
     ${note(t('shiftInstanceRemoved.note'))}
   `);
 
   return renderEmail({
     templateName: 'shiftInstanceRemovedTemplate',
+    t,
     subject: t('shiftInstanceRemoved.subject', {
       shiftTitle: data.shiftTitle,
       organizationName: data.organizationUnitName,

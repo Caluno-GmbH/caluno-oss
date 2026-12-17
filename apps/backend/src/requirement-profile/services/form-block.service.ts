@@ -28,7 +28,7 @@ import type {
   FormBlockInsert,
 } from '../schemas/form-block.schema';
 import type { FormBlockFieldInsert } from '../schemas/form-block-field.schema';
-import { isUnitInOrg } from './is-unit-in-org';
+import { isUnitInOrg, unitBelongsToOrg } from './is-unit-in-org';
 import {
   assertValidFieldOptions,
   assertValidProfileKeyBinding,
@@ -65,6 +65,51 @@ export class FormBlockService {
       .where(inArray(schema.formSubmissions.formId, formIds));
 
     return (hasSubmissions[0]?.count ?? 0) === 0;
+  }
+
+  /**
+   * Editability for many blocks in two queries (DataLoader batch): a block is
+   * editable unless a form that references it already has submissions.
+   */
+  async isEditableByBlockIds(
+    blockIds: string[],
+  ): Promise<Map<string, boolean>> {
+    const result = new Map<string, boolean>(blockIds.map((id) => [id, true]));
+    if (blockIds.length === 0) return result;
+
+    const refs = await this.db
+      .select({
+        blockId: schema.requirementFormBlockRefs.blockId,
+        formId: schema.requirementFormBlockRefs.formId,
+      })
+      .from(schema.requirementFormBlockRefs)
+      .where(inArray(schema.requirementFormBlockRefs.blockId, blockIds));
+    if (refs.length === 0) return result;
+
+    const submitted = await this.db
+      .selectDistinct({ formId: schema.formSubmissions.formId })
+      .from(schema.formSubmissions)
+      .where(
+        inArray(
+          schema.formSubmissions.formId,
+          refs.map((ref) => ref.formId),
+        ),
+      );
+    const submittedFormIds = new Set(submitted.map((row) => row.formId));
+
+    for (const ref of refs) {
+      if (submittedFormIds.has(ref.formId)) result.set(ref.blockId, false);
+    }
+    return result;
+  }
+
+  /** Fields for many blocks in one query (DataLoader batch). */
+  async findFieldsByBlockIds(blockIds: string[]) {
+    if (blockIds.length === 0) return [];
+    return this.db.query.formBlockFields.findMany({
+      where: { blockId: { in: blockIds } },
+      orderBy: { fieldOrder: 'asc' },
+    });
   }
 
   async findByIds(ids: string[]): Promise<FormBlockEntity[]> {
@@ -115,6 +160,11 @@ export class FormBlockService {
         `A block named "${input.title}" already exists in this organization`,
       );
     }
+
+    await this.validateDocumentFiles(
+      (input.fields ?? []).flatMap((field) => field.documentFileIds ?? []),
+      input.organizationId,
+    );
 
     const block = await this.db.transaction(async (tx) => {
       const blockInsert: FormBlockInsert = {
@@ -172,12 +222,7 @@ export class FormBlockService {
     input: UpdateFormBlockInput,
     userId: string,
   ): Promise<FormBlockEntity> {
-    const existing = await this.findById(id);
-    if (!existing) {
-      throw new NotFoundGraphQLError('Block not found');
-    }
-
-    await isUnitInOrg(this.db, organizationUnitId, existing.organizationId);
+    const existing = await this.findBlockInScope(id, organizationUnitId);
 
     if (!(await this.isEditable(id))) {
       throw new ConflictGraphQLError(
@@ -229,12 +274,7 @@ export class FormBlockService {
     organizationUnitId: string,
     userId: string,
   ): Promise<FormBlockEntity> {
-    const existing = await this.findById(id);
-    if (!existing) {
-      throw new NotFoundGraphQLError('Block not found');
-    }
-
-    await isUnitInOrg(this.db, organizationUnitId, existing.organizationId);
+    await this.findBlockInScope(id, organizationUnitId);
 
     const used = await this.db.query.requirementFormBlockRefs.findFirst({
       where: { blockId: id },
@@ -268,15 +308,62 @@ export class FormBlockService {
     return deleted;
   }
 
-  private async validateDocumentFiles(
-    fileIds: string[] | null | undefined,
-  ): Promise<void> {
-    for (const fileId of fileIds ?? []) {
-      await this.fileService.assertUploadedFileForPurpose(
-        fileId,
-        FilePurpose.FORM_DOCUMENT,
-      );
+  /**
+   * Loads a block the caller's organization unit may edit. A missing block and
+   * one from another organization answer the same NotFound.
+   */
+  private async findBlockInScope(
+    id: string,
+    organizationUnitId: string,
+  ): Promise<FormBlockEntity> {
+    const block = await this.findById(id);
+    if (
+      !block ||
+      !(await unitBelongsToOrg(
+        this.db,
+        organizationUnitId,
+        block.organizationId,
+      ))
+    ) {
+      throw new NotFoundGraphQLError('Block not found');
     }
+    return block;
+  }
+
+  /**
+   * Loads a field (with its block) the caller's organization unit may edit. A
+   * missing field and one from another organization answer the same NotFound.
+   */
+  private async findFieldInScope(fieldId: string, organizationUnitId: string) {
+    const field = await this.db.query.formBlockFields.findFirst({
+      where: { id: fieldId },
+      with: { block: true },
+    });
+    if (
+      !field?.block ||
+      !(await unitBelongsToOrg(
+        this.db,
+        organizationUnitId,
+        field.block.organizationId,
+      ))
+    ) {
+      throw new NotFoundGraphQLError('Field not found');
+    }
+    return { ...field, block: field.block };
+  }
+
+  private async validateDocumentFiles(
+    fileIds: readonly string[] | null | undefined,
+    organizationId: string,
+  ): Promise<void> {
+    if (!fileIds?.length) {
+      return;
+    }
+    await this.fileService.assertUploadedFilesInOrganization(
+      fileIds,
+      FilePurpose.FORM_DOCUMENT,
+      organizationId,
+    );
   }
 
   async createField(
@@ -293,14 +380,12 @@ export class FormBlockService {
     assertValidFieldOptions(input.type, input.options);
     assertValidProfileKeyBinding(input.profileKey, input.type, input.options);
     assertValidRequiredFlag(input.type, input.required);
-    await this.validateDocumentFiles(input.documentFileIds);
 
-    const block = await this.findById(blockId);
-    if (!block) {
-      throw new NotFoundGraphQLError('Block not found');
-    }
-
-    await isUnitInOrg(this.db, organizationUnitId, block.organizationId);
+    const block = await this.findBlockInScope(blockId, organizationUnitId);
+    await this.validateDocumentFiles(
+      input.documentFileIds,
+      block.organizationId,
+    );
 
     if (!(await this.isEditable(blockId))) {
       throw new ConflictGraphQLError(
@@ -345,16 +430,7 @@ export class FormBlockService {
         `Invalid profileKey: "${input.profileKey}". Must be one of: ${[...PROFILE_KEYS].join(', ')}`,
       );
     }
-    await this.validateDocumentFiles(input.documentFileIds);
-
-    const field = await this.db.query.formBlockFields.findFirst({
-      where: { id: fieldId },
-      with: { block: true },
-    });
-
-    if (!field?.block) {
-      throw new NotFoundGraphQLError('Field not found');
-    }
+    const field = await this.findFieldInScope(fieldId, organizationUnitId);
 
     if (input.options) {
       assertValidFieldOptions(
@@ -373,7 +449,10 @@ export class FormBlockService {
       input.required === undefined ? field.required : input.required,
     );
 
-    await isUnitInOrg(this.db, organizationUnitId, field.block.organizationId);
+    await this.validateDocumentFiles(
+      input.documentFileIds,
+      field.block.organizationId,
+    );
 
     if (!(await this.isEditable(field.block.id))) {
       throw new ConflictGraphQLError(
@@ -409,16 +488,7 @@ export class FormBlockService {
     organizationUnitId: string,
     userId: string,
   ): Promise<FormBlockEntity> {
-    const field = await this.db.query.formBlockFields.findFirst({
-      where: { id: fieldId },
-      with: { block: true },
-    });
-
-    if (!field?.block) {
-      throw new NotFoundGraphQLError('Field not found');
-    }
-
-    await isUnitInOrg(this.db, organizationUnitId, field.block.organizationId);
+    const field = await this.findFieldInScope(fieldId, organizationUnitId);
 
     if (!(await this.isEditable(field.block.id))) {
       throw new ConflictGraphQLError(

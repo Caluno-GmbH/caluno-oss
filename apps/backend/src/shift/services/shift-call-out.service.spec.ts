@@ -458,7 +458,11 @@ describe('ShiftCallOutService.getCallOutHistory', () => {
   function historyService(rows: Array<Record<string, unknown>>) {
     const db = {
       select: () => ({
-        from: () => ({ where: async () => rows }),
+        from: () => ({
+          innerJoin: () => ({
+            innerJoin: () => ({ where: async () => rows }),
+          }),
+        }),
       }),
     };
     return new ShiftCallOutService(
@@ -487,7 +491,10 @@ describe('ShiftCallOutService.getCallOutHistory', () => {
       },
     ]);
 
-    const history = await service.getCallOutHistory([INSTANCE_ID]);
+    const history = await service.getCallOutHistory(
+      [INSTANCE_ID],
+      [ORG_UNIT_ID],
+    );
 
     expect(history.get(INSTANCE_ID)).toEqual([
       {
@@ -515,25 +522,11 @@ describe('ShiftCallOutService.getCallOutHistory', () => {
       },
     ]);
 
-    const history = await service.getCallOutHistory([INSTANCE_ID]);
+    const history = await service.getCallOutHistory(
+      [INSTANCE_ID],
+      [ORG_UNIT_ID],
+    );
 
     expect(history.get(INSTANCE_ID)).toEqual([]);
-  });
-
-  it('returns only the most recent batch from getLastCallOutSummaries', async () => {
-    const service = historyService([
-      { instanceId: INSTANCE_ID, sentAt: t1, sentById: 'm1', source: 'MANUAL' },
-      { instanceId: INSTANCE_ID, sentAt: t2, sentById: 'm1', source: 'MANUAL' },
-      { instanceId: INSTANCE_ID, sentAt: t2, sentById: 'm1', source: 'MANUAL' },
-    ]);
-
-    const summaries = await service.getLastCallOutSummaries([INSTANCE_ID]);
-
-    expect(summaries.get(INSTANCE_ID)).toEqual({
-      sentAt: t2,
-      recipientCount: 2,
-      source: 'MANUAL',
-      sentById: 'm1',
-    });
   });
 });

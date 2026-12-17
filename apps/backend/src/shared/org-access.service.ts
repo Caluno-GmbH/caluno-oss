@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Database } from '../database/database.module';
 import { DATABASE_CONNECTION } from '../database/database-connection';
-import { isUnitInOrg } from '../requirement-profile/services/is-unit-in-org';
+import {
+  isUnitInOrg,
+  unitBelongsToOrg,
+} from '../requirement-profile/services/is-unit-in-org';
 
 @Injectable()
 export class OrgAccessService {
@@ -15,5 +18,12 @@ export class OrgAccessService {
     organizationId: string,
   ): Promise<void> {
     await isUnitInOrg(this.db, organizationUnitId, organizationId);
+  }
+
+  async isUnitInOrg(
+    organizationUnitId: string,
+    organizationId: string,
+  ): Promise<boolean> {
+    return unitBelongsToOrg(this.db, organizationUnitId, organizationId);
   }
 }

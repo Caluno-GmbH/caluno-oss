@@ -18,6 +18,8 @@ const invite = (
   userId: 'user-1',
   status: ShiftInviteStatus.ADMIN_INVITED,
   remindedAt: null,
+  statusChangedAt: now,
+  seatOfferedAt: null,
   createdAt: now,
   updatedAt: now,
   ...overrides,

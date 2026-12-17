@@ -45,6 +45,7 @@ export async function accountVerificationOtpTemplate(
 
   return renderEmail({
     templateName: 'accountVerificationOtpTemplate',
+    t,
     subject: t('accountVerificationOtp.subject', { brandName }),
     previewText: t('accountVerificationOtp.previewText', { brandName, otp }),
     body,

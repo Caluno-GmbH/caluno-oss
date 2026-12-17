@@ -7,6 +7,8 @@ import {
 
 const SUCCESS_DIALOG_SHIFT_CREATED = 'success_dialog_shift_created';
 
+const SUCCESS_DIALOG_SHIFT_CREATED_EVENT = `${SUCCESS_DIALOG_SHIFT_CREATED}:set`;
+
 type SuccessDialogCreatedShift = {
   shiftId: string;
   instanceId?: string;
@@ -32,6 +34,27 @@ export const setSuccessDialogCreatedShift = (
 ) => {
   if (typeof window === 'undefined') return;
   sessionStorage.setItem(SUCCESS_DIALOG_SHIFT_CREATED, JSON.stringify(shift));
+  window.dispatchEvent(new Event(SUCCESS_DIALOG_SHIFT_CREATED_EVENT));
+};
+
+/**
+ * Reads and removes the pending created shift. Consuming it (instead of
+ * leaving it in storage until the dialog is closed) keeps the dialog from
+ * reappearing when the user leaves the page and comes back.
+ */
+export const consumeSuccessDialogCreatedShift =
+  (): SuccessDialogCreatedShift | null => {
+    const shift = getSuccessDialogCreatedShift();
+    if (shift) clearSuccessDialogCreatedShift();
+    return shift;
+  };
+
+export const subscribeSuccessDialogCreatedShift = (
+  listener: () => void,
+): (() => void) => {
+  window.addEventListener(SUCCESS_DIALOG_SHIFT_CREATED_EVENT, listener);
+  return () =>
+    window.removeEventListener(SUCCESS_DIALOG_SHIFT_CREATED_EVENT, listener);
 };
 
 export const clearSuccessDialogCreatedShift = () => {

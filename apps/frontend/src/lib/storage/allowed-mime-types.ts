@@ -12,7 +12,6 @@ export const DOCUMENT_PREVIEW_MIME_TYPES = [
   'image/jpeg',
   'image/png',
   'image/webp',
-  'image/gif',
 ] as const;
 
 export const IMAGE_ACCEPT = IMAGE_MIME_TYPES.join(',');

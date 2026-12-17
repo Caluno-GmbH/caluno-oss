@@ -100,6 +100,7 @@ export async function shiftInstanceCallOutTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceCallOutTemplate',
+    t,
     subject: t('shiftInstanceCallOut.subject', { shiftTitle: data.shiftTitle }),
     previewText: t('shiftInstanceCallOut.previewText', {
       shiftTitle: data.shiftTitle,

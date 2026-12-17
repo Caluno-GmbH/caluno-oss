@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Database } from '../../src/database/database.module';
 import { DATABASE_CONNECTION } from '../../src/database/database-connection';
+import { QR_CHECK_IN_TIME_TRACKING } from '../../src/database/fixture-helpers';
 import * as schema from '../../src/database/schema';
 import { setAuthMockUserId } from './auth-mocks';
 import { createGraphqlFullTestApp } from './create-graphql-full-app';
@@ -79,6 +80,13 @@ const createContext = async (): Promise<GraphqlTestContext> => {
   if (!rootUnit) {
     throw new Error('Root organization unit not found');
   }
+
+  // Track times by QR check-in like the units that existed before simplified
+  // tracking became the default; most specs exercise check-in.
+  await db
+    .update(schema.organizationUnits)
+    .set(QR_CHECK_IN_TIME_TRACKING)
+    .where(eq(schema.organizationUnits.id, rootUnit.id));
 
   return {
     app,

@@ -8,10 +8,11 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAppToday } from '@/lib/formatting/use-app-now';
 import { useFormatting } from '@/lib/formatting/use-formatting';
+import { isSameDay } from '@/lib/formatting/zoned';
 import {
   getTodayTargetDayIndex,
-  isSameDay,
   type SparseDayStripEntry,
 } from '../lib/date-helpers';
 
@@ -154,7 +155,7 @@ function GapPill() {
 
 export function DayStrip(props: DayStripProps) {
   const { formatDate } = useFormatting();
-  const today = useMemo(() => new Date(), []);
+  const today = useAppToday();
 
   if (props.paged) {
     return <PagedDayStrip {...props} formatDate={formatDate} today={today} />;
@@ -240,8 +241,8 @@ function PagedDayStrip({
             key={day.date.toISOString()}
             day={day}
             active={active.some((d) => isSameDay(d, day.date))}
-            weekdayLabel={formatDate(day.date, { weekday: 'short' })}
-            dayLabel={formatDate(day.date, { day: 'numeric' })}
+            weekdayLabel={formatDate(day.date, 'weekdayShort')}
+            dayLabel={formatDate(day.date, 'dayNumeric')}
             shiftCountLabel={shiftCountLabel}
             onSelect={onSelect}
             className="min-w-[92px] flex-1"
@@ -427,8 +428,8 @@ function ScrollDayStrip({
               day={day}
               active={isSameDay(day.date, activeDate)}
               dimmed={isScrolling}
-              weekdayLabel={formatDate(day.date, { weekday: 'short' })}
-              dayLabel={formatDate(day.date, { day: 'numeric' })}
+              weekdayLabel={formatDate(day.date, 'weekdayShort')}
+              dayLabel={formatDate(day.date, 'dayNumeric')}
               shiftCountLabel={shiftCountLabel}
               onSelect={onSelect}
               className="min-w-[92px] flex-1"
@@ -527,6 +528,15 @@ function SparseScrollDayStrip({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  // "Go to top" only earns its place once the first entries are out of view.
+  const [showGoToTop, setShowGoToTop] = useState(false);
+  useEffect(() => {
+    const update = () => setShowGoToTop(window.scrollY > window.innerHeight);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+
   // Keep the active pill in view as the selection changes (e.g. scroll-spy).
   // Snapped instantly — see the equivalent effect in `ScrollDayStrip` for why.
   const activeEntryIndex = entries.findIndex(
@@ -585,8 +595,8 @@ function SparseScrollDayStrip({
                 day={entry}
                 active={isSameDay(entry.date, activeDate)}
                 dimmed={isScrolling}
-                weekdayLabel={formatDate(entry.date, { weekday: 'short' })}
-                dayLabel={formatDate(entry.date, { day: 'numeric' })}
+                weekdayLabel={formatDate(entry.date, 'weekdayShort')}
+                dayLabel={formatDate(entry.date, 'dayNumeric')}
                 shiftCountLabel={shiftCountLabel}
                 onSelect={onSelect}
                 className="min-w-[92px] flex-1"
@@ -603,11 +613,18 @@ function SparseScrollDayStrip({
         />
       </div>
 
-      <div className="flex justify-end">
-        <Button variant="outline" size="md" onClick={scrollToTop}>
-          {goToTopLabel}
-        </Button>
-      </div>
+      {showGoToTop && (
+        <div className="flex justify-center">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={scrollToTop}
+            className="fade-in-0 animate-in duration-300"
+          >
+            {goToTopLabel}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

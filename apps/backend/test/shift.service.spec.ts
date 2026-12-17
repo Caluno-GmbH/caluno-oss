@@ -77,6 +77,7 @@ describe('ShiftService', () => {
 
     const membershipService = {
       isMemberOfUnitOrAncestor: async () => true,
+      assertAllMembersOfUnitOrAncestor: async () => {},
       getMembershipState: async () => 'JOINED',
     } as unknown as MembershipService;
 
@@ -98,6 +99,7 @@ describe('ShiftService', () => {
       { getRequiredFormStatuses: async () => [] } as never,
       { capture } as unknown as PostHogService,
       { resolve: async () => ({ enabled: false }) } as never,
+      { takeOver: async () => null, hasOpenOffer: async () => false } as never,
     );
 
     userId = (await createUser(db)).id;
@@ -114,7 +116,7 @@ describe('ShiftService', () => {
       .insert(schema.organizationUnitTypes)
       .values({
         organizationId: organization.id,
-        name: 'organisation unit',
+        name: 'organization unit',
         description: `organization unit for ${orgName}`,
         icon: 'building-2',
       })
@@ -1830,6 +1832,15 @@ describe('ShiftService', () => {
         expect(new Set(call.recipientUserIds)).toEqual(
           new Set([bothVolunteer.id, anchorOnlyVolunteer.id]),
         );
+        expect(call.joinedInstancesByUserId).toEqual({
+          [bothVolunteer.id]: [
+            {
+              instanceId: anchor.id,
+              startsAt: anchor.actualStartsAt,
+              endsAt: anchor.actualEndsAt,
+            },
+          ],
+        });
       });
 
       it('does not emit a series cancellation notification when there are no active invites', async () => {

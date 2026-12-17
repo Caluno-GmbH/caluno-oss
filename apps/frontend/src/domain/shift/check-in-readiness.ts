@@ -1,16 +1,21 @@
+import { ShiftInviteStatus } from '@repo/data';
+
 /**
- * Maps the four readiness facts from `checkInReadiness` to one state, in
- * priority order: an open time entry for the selected instance wins over
- * everything (the check-in already happened), then membership blocks before
+ * Maps the readiness facts from `checkInReadiness` to one state, in priority
+ * order: an open time entry for the selected instance wins over everything
+ * (the check-in already happened), then membership blocks before
  * participation, and a pending request is distinguished from no request at
- * all. Without a shift, only the membership rung of that ladder applies.
+ * all. A member who is not signed up can still be checked in (`notSignedUp`)
+ * unless an admin rejected them for the assignment. Without a shift, only the
+ * membership rung of that ladder applies.
  */
 
 export type CheckInReadinessState =
   | 'alreadyCheckedIn'
   | 'notMember'
   | 'pendingMembership'
-  | 'notInShift'
+  | 'rejectedFromShift'
+  | 'notSignedUp'
   | 'ready';
 
 export type CheckInReadinessFacts = {
@@ -18,6 +23,7 @@ export type CheckInReadinessFacts = {
   isMember: boolean;
   membershipRequest: { id: string } | null;
   isParticipating: boolean;
+  shiftInviteStatus: ShiftInviteStatus | null;
 };
 
 /**
@@ -38,9 +44,15 @@ export function resolveCheckInReadiness(
     return facts.membershipRequest ? 'pendingMembership' : 'notMember';
   }
   if (requiresShift && !facts.isParticipating) {
-    return 'notInShift';
+    return facts.shiftInviteStatus === ShiftInviteStatus.AdminRejected
+      ? 'rejectedFromShift'
+      : 'notSignedUp';
   }
   return 'ready';
+}
+
+export function canCheckIn(state: CheckInReadinessState | null): boolean {
+  return state === 'ready' || state === 'notSignedUp';
 }
 
 /**
@@ -70,10 +82,7 @@ export function countMissingRequiredForms({
 }
 
 export type PendingMembershipView =
-  | 'requiresUnitManager'
-  | 'checkingForms'
-  | 'formsOpen'
-  | 'acceptable';
+  'requiresUnitManager' | 'checkingForms' | 'formsOpen' | 'acceptable';
 
 /**
  * What the pending-membership card offers. A check-in desk may only grant
@@ -97,7 +106,7 @@ export function resolvePendingMembershipView({
 /**
  * The ID verification card is a read-only side output of the readiness
  * facts, not a readiness state: verification is optional and never blocks
- * check-in. It appears only once every real blocker is cleared (ready),
+ * check-in. It appears only once every real blocker is cleared,
  * the org unit enabled the feature, and the membership is not yet verified.
  */
 export function shouldShowIdVerification(facts: {
@@ -107,7 +116,7 @@ export function shouldShowIdVerification(facts: {
   membershipId: string | null;
 }): boolean {
   return (
-    facts.state === 'ready' &&
+    canCheckIn(facts.state) &&
     facts.idVerificationEnabled &&
     !facts.idVerified &&
     facts.membershipId !== null
@@ -118,9 +127,9 @@ export function shouldShowIdVerification(facts: {
  * Readiness loads as soon as the page opens (a null shift returns only the
  * membership facts), so the membership blockers show before any shift is
  * chosen: a freshly scanned volunteer can be invited right away. Everything
- * shift-scoped — not in shift, already checked in, ready and the check-in
+ * shift-scoped — not signed up, already checked in, ready and the check-in
  * button behind it — waits until an instance or "without assignment" is
- * chosen; before that the null-shift facts would read as "not in shift".
+ * chosen; before that the null-shift facts would read as "not signed up".
  */
 export function resolveVisibleCheckInReadiness(
   state: CheckInReadinessState | null,

@@ -32,6 +32,6 @@ export abstract class AuthPage {
   }
 
   get passwordInput() {
-    return this.page.getByLabel('Password');
+    return this.page.getByRole('textbox', { name: 'Password', exact: true });
   }
 }

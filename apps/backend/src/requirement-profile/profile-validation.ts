@@ -1,4 +1,5 @@
 import { BadRequestGraphQLError } from '../graphql/errors';
+import { appDateParts } from '../shift/utils/app-time';
 import { GENDER_OPTION_VALUES } from './constants';
 
 /** A human label for a system key, used in validation error messages. */
@@ -86,13 +87,16 @@ export const validateProfileKeyValue = (
       break;
     case 'birthdate':
       if (minAge !== null && minAge !== undefined) {
+        // Both sides are calendar days: the birth date is a date-only value
+        // (parsed as UTC midnight, so read it with UTC getters) and "today" is
+        // the Berlin day, not the UTC-hosted server's.
         const birth = new Date(value);
-        const today = new Date();
-        let age = today.getFullYear() - birth.getFullYear();
+        const today = appDateParts(new Date());
+        let age = today.year - birth.getUTCFullYear();
         if (
-          today.getMonth() < birth.getMonth() ||
-          (today.getMonth() === birth.getMonth() &&
-            today.getDate() < birth.getDate())
+          today.month < birth.getUTCMonth() ||
+          (today.month === birth.getUTCMonth() &&
+            today.day < birth.getUTCDate())
         ) {
           age--;
         }

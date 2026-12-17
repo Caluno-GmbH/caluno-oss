@@ -582,7 +582,7 @@ describe('MembershipService', () => {
   });
 
   describe('removeMembershipRequest', () => {
-    it('deletes the current user request', async () => {
+    const insertRequest = async (status: MembershipRequestStatus) => {
       const user = await createUser(db);
       const { organization, type } = await createOrganizationWithType(
         db,
@@ -595,16 +595,52 @@ describe('MembershipService', () => {
       });
       const [request] = await db
         .insert(schema.membershipRequests)
-        .values([
-          {
-            userId: user.id,
-            organizationUnitId: unit.id,
-            status: MembershipRequestStatus.REJECTED,
-            metadata: {},
-          },
-        ])
+        .values({
+          userId: user.id,
+          organizationUnitId: unit.id,
+          status,
+          metadata: {},
+        })
         .returning();
-      expect(request).toBeTruthy();
+      return { user, unit, request };
+    };
+
+    it('hides a rejected request from the volunteer instead of deleting it', async () => {
+      const { user, request } = await insertRequest(
+        MembershipRequestStatus.REJECTED,
+      );
+
+      await service.removeMembershipRequest(request.id, user.id);
+
+      const row = await db.query.membershipRequests.findFirst({
+        where: { id: request.id },
+      });
+      expect(row?.status).toBe(MembershipRequestStatus.REJECTED);
+      expect(row?.dismissedAt).toBeInstanceOf(Date);
+      const mine = await service.getMyMembershipRequests(user.id);
+      expect(mine.map((r) => r.id)).not.toContain(request.id);
+    });
+
+    it('keeps the rejection in force after it is dismissed', async () => {
+      const { user, unit, request } = await insertRequest(
+        MembershipRequestStatus.REJECTED,
+      );
+
+      await service.removeMembershipRequest(request.id, user.id);
+      const result = await service.requestOrgJoin(user.id, unit.id);
+
+      expect(result.status).toBe('REJECTED');
+      const rows = await db.query.membershipRequests.findMany({
+        where: { userId: user.id, organizationUnitId: unit.id },
+      });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.status).toBe(MembershipRequestStatus.REJECTED);
+    });
+
+    it('deletes a pending request', async () => {
+      const { user, request } = await insertRequest(
+        MembershipRequestStatus.PENDING,
+      );
 
       await service.removeMembershipRequest(request.id, user.id);
 

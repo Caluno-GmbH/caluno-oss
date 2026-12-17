@@ -18,6 +18,7 @@ export const NotificationEvent = {
   SHIFT_INSTANCE_WAITLIST_SPOT_OPENED:
     'notification.shift-instance.waitlist-spot-opened',
   SHIFT_INSTANCE_WAITLIST_JOINED: 'notification.shift-instance.waitlist-joined',
+  SHIFT_INSTANCE_SEAT_OFFER: 'notification.shift-instance.seat-offer',
   SHIFT_INSTANCE_WAITLIST_PROMOTED:
     'notification.shift-instance.waitlist-promoted',
   SHIFT_SERIES_LEFT: 'notification.shift.series-left',
@@ -50,7 +51,7 @@ export const NotificationEvent = {
   EVENT_DETAILS_CHANGED: 'notification.event.details-changed',
   // The volunteer is only ever told about the two things that ask something
   // of them (or take something away): a document waiting for their signature,
-  // and the organisation declining a document they had already signed.
+  // and the organization declining a document they had already signed.
   // Generation and final countersignature settle quietly — see
   // accounting-volunteer-documents.
   DOCUMENT_AWAITING_SIGNATURE: 'notification.document.awaiting-signature',

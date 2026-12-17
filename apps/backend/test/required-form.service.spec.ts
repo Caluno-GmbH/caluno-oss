@@ -39,6 +39,7 @@ import {
   createMembershipRequest,
   createRequirementForm,
   createShiftInstance,
+  createShiftInstanceInvite,
   createUser,
   setEventRequiredForms,
   setRequiredForms,
@@ -1231,6 +1232,454 @@ describe('RequiredFormService', () => {
         .where(eq(schema.shiftInstanceInvites.instanceId, shiftInstanceId));
       const forms = await service.requiredFormsForUser(userId, orgUnitId);
       expect(forms.find((f) => f.id === shiftFormId)).toBeUndefined();
+    });
+  });
+
+  describe('findOutstandingRequiredFormsForUser', () => {
+    const attachForms = (organizationUnitId: string, formIds: string[]) =>
+      setRequiredForms(db, { organizationUnitId, formIds });
+
+    const newForm = async (
+      organizationId: string,
+      organizationUnitId: string,
+      createdById: string,
+      name: string,
+    ) =>
+      (
+        await createRequirementForm(db, {
+          organizationId,
+          organizationUnitId,
+          createdById,
+          name,
+        })
+      ).form;
+
+    it('returns forms attached to units the user is a member of, without a submission', async () => {
+      const { user, organization, type, unit } = await setupOrg();
+      const other = await createUnit(db, {
+        organizationId: organization.id,
+        typeId: type.id,
+        name: 'other',
+        parentId: unit.id,
+      });
+      await addMembership(db, user.id, unit.id);
+      const formA = await newForm(organization.id, unit.id, user.id, 'A');
+      const formB = await newForm(organization.id, unit.id, user.id, 'B');
+      const formC = await newForm(organization.id, unit.id, user.id, 'C');
+      await attachForms(unit.id, [formB.id, formA.id]);
+      await attachForms(other.id, [formC.id]);
+
+      const outstanding =
+        await requiredFormService.findOutstandingRequiredFormsForUser(user.id);
+
+      expect(outstanding.map((row) => row.form.id)).toEqual([
+        formB.id,
+        formA.id,
+      ]);
+      expect(outstanding[0]).toMatchObject({
+        order: 0,
+        organizationId: organization.id,
+        organizationName: organization.name,
+        organizationUnitId: unit.id,
+        organizationUnitName: 'root',
+      });
+    });
+
+    it('excludes submitted forms and includes a form attached later', async () => {
+      const { user, organization, unit } = await setupOrg();
+      await addMembership(db, user.id, unit.id);
+      const formA = await newForm(organization.id, unit.id, user.id, 'A');
+      await attachForms(unit.id, [formA.id]);
+      await createFormSubmission(db, {
+        formId: formA.id,
+        userId: user.id,
+        organizationUnitId: unit.id,
+      });
+
+      expect(
+        await requiredFormService.findOutstandingRequiredFormsForUser(user.id),
+      ).toEqual([]);
+
+      const formB = await newForm(organization.id, unit.id, user.id, 'B');
+      await attachForms(unit.id, [formA.id, formB.id]);
+
+      const outstanding =
+        await requiredFormService.findOutstandingRequiredFormsForUser(user.id);
+      expect(outstanding.map((row) => row.form.id)).toEqual([formB.id]);
+    });
+
+    it('does not inherit forms from a parent unit', async () => {
+      const { user, organization, type, unit } = await setupOrg();
+      const child = await createUnit(db, {
+        organizationId: organization.id,
+        typeId: type.id,
+        name: 'child',
+        parentId: unit.id,
+      });
+      await addMembership(db, user.id, child.id);
+      const form = await newForm(organization.id, unit.id, user.id, 'A');
+      await attachForms(unit.id, [form.id]);
+
+      expect(
+        await requiredFormService.findOutstandingRequiredFormsForUser(user.id),
+      ).toEqual([]);
+    });
+
+    it('ignores pending membership requests and soft-deleted units', async () => {
+      const { user, organization, type, unit } = await setupOrg();
+      const deleted = await createUnit(db, {
+        organizationId: organization.id,
+        typeId: type.id,
+        name: 'deleted',
+        parentId: unit.id,
+        deletedAt: new Date(),
+      });
+      await addMembership(db, user.id, deleted.id);
+      await createMembershipRequest(db, {
+        userId: user.id,
+        organizationUnitId: unit.id,
+      });
+      const form = await newForm(organization.id, unit.id, user.id, 'A');
+      await attachForms(unit.id, [form.id]);
+      await attachForms(deleted.id, [form.id]);
+
+      expect(
+        await requiredFormService.findOutstandingRequiredFormsForUser(user.id),
+      ).toEqual([]);
+    });
+
+    it('ignores units of a soft-deleted organization', async () => {
+      const { user, organization, unit } = await setupOrg();
+      await addMembership(db, user.id, unit.id);
+      const form = await newForm(organization.id, unit.id, user.id, 'A');
+      await attachForms(unit.id, [form.id]);
+      await db
+        .update(schema.organizations)
+        .set({ deletedAt: new Date() })
+        .where(eq(schema.organizations.id, organization.id));
+
+      expect(
+        await requiredFormService.findOutstandingRequiredFormsForUser(user.id),
+      ).toEqual([]);
+    });
+
+    it('requires one submission per unit when the same form is attached to two units', async () => {
+      const { user, organization, type, unit } = await setupOrg();
+      const second = await createUnit(db, {
+        organizationId: organization.id,
+        typeId: type.id,
+        name: 'second',
+        parentId: unit.id,
+      });
+      await addMembership(db, user.id, unit.id);
+      await addMembership(db, user.id, second.id);
+      const form = await newForm(organization.id, unit.id, user.id, 'A');
+      await attachForms(unit.id, [form.id]);
+      await attachForms(second.id, [form.id]);
+
+      const before =
+        await requiredFormService.findOutstandingRequiredFormsForUser(user.id);
+      expect(before.map((row) => row.organizationUnitId)).toEqual([
+        unit.id,
+        second.id,
+      ]);
+
+      await createFormSubmission(db, {
+        formId: form.id,
+        userId: user.id,
+        organizationUnitId: unit.id,
+      });
+
+      const after =
+        await requiredFormService.findOutstandingRequiredFormsForUser(user.id);
+      expect(after.map((row) => row.organizationUnitId)).toEqual([second.id]);
+    });
+
+    describe('event registrations', () => {
+      const inDays = (days: number) =>
+        new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+
+      const registerForEvent = async (
+        status: EventInviteStatus,
+        options: { endsAt?: Date } = {},
+      ) => {
+        const { user, organization, unit } = await setupOrg();
+        const event = await createEvent(db, {
+          organizationUnitId: unit.id,
+          createdById: user.id,
+          startsAt: inDays(-3),
+          endsAt: options.endsAt ?? inDays(2),
+        });
+        await db
+          .insert(schema.eventInvites)
+          .values({ eventId: event.id, userId: user.id, status });
+        const form = await newForm(organization.id, unit.id, user.id, 'Late');
+        return { user, unit, event, form };
+      };
+
+      for (const status of [
+        EventInviteStatus.JOINED,
+        EventInviteStatus.WAITLIST_JOINED,
+        EventInviteStatus.AWAITING_ADMIN_APPROVAL,
+      ]) {
+        it(`lists a form added to an event after the user is ${status}`, async () => {
+          const { user, unit, event, form } = await registerForEvent(status);
+          expect(
+            await requiredFormService.findOutstandingRequiredFormsForUser(
+              user.id,
+            ),
+          ).toEqual([]);
+
+          await setEventRequiredForms(db, {
+            eventId: event.id,
+            formIds: [form.id],
+          });
+
+          const outstanding =
+            await requiredFormService.findOutstandingRequiredFormsForUser(
+              user.id,
+            );
+          expect(outstanding).toHaveLength(1);
+          expect(outstanding[0]).toMatchObject({
+            targetType: RequiredFormTargetType.EVENT,
+            targetId: event.id,
+            organizationUnitId: unit.id,
+          });
+        });
+      }
+
+      for (const status of [
+        EventInviteStatus.ADMIN_INVITED,
+        EventInviteStatus.VOLUNTEER_CANCELLED,
+        EventInviteStatus.ADMIN_REJECTED,
+      ]) {
+        it(`ignores an event registration with status ${status}`, async () => {
+          const { user, event, form } = await registerForEvent(status);
+          await setEventRequiredForms(db, {
+            eventId: event.id,
+            formIds: [form.id],
+          });
+          expect(
+            await requiredFormService.findOutstandingRequiredFormsForUser(
+              user.id,
+            ),
+          ).toEqual([]);
+        });
+      }
+
+      it('ignores events that already ended', async () => {
+        const { user, event, form } = await registerForEvent(
+          EventInviteStatus.JOINED,
+          { endsAt: inDays(-1) },
+        );
+        await setEventRequiredForms(db, {
+          eventId: event.id,
+          formIds: [form.id],
+        });
+        expect(
+          await requiredFormService.findOutstandingRequiredFormsForUser(
+            user.id,
+          ),
+        ).toEqual([]);
+      });
+    });
+
+    describe('shift registrations', () => {
+      const inDays = (days: number) =>
+        new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+
+      const registerForShift = async (
+        status: ShiftInviteStatus,
+        options: { endsAt?: Date; cancelled?: boolean } = {},
+      ) => {
+        const { user, organization, unit } = await setupOrg();
+        const shift = await createShift(db, {
+          organizationUnitId: unit.id,
+          createdById: user.id,
+        });
+        const instance = await createShiftInstance(db, shift.id, {
+          actualStartsAt: inDays(1),
+          actualEndsAt: options.endsAt ?? inDays(2),
+          isCancelled: options.cancelled ?? false,
+          occurrenceIndex: 99,
+        });
+        await createShiftInstanceInvite(db, {
+          instanceId: instance.id,
+          userId: user.id,
+          status,
+        });
+        const form = await newForm(organization.id, unit.id, user.id, 'Late');
+        return { user, organization, unit, shift, instance, form };
+      };
+
+      for (const status of [
+        ShiftInviteStatus.JOINED,
+        ShiftInviteStatus.WAITLIST_JOINED,
+        ShiftInviteStatus.AWAITING_ADMIN_APPROVAL,
+      ]) {
+        it(`lists a form added to a shift after the user is ${status}`, async () => {
+          const { user, unit, shift, form } = await registerForShift(status);
+          expect(
+            await requiredFormService.findOutstandingRequiredFormsForUser(
+              user.id,
+            ),
+          ).toEqual([]);
+
+          await setShiftRequiredForms(db, {
+            shiftId: shift.id,
+            formIds: [form.id],
+          });
+
+          const outstanding =
+            await requiredFormService.findOutstandingRequiredFormsForUser(
+              user.id,
+            );
+          expect(outstanding).toHaveLength(1);
+          expect(outstanding[0]).toMatchObject({
+            targetType: RequiredFormTargetType.SHIFT,
+            targetId: shift.id,
+            organizationUnitId: unit.id,
+          });
+          expect(outstanding[0]?.form.id).toBe(form.id);
+        });
+      }
+
+      it('lists a shift-instance form', async () => {
+        const { user, instance, form } = await registerForShift(
+          ShiftInviteStatus.JOINED,
+        );
+        await db.insert(schema.shiftInstanceRequiredForms).values({
+          shiftInstanceId: instance.id,
+          formId: form.id,
+          order: 0,
+        });
+
+        const outstanding =
+          await requiredFormService.findOutstandingRequiredFormsForUser(
+            user.id,
+          );
+        expect(outstanding).toHaveLength(1);
+        expect(outstanding[0]).toMatchObject({
+          targetType: RequiredFormTargetType.SHIFT_INSTANCE,
+          targetId: instance.id,
+        });
+      });
+
+      for (const status of [
+        ShiftInviteStatus.ADMIN_INVITED,
+        ShiftInviteStatus.VOLUNTEER_CANCELLED,
+        ShiftInviteStatus.VOLUNTEER_REJECTED,
+        ShiftInviteStatus.ADMIN_REJECTED,
+      ]) {
+        it(`ignores a registration with status ${status}`, async () => {
+          const { user, shift, form } = await registerForShift(status);
+          await setShiftRequiredForms(db, {
+            shiftId: shift.id,
+            formIds: [form.id],
+          });
+          expect(
+            await requiredFormService.findOutstandingRequiredFormsForUser(
+              user.id,
+            ),
+          ).toEqual([]);
+        });
+      }
+
+      it('ignores past and cancelled instances', async () => {
+        const past = await registerForShift(ShiftInviteStatus.JOINED, {
+          endsAt: inDays(-1),
+        });
+        await setShiftRequiredForms(db, {
+          shiftId: past.shift.id,
+          formIds: [past.form.id],
+        });
+        const cancelled = await registerForShift(ShiftInviteStatus.JOINED, {
+          cancelled: true,
+        });
+        await setShiftRequiredForms(db, {
+          shiftId: cancelled.shift.id,
+          formIds: [cancelled.form.id],
+        });
+
+        for (const { user } of [past, cancelled]) {
+          expect(
+            await requiredFormService.findOutstandingRequiredFormsForUser(
+              user.id,
+            ),
+          ).toEqual([]);
+        }
+      });
+
+      it('is satisfied by an org-unit submission and lists a form once per unit', async () => {
+        const { user, unit, shift, form } = await registerForShift(
+          ShiftInviteStatus.JOINED,
+        );
+        await addMembership(db, user.id, unit.id);
+        await setShiftRequiredForms(db, {
+          shiftId: shift.id,
+          formIds: [form.id],
+        });
+        await attachForms(unit.id, [form.id]);
+
+        const outstanding =
+          await requiredFormService.findOutstandingRequiredFormsForUser(
+            user.id,
+          );
+        expect(outstanding).toHaveLength(1);
+        expect(outstanding[0]?.targetType).toBe(
+          RequiredFormTargetType.ORGANIZATION_UNIT,
+        );
+
+        await createFormSubmission(db, {
+          formId: form.id,
+          userId: user.id,
+          organizationUnitId: unit.id,
+        });
+        expect(
+          await requiredFormService.findOutstandingRequiredFormsForUser(
+            user.id,
+          ),
+        ).toEqual([]);
+      });
+    });
+
+    it('is scoped to the given user across organizations', async () => {
+      const orgA = await setupOrg();
+      const orgB = await setupOrg();
+      const userB = orgB.user;
+      await addMembership(db, orgA.user.id, orgA.unit.id);
+      await addMembership(db, userB.id, orgB.unit.id);
+      await addMembership(db, orgA.user.id, orgB.unit.id);
+      const formA = await newForm(
+        orgA.organization.id,
+        orgA.unit.id,
+        orgA.user.id,
+        'A',
+      );
+      const formB = await newForm(
+        orgB.organization.id,
+        orgB.unit.id,
+        userB.id,
+        'B',
+      );
+      await attachForms(orgA.unit.id, [formA.id]);
+      await attachForms(orgB.unit.id, [formB.id]);
+      await createFormSubmission(db, {
+        formId: formB.id,
+        userId: orgA.user.id,
+        organizationUnitId: orgB.unit.id,
+      });
+
+      const forUserA =
+        await requiredFormService.findOutstandingRequiredFormsForUser(
+          orgA.user.id,
+        );
+      expect(forUserA.map((row) => row.form.id)).toEqual([formA.id]);
+
+      const forUserB =
+        await requiredFormService.findOutstandingRequiredFormsForUser(userB.id);
+      expect(forUserB.map((row) => row.form.id)).toEqual([formB.id]);
+      expect(forUserB[0]?.organizationId).toBe(orgB.organization.id);
     });
   });
 });

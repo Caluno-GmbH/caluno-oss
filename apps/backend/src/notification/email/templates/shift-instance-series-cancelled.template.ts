@@ -7,6 +7,7 @@ import {
   emailTheme,
   escapeHtml,
   heading,
+  infoBox,
   note,
   paragraph,
   renderEmail,
@@ -19,6 +20,8 @@ export interface ShiftInstanceSeriesCancelledTemplateData {
   shiftLocation?: string | null;
   recipientFirstName: string;
   fromDate: Date;
+  /** The recipient had a seat on at least one cancelled date. */
+  calendarCancellation?: boolean;
 }
 
 function buildDetailRows(
@@ -81,12 +84,14 @@ export async function shiftInstanceSeriesCancelledTemplate(
       { padding: '0 0 16px' },
     )}
     ${detailTable(buildDetailRows(data, context))}
+    ${data.calendarCancellation ? infoBox(t('calendarCancellation.title'), t('calendarCancellation.bodySeries')) : ''}
     ${divider('0 0 16px')}
     ${note(t('shiftInstanceSeriesCancelled.note'))}
   `);
 
   return renderEmail({
     templateName: 'shiftInstanceSeriesCancelledTemplate',
+    t,
     subject: t('shiftInstanceSeriesCancelled.subject', {
       shiftTitle: data.shiftTitle,
     }),

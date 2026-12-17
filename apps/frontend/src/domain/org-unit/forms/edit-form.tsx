@@ -108,7 +108,7 @@ export function EditOrgUnitForm({
   };
 
   return (
-    <form id={formId} onSubmit={form.handleSubmit(onSubmit)}>
+    <form id={formId} onSubmit={form.handleSubmit(onSubmit)} method="post">
       <FieldGroup>
         <OrgUnitFormContent
           types={types}

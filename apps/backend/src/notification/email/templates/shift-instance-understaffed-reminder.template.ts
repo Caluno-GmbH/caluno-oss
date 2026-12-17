@@ -101,6 +101,7 @@ export async function shiftInstanceUnderstaffedReminderTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceUnderstaffedReminderTemplate',
+    t,
     subject: t('shiftInstanceUnderstaffedReminder.subject', {
       shiftTitle: data.shiftTitle,
     }),

@@ -48,9 +48,10 @@
   --sidebar-accent-foreground: oklch(0.3474 0.0285 262.902);
   --sidebar-border: oklch(0.6444 0.0506 262.3873);
   --sidebar-ring: oklch(0.6 0.1641 22.759);
-  --font-sans: Geologica, ui-sans-serif, sans-serif, system-ui;
-  --font-serif: Merriweather, ui-serif, serif;
-  --font-mono: Source Code Pro, monospace;
+  --font-sans:
+    var(--font-geologica, Geologica), ui-sans-serif, sans-serif, system-ui;
+  --font-serif: ui-serif, serif;
+  --font-mono: var(--font-source-code-pro, "Source Code Pro"), monospace;
   --shadow-color: oklch(0 0 0);
   --shadow-opacity: 0.16; /* was 0.1 — increased for card legibility */
   --shadow-blur: 3px;
@@ -123,9 +124,10 @@
   --sidebar-ring: oklch(
     0.75 0.1641 22.759
   ); /* was 0.4039 0.1003 130.8029 — 1.99:1 */
-  --font-sans: Geologica, ui-sans-serif, sans-serif, system-ui;
-  --font-serif: Merriweather, ui-serif, serif;
-  --font-mono: Source Code Pro, monospace;
+  --font-sans:
+    var(--font-geologica, Geologica), ui-sans-serif, sans-serif, system-ui;
+  --font-serif: ui-serif, serif;
+  --font-mono: var(--font-source-code-pro, "Source Code Pro"), monospace;
   --shadow-color: oklch(0 0 0);
   --shadow-opacity: 0.1;
   --shadow-blur: 3px;
@@ -149,9 +151,10 @@
 }
 
 @theme inline {
-  --font-sans: Geologica, ui-sans-serif, sans-serif, system-ui;
-  --font-mono: Source Code Pro, monospace;
-  --font-serif: Merriweather, ui-serif, serif;
+  --font-sans:
+    var(--font-geologica, Geologica), ui-sans-serif, sans-serif, system-ui;
+  --font-mono: var(--font-source-code-pro, "Source Code Pro"), monospace;
+  --font-serif: ui-serif, serif;
   --radius: 0.5rem;
   --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
   --tracking-tight: calc(var(--tracking-normal) - 0.025em);

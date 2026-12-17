@@ -87,6 +87,7 @@ export async function shiftSeriesRemovedTemplate(
 
   return renderEmail({
     templateName: 'shiftSeriesRemovedTemplate',
+    t,
     subject: t('shiftSeriesRemoved.subject', {
       shiftTitle: data.shiftTitle,
     }),

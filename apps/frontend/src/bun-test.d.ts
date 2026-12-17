@@ -7,4 +7,5 @@ declare module 'bun:test' {
   export const expect: typeof import('bun:test').expect;
   export const it: (...args: unknown[]) => unknown;
   export const mock: typeof import('bun:test').mock;
+  export const test: (...args: unknown[]) => unknown;
 }

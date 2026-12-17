@@ -36,6 +36,26 @@ export function pendingVolunteerProfileHref(
   return `/admin/${encodeURIComponent(orgUId)}/volunteers?status=PENDING&sheet=volunteer-profile&userId=${encodeURIComponent(userId)}`;
 }
 
+/**
+ * Where a QR scan goes when none of the caller's units uses check-in
+ * (simplified time tracking): the volunteer's profile in a unit they belong
+ * to, else on the pending requests tab. Null when they belong to none.
+ */
+export function scannedVolunteerProfileHref(context: {
+  volunteer?: { id: string } | null;
+  eligibleOrganizationUnits: ReadonlyArray<{ id: string }>;
+  pendingOrganizationUnits: ReadonlyArray<{ id: string }>;
+}): string | null {
+  const userId = context.volunteer?.id;
+  if (!userId) return null;
+  const member = context.eligibleOrganizationUnits[0];
+  if (member) {
+    return `/admin/${encodeURIComponent(member.id)}/volunteers?sheet=volunteer-profile&userId=${encodeURIComponent(userId)}`;
+  }
+  const pending = context.pendingOrganizationUnits[0];
+  return pending ? pendingVolunteerProfileHref(pending.id, userId) : null;
+}
+
 export type ShiftListQuery = {
   view?: ShiftListView;
   week?: string;
@@ -104,10 +124,14 @@ export function shiftEditPath(orgUId: string, shiftId: string): string {
 export function shiftDuplicatePath(
   orgUId: string,
   shiftId: string,
-  options?: { redirectToDetail?: boolean },
+  options?: { redirectToDetail?: boolean; instanceId?: string },
 ): string {
-  const query = options?.redirectToDetail ? '?redirect=detail' : '';
-  return `/admin/${orgUId}/shifts/${shiftId}/duplicate${query}`;
+  const params = new URLSearchParams();
+  if (options?.redirectToDetail) params.set('redirect', 'detail');
+  // Copies one date of the series as a one-off instead of the whole series.
+  if (options?.instanceId) params.set('instanceId', options.instanceId);
+  const query = params.toString();
+  return `/admin/${orgUId}/shifts/${shiftId}/duplicate${query ? `?${query}` : ''}`;
 }
 
 export function shiftInvitePath(

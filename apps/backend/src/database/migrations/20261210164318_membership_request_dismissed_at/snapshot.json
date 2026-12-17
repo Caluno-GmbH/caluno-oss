@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d386af6d-d867-4596-86d8-f3fa0366c62e",
+  "prevIds": [
+    "f1c1d10d-1305-4f68-8a5a-b839d1cfb20a",
+    "3b1f5c12-947b-4a24-a87c-8241318d5ce8"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "membership_requests",
+        "dismissed_at"
+      ],
+      "writes": [
+        "s|col|public.membership_requests.dismissed_at",
+        "n|col|public.membership_requests.dismissed_at",
+        "e|col|public.membership_requests.dismissed_at"
+      ],
+      "reads": [
+        "n|tbl|public.membership_requests",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "membership_requests",
+        "name": "dismissed_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

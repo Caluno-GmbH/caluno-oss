@@ -51,7 +51,7 @@ export const ActionBar = ({
   };
 
   return (
-    <ActionsCell>
+    <ActionsCell className="flex-nowrap">
       {/* Roles are org-wide; the backend only accepts role mutations from the top unit. */}
       {!isInternal && canManage && (
         <>

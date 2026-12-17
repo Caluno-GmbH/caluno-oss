@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { FormSheet, useFormSheet } from '@/components/form-sheet';
+import { hasDirtyFields } from '@/components/form-sheet-close';
 import { useRouter } from '@/i18n/navigation';
 import { type RoleFormValues, roleSchema } from '../schemas';
 import { PermissionPicker } from './permission-picker';
@@ -43,7 +44,7 @@ export function RoleForm({
     register,
     handleSubmit,
     control,
-    formState: { errors, isDirty, isValid },
+    formState: { errors, isDirty, isValid, dirtyFields },
   } = useForm<RoleFormValues>({
     resolver: zodResolver(
       roleSchema({
@@ -79,6 +80,7 @@ export function RoleForm({
 
   return (
     <FormSheet
+      dirty={hasDirtyFields(dirtyFields)}
       onSubmit={handleSubmit(onSubmit)}
       title={title}
       description={description}

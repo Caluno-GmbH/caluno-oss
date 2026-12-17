@@ -4,6 +4,7 @@ import {
   check,
   foreignKey,
   index,
+  pgEnum,
   snakeCase,
   text,
   timestamp,
@@ -12,8 +13,15 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { idColumn, timestampColumns } from '../../database/database-columns';
+import { enumValues } from '../../database/typeutil';
+import { PlannedAttendanceMode } from '../enums/planned-attendance-mode.enum';
 import { organizations } from './organization.schema';
 import { organizationUnitTypes } from './organization-unit-type.schema';
+
+export const plannedAttendanceModeEnum = pgEnum(
+  'planned_attendance_mode',
+  enumValues(PlannedAttendanceMode),
+);
 
 export const organizationUnits = snakeCase.table(
   'organization_units',
@@ -49,6 +57,23 @@ export const organizationUnits = snakeCase.table(
     idVerificationEnabled: boolean('id_verification_enabled')
       .notNull()
       .default(false),
+    // Exact time tracking: QR check-in records times. Planned attendance
+    // (`plannedAttendanceMode`) is the second method; at least one is on.
+    // New units start with simplified tracking only (AUTO below); units that
+    // existed before keep the QR check-in they had.
+    checkInTimeTrackingEnabled: boolean('check_in_time_tracking_enabled')
+      .notNull()
+      .default(false),
+    plannedAttendanceMode: plannedAttendanceModeEnum('planned_attendance_mode')
+      .$type<PlannedAttendanceMode>()
+      .notNull()
+      .default(PlannedAttendanceMode.AUTO),
+    // Mode changes only apply to occurrences ending after this moment, so
+    // switching a mode on never records past assignments retroactively. A new
+    // unit starts in AUTO, so its moment is its creation.
+    plannedAttendanceModeChangedAt: timestamp(
+      'planned_attendance_mode_changed_at',
+    ).defaultNow(),
     deletedAt: timestamp('deleted_at'),
     ...timestampColumns,
   },
@@ -64,6 +89,10 @@ export const organizationUnits = snakeCase.table(
     uniqueIndex('uq_organization_units_organization_id_is_root_true')
       .on(table.organizationId)
       .where(sql`${table.parentId} IS NULL`),
+    check(
+      'chk_organization_units_time_tracking_method',
+      sql`${table.checkInTimeTrackingEnabled} OR ${table.plannedAttendanceMode} <> 'OFF'`,
+    ),
     check(
       'chk_organization_units_not_self_parent',
       sql`${table.parentId} IS NULL OR ${table.parentId} <> ${table.id}`,

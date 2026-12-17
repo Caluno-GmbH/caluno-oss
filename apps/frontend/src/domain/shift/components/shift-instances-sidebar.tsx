@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { resolveLocale } from '@/i18n/routing';
 import { getDataClient } from '@/lib/data-client';
 import { logger } from '@/lib/logger';
+import { withPreselectedInstance } from '../lib/shift-instances';
 import { ShiftActionCard } from './shift-action-card';
 import type { Shift } from './shift-detail-content';
 
@@ -55,16 +56,37 @@ export const ShiftInstancesSidebar = async ({
     );
   }
 
+  // The list is upcoming-only; a link may point at a past occurrence.
+  const linkedInstance =
+    preselectedInstanceId &&
+    !instances.some((instance) => instance.id === preselectedInstanceId)
+      ? await data.shift
+          .findPublicInstance(preselectedInstanceId)
+          .catch((error) => {
+            unstable_rethrow(error);
+            return undefined;
+          })
+      : undefined;
+
   return (
     <ShiftActionCard
       shiftId={shift.id}
       organizationUnitId={shift.organizationUnitId}
-      instances={orderInstances(instances, preselectedInstanceId)}
+      instances={orderInstances(
+        withPreselectedInstance(instances, linkedInstance, shift.id),
+        preselectedInstanceId,
+      )}
       visibility={shift.visibility}
       isAuthenticated={isAuthenticated}
       autoJoin={autoJoin}
       preselectedInstanceId={preselectedInstanceId}
       masterMaxVolunteers={shift.maxVolunteers}
+      calendarShift={{
+        id: shift.id,
+        title: shift.title,
+        location: shift.location,
+        instructions: shift.instructions,
+      }}
       masterJoinRequiresApproval={shift.joinRequiresApproval}
       membershipState={
         shift.organizationUnit?.myMembershipState ?? JoinStatus.None

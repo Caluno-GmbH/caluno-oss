@@ -1,5 +1,4 @@
-import { ShiftSortField, ShiftVisibility } from '@repo/data';
-import { format, isValid, parse } from 'date-fns';
+import { ShiftInstanceSortField, ShiftVisibility } from '@repo/data';
 import {
   createParser,
   parseAsString,
@@ -10,26 +9,23 @@ import {
   createFilterParsers,
   createTableParsers,
 } from '@/components/data-table/table-params';
+import { ownDayKey, parseDayKey } from '@/lib/formatting/zoned';
 
 /**
- * A calendar day as `yyyy-MM-dd`, read and written in local time. nuqs'
- * `parseAsIsoDate` serialises via `toISOString()`, which shifts a local
- * midnight east of UTC (e.g. Berlin) back to the previous day.
+ * A calendar day as `yyyy-MM-dd`: parsed to app-zone midnight (same instant on
+ * server and browser), written from the date's own day (picker-local midnight).
  */
 export const parseAsLocalDate = createParser({
-  parse: (value) => {
-    const date = parse(value.slice(0, 10), 'yyyy-MM-dd', new Date());
-    return isValid(date) ? date : null;
-  },
-  serialize: (date) => format(date, 'yyyy-MM-dd'),
+  parse: (value) => parseDayKey(value) ?? null,
+  serialize: (date) => ownDayKey(date),
   eq: (a, b) => a.getTime() === b.getTime(),
 });
 
 export const shiftsSearchParams = {
   ...createTableParsers(
-    Object.values(ShiftSortField) as ShiftSortField[],
-    ShiftSortField.CreatedAt,
-    'desc',
+    Object.values(ShiftInstanceSortField) as ShiftInstanceSortField[],
+    ShiftInstanceSortField.Date,
+    'asc',
   ),
   ...createFilterParsers(),
   dateFrom: parseAsLocalDate,

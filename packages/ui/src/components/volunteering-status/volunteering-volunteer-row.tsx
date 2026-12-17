@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   selectTriggerSizingClassName,
 } from '../base/select';
+import { PersonName } from '../person-name';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip';
 import {
   getPassiveDuringShiftHint,
@@ -27,23 +28,8 @@ import {
   VolunteeringActionButtons,
   type VolunteeringActionLabels,
 } from './volunteering-action-buttons';
+import { resolveRowActions } from './volunteering-row-passive';
 import { VolunteeringStatusLabel } from './volunteering-status-label';
-
-const PASSIVE_DURING_SHIFT: ShiftVolunteeringDisplayState[] = [
-  'invited',
-  'requested',
-  'waitlisted',
-  'declined',
-  'rejected',
-  'cancelled',
-];
-
-function isPassiveDuringShift(
-  phase: ShiftVolunteeringPhase | undefined,
-  state: ShiftVolunteeringDisplayState,
-): boolean {
-  return phase === 'during' && PASSIVE_DURING_SHIFT.includes(state);
-}
 
 function getInitials(name: string): string {
   return name
@@ -56,6 +42,7 @@ function getInitials(name: string): string {
 
 export type VolunteeringVolunteerRowProps = {
   name: string;
+  email?: string | null;
   image?: string | null;
   state: ShiftVolunteeringDisplayState;
   phase?: ShiftVolunteeringPhase;
@@ -79,6 +66,8 @@ export type VolunteeringVolunteerRowProps = {
   actionLabels?: VolunteeringActionLabels;
   accessibleActionLabels?: VolunteeringActionLabels;
   onAction?: (action: VolunteeringActionLabel) => void;
+  /** Makes the name a button, e.g. to open the volunteer's profile. */
+  onNameClick?: () => void;
   onStatusChange?: (value: string) => void;
   className?: string;
   busy?: boolean;
@@ -87,6 +76,7 @@ export type VolunteeringVolunteerRowProps = {
 /** Volunteer row for the shift instance detail page volunteers card. */
 export function VolunteeringVolunteerRow({
   name,
+  email,
   image,
   state,
   phase,
@@ -102,6 +92,7 @@ export function VolunteeringVolunteerRow({
   actionLabels,
   accessibleActionLabels,
   onAction,
+  onNameClick,
   onStatusChange,
   className,
   busy = false,
@@ -110,8 +101,12 @@ export function VolunteeringVolunteerRow({
     completedDuration,
     phase,
   });
-  const passive = isPassiveDuringShift(phase, state);
-  const actions = passive ? [] : (actionsOverride ?? presentation.actions);
+  const { passive, actions } = resolveRowActions({
+    phase,
+    state,
+    actionsOverride,
+    defaultActions: presentation.actions,
+  });
   const passiveHint = passive ? getPassiveDuringShiftHint(state) : undefined;
 
   const statusContent = (
@@ -182,7 +177,9 @@ export function VolunteeringVolunteerRow({
           <AvatarImage src={image ?? ''} alt="" />
           <AvatarFallback>{getInitials(name)}</AvatarFallback>
         </Avatar>
-        <p className="truncate text-base font-medium">{name}</p>
+        <p className="min-w-0 text-base font-medium">
+          <PersonName name={name} email={email} onClick={onNameClick} />
+        </p>
         {nameAdornment}
       </div>
 

@@ -1,5 +1,6 @@
 import { type GetMyTimeQuery, TimeEntryStatus } from '@repo/data';
-import { addDays, startOfWeek } from 'date-fns';
+import { parseISO } from 'date-fns';
+import { addDays, startOfWeek } from '@/lib/formatting/zoned';
 
 export type TimeEntry = GetMyTimeQuery['myTime']['items'][number];
 
@@ -31,33 +32,28 @@ export const entryDurationMinutes = (entry: TimeEntry): number => {
 };
 
 export const groupMyTime = (entries: TimeEntry[]): GroupedMyTime => {
-  const byWeek = new Map<number, TimeEntry[]>();
+  const byWeek = new Map<number, { weekStart: Date; entries: TimeEntry[] }>();
   let allTimeMinutes = 0;
 
   for (const entry of entries) {
-    const weekStart = startOfWeek(new Date(entry.startedAt), {
-      weekStartsOn: 1,
-    });
+    const weekStart = startOfWeek(parseISO(entry.startedAt));
     const key = weekStart.getTime();
     const bucket = byWeek.get(key);
-    if (bucket) bucket.push(entry);
-    else byWeek.set(key, [entry]);
+    if (bucket) bucket.entries.push(entry);
+    else byWeek.set(key, { weekStart, entries: [entry] });
     allTimeMinutes += entryDurationMinutes(entry);
   }
 
-  const weeks = [...byWeek.entries()]
-    .map(([key, weekEntries]) => {
-      const weekStart = new Date(key);
-      return {
-        weekStart,
-        weekEnd: addDays(weekStart, 6),
-        totalMinutes: weekEntries.reduce(
-          (sum, e) => sum + entryDurationMinutes(e),
-          0,
-        ),
-        entries: weekEntries,
-      };
-    })
+  const weeks = [...byWeek.values()]
+    .map(({ weekStart, entries: weekEntries }) => ({
+      weekStart,
+      weekEnd: addDays(weekStart, 6),
+      totalMinutes: weekEntries.reduce(
+        (sum, e) => sum + entryDurationMinutes(e),
+        0,
+      ),
+      entries: weekEntries,
+    }))
     .sort((a, b) => b.weekStart.getTime() - a.weekStart.getTime());
 
   return { allTimeMinutes, weeks };

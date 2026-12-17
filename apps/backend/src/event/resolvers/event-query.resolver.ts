@@ -54,7 +54,7 @@ export class EventQueryResolver {
   ): Promise<Event> {
     const event = isUUID(id)
       ? await this.eventService.findByIdPublic(id)
-      : await this.eventService.findBySlug(id);
+      : await this.eventService.findPublicBySlug(id);
     if (!event) {
       throw new NotFoundGraphQLError(`Event with ID ${id} not found`);
     }

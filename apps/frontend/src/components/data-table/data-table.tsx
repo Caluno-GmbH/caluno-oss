@@ -68,8 +68,7 @@ interface DataTableClientProps<TData extends RowData> {
 }
 
 type DataTableProps<TData extends RowData> =
-  | DataTableServerProps<TData>
-  | DataTableClientProps<TData>;
+  DataTableServerProps<TData> | DataTableClientProps<TData>;
 
 export function DataTable<TData extends RowData>(props: DataTableProps<TData>) {
   const {

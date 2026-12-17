@@ -10,27 +10,18 @@ import {
 import type { RequiredForm } from '@repo/data/react';
 import {
   useJoinShiftInstance,
+  useShiftInstanceSeatOffer,
   useUpdateShiftInstanceInviteStatus,
 } from '@repo/data/react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-  Button,
-  cn,
-} from '@repo/ui';
+import { Button, cn } from '@repo/ui';
+import { parseISO } from 'date-fns';
 import {
   BanIcon,
   CheckIcon,
   ClockIcon,
   ListPlusIcon,
   ListXIcon,
+  Undo2Icon,
   XIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -38,7 +29,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useRequiredFormsGate } from '@/domain/requirement-form/use-required-forms-gate';
 import { usePathname, useRouter } from '@/i18n/navigation';
+import { useAppNow } from '@/lib/formatting/use-app-now';
 import { useFormatting } from '@/lib/formatting/use-formatting';
+import { canOfferSeat, isShortNotice } from '../lib/seat-offer';
+import { showCancelOutcome } from './cancel-outcome-dialog';
+import { useOrgContact } from './cancel-shift-contact';
+import { CancelShiftDialog } from './cancel-shift-dialog';
 
 function getErrorMessage(error: unknown): string {
   return fromGraphQLError(error).message;
@@ -59,6 +55,14 @@ interface JoinShiftButtonProps {
   onInviteStatusChange?: (status: ShiftInviteStatus) => void;
   /** Instance start, used for the cancel-confirm dialog copy. */
   startsAt?: string;
+  endsAt?: string;
+  shiftTitle?: string;
+  /** When the own seat is on offer (VOLI-1203). */
+  mySeatOfferedAt?: string | null;
+  /** The occurrence is full, but someone offers a seat to take over. */
+  takingOver?: boolean;
+  /** Approval-required occurrences cannot offer a seat. */
+  joinRequiresApproval?: boolean;
   label?: string;
   className?: string;
   /** True when the user already clicked join for this instance and the backend returned a pending membership request. */
@@ -66,6 +70,8 @@ interface JoinShiftButtonProps {
   shiftRequiredForms?: RequiredForm[];
   instanceRequiredForms?: RequiredForm[];
   organizationUnitRequiredForms?: RequiredForm[];
+  /** Replaces the success toast after a direct (non-auto) join with a seat. */
+  onJoined?: () => void;
 }
 
 export function JoinShiftButton({
@@ -81,12 +87,18 @@ export function JoinShiftButton({
   inviteStatus,
   onInviteStatusChange,
   startsAt,
+  endsAt,
+  shiftTitle = '',
+  mySeatOfferedAt = null,
+  takingOver = false,
+  joinRequiresApproval = false,
   label,
   className,
   isPendingIntended = false,
   shiftRequiredForms = [],
   instanceRequiredForms = [],
   organizationUnitRequiredForms = [],
+  onJoined,
 }: JoinShiftButtonProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -95,6 +107,10 @@ export function JoinShiftButton({
   const t = useTranslations('Shift');
   const tCommon = useTranslations('Common');
   const { formatDate } = useFormatting();
+  const tSeat = useTranslations('Shift.seatOffer');
+  const now = useAppNow();
+  const orgContact = useOrgContact(organizationUnitId);
+  const seatOffer = useShiftInstanceSeatOffer();
 
   const [_hasAutoJoined, _setHasAutoJoined] = useState(false);
   const autoJoinExecuted = useRef(false);
@@ -128,21 +144,23 @@ export function JoinShiftButton({
   );
 
   const handleCancel = useCallback(
-    async (successMessage: string) => {
+    async (successMessage: string | null) => {
       if (!instanceId) {
         toast.error('This shift link is missing an instance.');
-        return;
+        return false;
       }
       try {
         await respondToInvite.mutateAsync({
           instanceId,
           status: ShiftInviteStatus.VolunteerCancelled,
         });
-        toast.success(successMessage);
+        if (successMessage) toast.success(successMessage);
         onInviteStatusChange?.(ShiftInviteStatus.VolunteerCancelled);
         router.refresh();
+        return true;
       } catch (error) {
         toast.error(getErrorMessage(error) ?? t('join.failed'));
+        return false;
       }
     },
     [instanceId, respondToInvite, router, t, onInviteStatusChange],
@@ -191,7 +209,9 @@ export function JoinShiftButton({
         const inviteStatusFromResult = result.shiftInstance?.myInviteStatus;
 
         if (result.status === JoinStatus.Joined) {
-          toast.success(t('join.joined'));
+          if (onJoined && !isAuto) onJoined();
+          else if (takingOver) toast.success(tSeat('takenOver'));
+          else toast.success(t('join.joined'));
           onInviteStatusChange?.(
             inviteStatusFromResult ?? ShiftInviteStatus.Joined,
           );
@@ -260,6 +280,9 @@ export function JoinShiftButton({
       organizationUnitId,
       onInviteStatusChange,
       onMembershipStateChange,
+      onJoined,
+      takingOver,
+      tSeat,
       needsCombinedForms,
       goToCombinedForms,
     ],
@@ -406,44 +429,89 @@ export function JoinShiftButton({
   }
 
   if (inviteStatus === ShiftInviteStatus.Joined) {
+    const dateLabel = startsAt
+      ? formatDate(parseISO(startsAt), 'weekdayDayMonthLong')
+      : '';
+    const offered = mySeatOfferedAt != null && canOfferSeat(startsAt, now);
+    const canCreateOffer = canOfferSeat(startsAt, now, joinRequiresApproval);
+    const shortNotice = isShortNotice(startsAt, now);
+    const contact = shortNotice ? orgContact : undefined;
+    const outcome = {
+      shiftTitle,
+      startsAt: startsAt ?? '',
+      endsAt: endsAt ?? startsAt ?? '',
+    };
+    const setOffer = async (offer: boolean) => {
+      if (!instanceId) return false;
+      try {
+        await seatOffer.mutateAsync({ instanceId, offer });
+        router.refresh();
+        return true;
+      } catch (error) {
+        toast.error(getErrorMessage(error) ?? tSeat('offerFailed'));
+        return false;
+      }
+    };
+    const cancelTrigger = (
+      <CancelShiftDialog
+        dateLabel={dateLabel}
+        shiftTitle={shiftTitle}
+        isPending={respondToInvite.isPending}
+        contact={contact}
+        onCancel={(submitReason) => {
+          void handleCancel(null).then(async (ok) => {
+            if (!ok) return;
+            if (instanceId) await submitReason?.(instanceId).catch(() => {});
+            showCancelOutcome({
+              kind: 'cancelled',
+              ...outcome,
+              contact: shortNotice ? { ...orgContact, dateLabel } : undefined,
+            });
+          });
+        }}
+        onOffer={
+          offered || !canCreateOffer
+            ? undefined
+            : () => {
+                void setOffer(true).then((ok) => {
+                  if (ok) showCancelOutcome({ kind: 'offered', ...outcome });
+                });
+              }
+        }
+        {...(offered
+          ? {
+              hasOpenOffer: true,
+              triggerLabel: tSeat('cancelFully'),
+              triggerVariant: 'ghost',
+              triggerSize: 'lg',
+            }
+          : { className })}
+      />
+    );
+
+    if (!offered) return cancelTrigger;
+
     return (
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button variant="outline" size="xl" className={className}>
-            <BanIcon className="size-5" />
-            {t('join.cancelShift')}
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('join.cancelTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('join.cancelBody', {
-                date: startsAt
-                  ? formatDate(new Date(startsAt), {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'long',
-                    })
-                  : '',
-              })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction
-              onClick={() => handleCancel(t('join.cancelled'))}
-              variant="outline"
-              disabled={respondToInvite.isPending}
-            >
-              <BanIcon className="size-4" />
-              {t('join.confirmCancel')}
-            </AlertDialogAction>
-            <AlertDialogCancel variant="default">
-              {t('join.keepShift')}
-            </AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <div className={cn('flex flex-col gap-2', className)}>
+        <Button
+          variant="outline"
+          size="xl"
+          className="w-full"
+          disabled={seatOffer.isPending}
+          onClick={() => {
+            void setOffer(false).then((ok) => {
+              if (ok)
+                toast.success(tSeat('withdrawn'), {
+                  description: tSeat('withdrawnBody'),
+                });
+            });
+          }}
+        >
+          <Undo2Icon className="size-5" />
+          {tSeat('withdraw')}
+        </Button>
+        {cancelTrigger}
+      </div>
     );
   }
 

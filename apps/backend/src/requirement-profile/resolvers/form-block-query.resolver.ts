@@ -26,11 +26,15 @@ export class FormBlockQueryResolver {
     @Context() context: AuthenticatedGraphQLContext,
   ): Promise<FormBlock | null> {
     const item = await this.formBlockService.findById(id);
-    if (item) {
-      await this.orgAccessService.verifyUnitInOrg(
+    // A block from another organization answers like a missing one.
+    if (
+      !item ||
+      !(await this.orgAccessService.isUnitInOrg(
         context.organizationUnitId,
         item.organizationId,
-      );
+      ))
+    ) {
+      return null;
     }
     return this.formBlockMapper.toModel(item);
   }

@@ -1,5 +1,6 @@
 import { withThemeByClassName } from '@storybook/addon-themes';
 import type { Preview } from '@storybook/react-vite';
+import '../src/fonts/fonts.css';
 import '../src/styles/default.css';
 
 const preview: Preview = {

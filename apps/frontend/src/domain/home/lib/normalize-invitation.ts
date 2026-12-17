@@ -1,7 +1,6 @@
-import { tz } from '@date-fns/tz';
-import { isSameDay } from 'date-fns';
+import { parseISO } from 'date-fns';
 import { shiftPublicPath } from '@/domain/shift/share';
-import { DEFAULT_TIMEZONE } from '@/lib/formatting/formats';
+import { isSameDay } from '@/lib/formatting/zoned';
 import type { MergedInvitation } from './merge-invitations';
 
 export interface NormalizedInvite {
@@ -52,9 +51,7 @@ export function normalizeInvitation(
     invitedAt: event.myInvitedAt ?? null,
     startsAt: event.startsAt,
     endsAt: event.endsAt,
-    isMultiDay: !isSameDay(new Date(event.startsAt), new Date(event.endsAt), {
-      in: tz(DEFAULT_TIMEZONE),
-    }),
+    isMultiDay: !isSameDay(parseISO(event.startsAt), parseISO(event.endsAt)),
     rrule: null,
   };
 }

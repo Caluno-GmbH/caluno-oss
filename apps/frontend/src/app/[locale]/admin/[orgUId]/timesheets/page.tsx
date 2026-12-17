@@ -1,5 +1,6 @@
 import { SortOrder } from '@repo/data';
 import { getTranslations } from 'next-intl/server';
+import { AdminPageHeader } from '@/components/admin-page-header';
 import { CreateTimeEntryButton } from '@/domain/time-entry/components/create-time-entry-button';
 import { EmptyTimeEntries } from '@/domain/time-entry/components/empty-time-entries';
 import { TimesheetsTable } from '@/domain/time-entry/components/timesheets-table';
@@ -45,10 +46,10 @@ export default async function TimesheetsPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="page-title">{t('page.title')}</h1>
-        <CreateTimeEntryButton orgUId={orgUId} />
-      </div>
+      <AdminPageHeader
+        title={t('page.title')}
+        actions={<CreateTimeEntryButton orgUId={orgUId} />}
+      />
 
       {showTable ? (
         <TimesheetsTable organizationUnitId={orgUId} />

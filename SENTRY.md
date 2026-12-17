@@ -44,13 +44,13 @@ To test end-to-end:
 ## How releases work
 
 - The release name is the git SHA: `${{ github.sha }}`.
-- The release is **created during the Docker build**: `sentry-cli` uploads source
+- The release is **created during the Docker build**: cli `sentry` uploads source
   maps inside the image build (BuildKit secret `sentry_auth_token`, mounted from
   the `SENTRY_AUTH_TOKEN` Actions secret), and the source maps are deleted from
   the image afterwards — they never ship to production.
 - After the images are built, the `sentry-finalize-release` job in
-  `cd-staging.yml` / `cd-production.yml` runs `sentry-cli releases set-commits
-  --auto` (associates commits, enables suspect commits) and `sentry-cli releases
+  `cd-staging.yml` / `cd-production.yml` runs `sentry releases set-commits
+  --auto` (associates commits, enables suspect commits) and `sentry releases
   finalize`. The job is `continue-on-error: true` — release bookkeeping must not
   fail the deploy pipeline.
 - `SENTRY_RELEASE` is **baked into the runner images** (`ENV SENTRY_RELEASE`

@@ -1,4 +1,3 @@
-import type { UserEntity } from '../auth/schemas/auth.schema';
 import type { OrganizationUnitEntity } from '../organization/schemas/organization-unit.schema';
 import type { MembershipRequestContact } from './models/membership-request-contact.model';
 
@@ -30,16 +29,6 @@ export function orgUnitContactFromEntity(
     name: trimOrNull(unit.contactPersonName),
     email: trimOrNull(unit.contactEmail),
     phone: trimOrNull(unit.phone),
-  };
-}
-
-export function adminContactFromUser(
-  user: Pick<UserEntity, 'name' | 'email'>,
-): MembershipRequestContact {
-  return {
-    name: user.name,
-    email: user.email,
-    phone: null,
   };
 }
 

@@ -2,6 +2,8 @@ import { SortOrder } from '@repo/data';
 import { Empty, EmptyMedia, EmptyTitle } from '@repo/ui';
 import { CalendarXIcon } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import { RequiredFormsBannerSlot } from '@/components/required-forms-banner-slot';
+import { DownloadAllAppointmentsButton } from '@/domain/calendar/components/download-all-appointments-button';
 import { EventCardMy } from '@/domain/home/components/event-card-my';
 import { MyEventsPageHeader } from '@/domain/home/components/my-events-page-header';
 import { PARTICIPATING_EVENT_STATUSES } from '@/domain/home/lib/my-events';
@@ -20,6 +22,7 @@ export default async function MyEventsPage() {
     <>
       <MyEventsPageHeader />
       <div className="mx-auto w-full max-w-4xl px-6 pt-6 pb-4">
+        <RequiredFormsBannerSlot />
         {myEvents.items.length === 0 ? (
           <Empty>
             <EmptyMedia variant="icon">
@@ -28,11 +31,16 @@ export default async function MyEventsPage() {
             <EmptyTitle>{t('yourEventsEmpty')}</EmptyTitle>
           </Empty>
         ) : (
-          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
-            {myEvents.items.map((event) => (
-              <EventCardMy key={event.id} event={event} />
-            ))}
-          </div>
+          <>
+            <div className="mb-4">
+              <DownloadAllAppointmentsButton />
+            </div>
+            <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
+              {myEvents.items.map((event) => (
+                <EventCardMy key={event.id} event={event} />
+              ))}
+            </div>
+          </>
         )}
       </div>
     </>

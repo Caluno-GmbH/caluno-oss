@@ -26,6 +26,7 @@ import type { ShiftInstanceJoinRequestedPayload } from './payloads/shift-instanc
 import type { ShiftInstanceJoinedPayload } from './payloads/shift-instance-joined.payload';
 import type { ShiftInstanceLeftPayload } from './payloads/shift-instance-left.payload';
 import type { ShiftInstanceRemovedPayload } from './payloads/shift-instance-removed.payload';
+import type { ShiftInstanceSeatOfferPayload } from './payloads/shift-instance-seat-offer.payload';
 import type { ShiftInstanceSeriesCancelledPayload } from './payloads/shift-instance-series-cancelled.payload';
 import type { ShiftInstanceUnderstaffedReminderPayload } from './payloads/shift-instance-understaffed-reminder.payload';
 import type { ShiftInstanceVolunteerLeftPayload } from './payloads/shift-instance-volunteer-left.payload';
@@ -61,6 +62,7 @@ export interface NotificationEventPayloadMap {
   [NotificationEvent.SHIFT_INSTANCE_VOLUNTEER_LEFT]: ShiftInstanceVolunteerLeftPayload;
   [NotificationEvent.SHIFT_INSTANCE_WAITLIST_SPOT_OPENED]: ShiftInstanceWaitlistSpotOpenedPayload;
   [NotificationEvent.SHIFT_INSTANCE_WAITLIST_JOINED]: ShiftInstanceWaitlistJoinedPayload;
+  [NotificationEvent.SHIFT_INSTANCE_SEAT_OFFER]: ShiftInstanceSeatOfferPayload;
   [NotificationEvent.SHIFT_INSTANCE_WAITLIST_PROMOTED]: ShiftInstanceWaitlistPromotedPayload;
   [NotificationEvent.SHIFT_SERIES_VOLUNTEER_LEFT]: ShiftSeriesVolunteerLeftPayload;
   [NotificationEvent.SHIFT_DETAILS_CHANGED]: ShiftDetailsChangedPayload;

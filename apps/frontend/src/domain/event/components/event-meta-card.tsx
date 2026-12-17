@@ -1,6 +1,6 @@
 import { Badge, Card, CardContent } from '@repo/ui';
 import { CalendarFold, Clock, User } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getNow, getTranslations } from 'next-intl/server';
 import { UserCard } from '@/components/user-card';
 import { getFormatting } from '@/lib/formatting/formatting-server';
 
@@ -21,7 +21,7 @@ export async function EventMetaCard({
 }: EventMetaCardProps) {
   const t = await getTranslations('Event.detail');
   const { formatDateTime } = await getFormatting();
-  const isFinished = new Date() > new Date(endsAt);
+  const isFinished = (await getNow()) > new Date(endsAt);
 
   return (
     <Card className="h-full">

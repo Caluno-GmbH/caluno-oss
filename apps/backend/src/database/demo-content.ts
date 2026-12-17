@@ -1527,7 +1527,7 @@ export async function seedDemoContent(
 
   // ─── Zeiterfassung (Use Case 3), getrennt nach Pauschalenart (Use Case 4) ───
   // (ehrenamtType/uebungsleiterType wurden bereits oben aufgelöst, direkt nach
-  // dem Anlegen der Organisation, damit auch Einsätze weiter oben schon mit
+  // dem Anlegen der Organization, damit auch Einsätze weiter oben schon mit
   // reimbursementTypeKey getaggt werden konnten.)
 
   {
@@ -1594,7 +1594,7 @@ export async function seedDemoContent(
 
   // ─── Weitere Zeiterfassung: Abrechnungs-Demo für Lena Vogt (August) plus
   // ca. 20 weitere Einträge anderer Freiwilliger, überwiegend mit
-  // Pauschalenart. Nicht an konkrete Schicht-Instanzen gekoppelt
+  // Pauschalenart. Nicht an konkrete Einsatz-Instanzen gekoppelt
   // (shiftInstanceId bleibt leer) — das Datenmodell erlaubt das explizit für
   // manuell nacherfasste Zeiten, und es macht die Platzierung unabhängig von
   // den tatsächlich generierten RRULE-Terminen. Einmalig über einen Check auf

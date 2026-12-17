@@ -8,14 +8,13 @@ import { PERMISSIONS } from '../../auth/constants';
 import { Permissions } from '../../auth/decorators/permissions.decorator';
 import { NotFoundGraphQLError } from '../../graphql/errors/not-found.error';
 import type { AuthenticatedGraphQLContext } from '../../graphql/graphql.context';
-import { PaginationInput } from '../../graphql/pagination.input';
+import { MembershipService } from '../../membership/membership.service';
 import { OrganizationUnitMapper } from '../mappers/organization-unit.mapper';
 import { OrganizationUnitTypeMapper } from '../mappers/organization-unit-type.mapper';
-import {
-  OrganizationUnit,
-  OrganizationUnitPaginatedResponse,
-} from '../models/organization-unit.model';
+import { PublicOrganizationUnitMapper } from '../mappers/public-organization-unit.mapper';
+import { OrganizationUnit } from '../models/organization-unit.model';
 import { OrganizationUnitType } from '../models/organization-unit-type.model';
+import { PublicOrganizationUnit } from '../models/public-organization-unit.model';
 import { OrganizationService } from '../organization.service';
 import { OrganizationUnitService } from '../organization-unit.service';
 
@@ -25,6 +24,8 @@ export class OrganizationUnitQueryResolver {
     private readonly organizationUnitService: OrganizationUnitService,
     private readonly organizationService: OrganizationService,
     private readonly organizationUnitMapper: OrganizationUnitMapper,
+    private readonly publicOrganizationUnitMapper: PublicOrganizationUnitMapper,
+    private readonly membershipService: MembershipService,
     private readonly organizationUnitTypeMapper: OrganizationUnitTypeMapper,
   ) {}
 
@@ -60,34 +61,38 @@ export class OrganizationUnitQueryResolver {
   @Query(() => OrganizationUnit, { nullable: true })
   async organizationUnit(
     @Args('id') id: string,
+    @Session() session: UserSession,
   ): Promise<OrganizationUnit | null> {
+    // The full unit carries internal fields (legal representative, ID
+    // verification flag). It goes to members of the organization (a child-unit
+    // admin also reads the root unit's identity); users outside the
+    // organization use `publicOrganizationUnit`.
     const organizationUnit = await this.organizationUnitService.findById(id);
+    if (!organizationUnit?.organizationId) {
+      return null;
+    }
+    const isMember = await this.membershipService.isMemberOfOrganization(
+      session.user.id,
+      organizationUnit.organizationId,
+    );
+    if (!isMember) {
+      return null;
+    }
     return this.organizationUnitMapper.toModel(organizationUnit);
   }
 
   @AllowAnonymous()
-  @Query(() => OrganizationUnit)
+  @Query(() => PublicOrganizationUnit)
   async publicOrganizationUnit(
     @Args('id', { type: () => ID }) id: string,
-  ): Promise<OrganizationUnit> {
+  ): Promise<PublicOrganizationUnit> {
     const organizationUnit = await this.organizationUnitService.findById(id);
     if (!organizationUnit || organizationUnit.deletedAt) {
       throw new NotFoundGraphQLError(
         `Organization unit with ID ${id} not found`,
       );
     }
-    return this.organizationUnitMapper.toModelOrThrow(organizationUnit);
-  }
-
-  @Permissions(PERMISSIONS.ORG_VIEW)
-  @Query(() => OrganizationUnit, { nullable: true })
-  async organizationUnitBySlug(
-    @Args('slug') slug: string,
-    @Context() context: AuthenticatedGraphQLContext,
-  ): Promise<OrganizationUnit | null> {
-    const organizationUnit =
-      await this.organizationUnitService.findBySlug(slug);
-    return this.organizationUnitMapper.toModel(organizationUnit);
+    return this.publicOrganizationUnitMapper.toModelOrThrow(organizationUnit);
   }
 
   @Permissions(PERMISSIONS.ORG_VIEW)
@@ -107,24 +112,5 @@ export class OrganizationUnitQueryResolver {
     const types =
       await this.organizationUnitService.findAllTypes(organizationId);
     return this.organizationUnitTypeMapper.toArray(types);
-  }
-
-  @Permissions(PERMISSIONS.ORG_VIEW)
-  @Query(() => OrganizationUnitPaginatedResponse)
-  async organizationUnits(
-    @Args() pagination: PaginationInput,
-    @Args('organizationId') organizationId: string,
-  ): Promise<OrganizationUnitPaginatedResponse> {
-    const { items, total } = await this.organizationUnitService.findAll(
-      organizationId,
-      pagination,
-    );
-
-    return new OrganizationUnitPaginatedResponse({
-      items: this.organizationUnitMapper.toArray(items),
-      total,
-      limit: pagination.limit,
-      offset: pagination.offset,
-    });
   }
 }

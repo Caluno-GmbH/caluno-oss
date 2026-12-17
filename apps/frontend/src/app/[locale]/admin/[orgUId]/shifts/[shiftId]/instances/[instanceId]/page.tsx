@@ -17,6 +17,8 @@ import {
   shiftDuplicatePath,
   shiftInstanceEditPath,
 } from '@/domain/shift/routes';
+import { EeClientSlot } from '@/edition/enterprise-client-slot';
+import { EeSlot } from '@/edition/enterprise-slot';
 import { Link } from '@/i18n/navigation';
 import { getDataClient } from '@/lib/data-client';
 import { requireOrgAccess } from '@/lib/org-context-server';
@@ -62,12 +64,12 @@ export default async function ShiftInstanceDetailPage({
     : null;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
+    <div className="@container space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1 basis-80">
           <h1 className="page-title line-clamp-2">{title}</h1>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           <ShiftRequiredFormsPopover orgUId={orgUId} shiftId={shiftId} />
           {isOpenShift && (
             <ShareLinkButton
@@ -115,10 +117,20 @@ export default async function ShiftInstanceDetailPage({
         </div>
       </div>
 
+      {/* EE: confirm who was there (planned attendance), only while open. */}
+      {canManage && isInstanceInThePast ? (
+        <EeClientSlot
+          ee="planned-attendance-confirm"
+          orgUId={orgUId}
+          shiftInstanceId={instanceId}
+        />
+      ) : null}
+
       {imageUrl ? (
         <DetailCoverImage
           src={imageUrl}
           alt={t('detail.imageAlt', { title })}
+          focalPoint={instance.master.imageFocalPoint}
         />
       ) : canManage ? (
         canAddImage ? (
@@ -138,8 +150,8 @@ export default async function ShiftInstanceDetailPage({
         )
       ) : null}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-        <div className="md:col-span-2 h-full">
+      <div className="grid grid-cols-1 @3xl:grid-cols-3 gap-6 items-stretch">
+        <div className="@3xl:col-span-2 h-full">
           <ShiftInstanceInformationCard
             orgUId={orgUId}
             shiftId={shiftId}
@@ -188,6 +200,19 @@ export default async function ShiftInstanceDetailPage({
         canCheckIn={canCheckIn}
         isInstanceInThePast={isInstanceInThePast}
       />
+      {canManage ? (
+        <EeSlot
+          ee="shift-instance-cancellations"
+          instanceId={instanceId}
+          invites={(instance.invites ?? []).map((invite) => ({
+            userId: invite.user.id,
+            name: invite.user.name,
+            image: invite.user.image,
+            status: invite.status,
+            statusChangedAt: invite.statusChangedAt,
+          }))}
+        />
+      ) : null}
     </div>
   );
 }

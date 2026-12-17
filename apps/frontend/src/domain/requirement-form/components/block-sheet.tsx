@@ -60,6 +60,7 @@ export function BlockSheet() {
           readOnly={readOnly}
           onPendingChange={setIsPending}
           onSuccess={handleSuccess}
+          showSuccessToast={!forForm}
         />
       </Suspense>
     </CalunoSheet>

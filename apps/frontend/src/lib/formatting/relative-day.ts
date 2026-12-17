@@ -1,6 +1,8 @@
-import { parseISO } from 'date-fns';
-import { intlLocaleTag } from '@/i18n/locales';
-import { DEFAULT_TIMEZONE } from '@/lib/formatting/formats';
+import { tz } from '@date-fns/tz';
+import { format, parseISO } from 'date-fns';
+import { intlLocaleTag, localeDateFns } from '@/i18n/locales';
+import { datePattern } from './formats';
+import { DEFAULT_TIMEZONE } from './zoned';
 
 const DAY_MS = 86_400_000;
 
@@ -60,7 +62,7 @@ interface WhenOptions {
   locale: string;
   /** Org timezone. Caluno orgs use Europe/Berlin. */
   timeZone?: string;
-  now?: Date;
+  now: Date;
 }
 
 /**
@@ -75,7 +77,7 @@ export function formatUpcomingWhen(
   const start = parseInstant(startsAt);
   if (!start) return undefined;
   const timeZone = options.timeZone ?? DEFAULT_TIMEZONE;
-  const now = options.now ?? new Date();
+  const { now } = options;
   const locale = intlLocaleTag(options.locale);
   const distance = calendarDayDistance(now, start, timeZone);
 
@@ -85,7 +87,7 @@ export function formatUpcomingWhen(
       weekday: true,
       year: yearOf(start, timeZone) !== yearOf(now, timeZone),
     }),
-    startTime: formatClock(start, locale, timeZone),
+    startTime: formatClock(start, timeZone),
     relative:
       distance >= 2 && distance <= 7
         ? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(
@@ -109,7 +111,7 @@ export function formatDaysAway(
   const start = parseInstant(startsAt);
   if (!start) return undefined;
   const timeZone = options.timeZone ?? DEFAULT_TIMEZONE;
-  const now = options.now ?? new Date();
+  const { now } = options;
   const locale = intlLocaleTag(options.locale);
   const distance = calendarDayDistance(now, start, timeZone);
 
@@ -161,7 +163,7 @@ export function formatAppliedWhen(
   const instant = parseInstant(at);
   if (!instant) return undefined;
   const timeZone = options.timeZone ?? DEFAULT_TIMEZONE;
-  const now = options.now ?? new Date();
+  const { now } = options;
   const locale = intlLocaleTag(options.locale);
   const days = Math.max(0, calendarDayDistance(instant, now, timeZone));
   const months = Math.max(0, calendarMonthDistance(instant, now, timeZone));
@@ -184,7 +186,7 @@ export function formatStatusAge(
   const instant = parseInstant(at);
   if (!instant) return undefined;
   const timeZone = options.timeZone ?? DEFAULT_TIMEZONE;
-  const now = options.now ?? new Date();
+  const { now } = options;
   const locale = intlLocaleTag(options.locale);
   const days = Math.max(0, calendarDayDistance(instant, now, timeZone));
 
@@ -257,28 +259,54 @@ function upcomingDayLabel(
   });
 }
 
+/**
+ * A past assignment: its calendar day and "HH:MM–HH:MM" in `timeZone`, e.g.
+ * for a card that asks to confirm who was there.
+ */
+export function formatPastSchedule(
+  startsAt: string | undefined,
+  endsAt: string | undefined,
+  options: WhenOptions,
+): { dateLabel: string; timeRange: string } | undefined {
+  const start = parseInstant(startsAt);
+  const end = parseInstant(endsAt);
+  if (!start || !end) return undefined;
+  const timeZone = options.timeZone ?? DEFAULT_TIMEZONE;
+  return {
+    dateLabel: formatCalendarDay(
+      start,
+      intlLocaleTag(options.locale),
+      timeZone,
+      {
+        weekday: true,
+        year: yearOf(start, timeZone) !== yearOf(options.now, timeZone),
+      },
+    ),
+    timeRange: `${formatClock(start, timeZone)}–${formatClock(end, timeZone)}`,
+  };
+}
+
 function formatCalendarDay(
   date: Date,
   locale: string,
   timeZone: string,
   options: { weekday?: boolean; year?: boolean },
 ): string {
-  return new Intl.DateTimeFormat(locale, {
-    timeZone,
-    weekday: options.weekday ? 'short' : undefined,
-    day: 'numeric',
-    month: 'short',
-    year: options.year ? 'numeric' : undefined,
-  }).format(date);
+  const preset = options.weekday
+    ? options.year
+      ? 'weekdayDayMonthYearShort'
+      : 'weekdayDayMonthShort'
+    : options.year
+      ? 'dayMonthYearShort'
+      : 'dayMonthShort';
+  return format(date, datePattern(preset, locale), {
+    locale: localeDateFns(locale.slice(0, 2)),
+    in: tz(timeZone),
+  });
 }
 
-function formatClock(date: Date, locale: string, timeZone: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(date);
+function formatClock(date: Date, timeZone: string): string {
+  return format(date, 'HH:mm', { in: tz(timeZone) });
 }
 
 /** `YYYY-MM-DD` of `instant` in `timeZone`. */

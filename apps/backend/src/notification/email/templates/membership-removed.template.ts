@@ -36,6 +36,7 @@ export async function membershipRemovedTemplate(
 
   return renderEmail({
     templateName: 'membershipRemovedTemplate',
+    t,
     subject: t('membershipRemoved.subject', {
       organizationName: data.organizationName,
     }),

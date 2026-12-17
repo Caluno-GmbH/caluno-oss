@@ -6,3 +6,4 @@ export * from './organization-unit-automation.resolver';
 export * from './organization-unit-field.resolver';
 export * from './organization-unit-mutation.resolver';
 export * from './organization-unit-query.resolver';
+export * from './public-organization-unit-field.resolver';

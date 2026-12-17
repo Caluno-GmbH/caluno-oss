@@ -1,6 +1,7 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { AccountSettingsForm } from '@/domain/user/components/account-settings-form';
 import { ProfilePageHeader } from '@/domain/user/components/profile-page-header';
+import { EeSlot } from '@/edition/enterprise-slot';
 import { resolveLocale } from '@/i18n/routing';
 import { getDataClient } from '@/lib/data-client';
 
@@ -33,6 +34,7 @@ export default async function AccountSettingsPage({
           emailWeeklyUpdateEnabled={me.emailWeeklyUpdateEnabled}
           emailUrgentCallsEnabled={me.emailUrgentCallsEnabled}
           emailPlatformEnabled={me.emailPlatformEnabled}
+          extraSettings={<EeSlot ee="who-is-in-settings" />}
         />
       </div>
     </div>

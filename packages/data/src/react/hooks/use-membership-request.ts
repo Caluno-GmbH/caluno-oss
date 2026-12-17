@@ -67,6 +67,8 @@ export function useApproveMembershipRequest() {
       queryClient.invalidateQueries({
         queryKey: ['membershipRequests', organizationUnitId],
       });
+      // Approving creates a membership, so the members list is stale too.
+      queryClient.invalidateQueries({ queryKey: ['memberships'] });
     },
   });
 }

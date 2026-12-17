@@ -47,6 +47,10 @@ import {
 } from '../requirement-profile/services/required-form.service';
 import { JoinStatus } from '../shared/enums/join-status.enum';
 import {
+  type FocalPoint,
+  resolveFocalPointUpdate,
+} from '../shared/focal-point';
+import {
   ACTIVE_SHIFT_INVITE_STATUSES,
   ADMIN_UNINVITE_SOURCE_STATUSES,
   canTransitionInviteStatus,
@@ -76,6 +80,7 @@ import { containsPattern } from '../utils/string.util';
 import {
   INVITE_STATUS_TO_JOIN_SHIFT_STATUS,
   ShiftFillFilter,
+  ShiftInstanceSortField,
   ShiftInviteStatus,
   ShiftSortField,
   ShiftVisibility,
@@ -88,14 +93,18 @@ import { UpdateShiftInstanceInput } from './inputs/update-shift-instance.input';
 import type { ShiftEntity } from './schemas/shift.schema';
 import type { ShiftInstanceEntity } from './schemas/shift-instance.schema';
 import type { ShiftInviteEntity } from './schemas/shift-invite.schema';
+import { ShiftSeatOfferService } from './seat-offer/shift-seat-offer.service';
 import { propagateShiftInviteStatusToFutureInstances } from './shift-invite-propagation';
 import {
+  appDateKey,
   appDateParts,
   appWeekday,
   endOfAppDay,
+  fromAppWallClock,
   hoursUntil,
   startOfAppDay,
   startOfTodayInAppTimeZone,
+  toAppWallClock,
 } from './utils/app-time';
 import { isApprovalPaused } from './utils/approval-pause-decision';
 import {
@@ -105,7 +114,7 @@ import {
 import { resolveEffectiveReimbursementTypeKey } from './utils/effective-reimbursement-type';
 import { parseRruleDays, parseRruleUntil } from './utils/parse-rrule';
 import { expandShift } from './utils/rrule-expander';
-import { localDateKey, syncShiftInstances } from './utils/shift-instance-sync';
+import { syncShiftInstances } from './utils/shift-instance-sync';
 
 export { getDurationMinutes } from './utils/duration';
 
@@ -115,6 +124,16 @@ const EMPTY_SHIFT_INSTANCE_PAGE: {
   instances: ShiftInstanceEntity[];
   total: number;
 } = { instances: [], total: 0 };
+
+/**
+ * Public shift reads never surface a soft-deleted shift or a shift whose
+ * organization unit has been soft-deleted. The `organizationUnit` relation also
+ * keeps the query tenant-aware for `packages/security`'s id-only read rule.
+ */
+const PUBLIC_SHIFT_WHERE = {
+  isDeleted: false,
+  organizationUnit: { deletedAt: { isNull: true } },
+} as const;
 
 @Injectable()
 export class ShiftService {
@@ -132,6 +151,7 @@ export class ShiftService {
     private readonly requiredFormService: RequiredFormService,
     private readonly postHogService: PostHogService,
     private readonly automationService: OrganizationUnitAutomationService,
+    private readonly seatOfferService: ShiftSeatOfferService,
   ) {}
 
   async findById(id: string): Promise<ShiftEntity> {
@@ -144,6 +164,32 @@ export class ShiftService {
     }
 
     return shift;
+  }
+
+  /** A shift the viewer may read; members-only shifts need a membership in the unit or an ancestor. */
+  async findVisibleById(
+    id: string,
+    viewerId: string | null,
+  ): Promise<ShiftEntity> {
+    const shift = await this.db.query.shifts.findFirst({
+      where: { id, ...PUBLIC_SHIFT_WHERE },
+    });
+    if (!shift || !(await this.canViewShift(shift, viewerId))) {
+      throw new NotFoundGraphQLError(`Shift with ID ${id} not found`);
+    }
+    return shift;
+  }
+
+  private async canViewShift(
+    shift: Pick<ShiftEntity, 'visibility' | 'organizationUnitId'>,
+    viewerId: string | null,
+  ): Promise<boolean> {
+    if (shift.visibility === ShiftVisibility.ALL_MEMBERS) return true;
+    if (!viewerId) return false;
+    return this.membershipService.isMemberOfUnitOrAncestor(
+      viewerId,
+      shift.organizationUnitId,
+    );
   }
 
   /** Batch load shifts by id (DataLoader). */
@@ -435,25 +481,36 @@ export class ShiftService {
     return byMasterId;
   }
 
-  /** Public (non-cancelled) upcoming instances for a single shift. */
+  /** Public (non-cancelled) upcoming instances for a single shift the viewer may read. */
   async findPublicInstancesByShiftId(
     shiftId: string,
+    viewerId: string | null,
   ): Promise<ShiftInstanceEntity[]> {
-    return this.findPublicInstancesByShiftIds([shiftId]);
+    return this.findPublicInstancesByShiftIds([shiftId], viewerId);
   }
 
-  /** A single public (non-cancelled) upcoming instance by id, without fetching its shift's whole schedule. */
-  async findPublicInstance(instanceId: string): Promise<ShiftInstanceEntity> {
+  /**
+   * A single public (non-cancelled) instance by id, past or upcoming, without
+   * fetching its shift's whole schedule. Invite links may point at a past
+   * occurrence; joining one is refused in joinShiftInstance.
+   */
+  async findPublicInstance(
+    instanceId: string,
+    viewerId: string | null,
+  ): Promise<ShiftInstanceEntity> {
     const instance = await this.db.query.shiftInstances.findFirst({
       where: {
         id: instanceId,
         isCancelled: false,
-        actualStartsAt: { gte: startOfTodayInAppTimeZone() },
+        master: {
+          isDeleted: false,
+          organizationUnit: { deletedAt: { isNull: true } },
+        },
       },
       with: { master: true },
     });
 
-    if (!instance) {
+    if (!instance || !(await this.canViewShift(instance.master, viewerId))) {
       throw new NotFoundGraphQLError(
         `Shift instance with ID ${instanceId} not found`,
       );
@@ -462,31 +519,76 @@ export class ShiftService {
     return instance;
   }
 
-  /** Public (non-cancelled) upcoming instances for many shifts in one query (DataLoader batch). */
+  /**
+   * Public (non-cancelled) upcoming instances for many shifts in one query
+   * (DataLoader batch). Members-only shifts only contribute for a viewer who is
+   * a member of their unit or an ancestor.
+   */
   async findPublicInstancesByShiftIds(
     shiftIds: string[],
+    viewerId: string | null,
   ): Promise<ShiftInstanceEntity[]> {
     if (shiftIds.length === 0) return [];
+
+    const shifts = await this.db.query.shifts.findMany({
+      where: { id: { in: shiftIds }, ...PUBLIC_SHIFT_WHERE },
+      columns: { id: true, visibility: true, organizationUnitId: true },
+    });
+
+    const privateUnitIds = [
+      ...new Set(
+        shifts
+          .filter((shift) => shift.visibility !== ShiftVisibility.ALL_MEMBERS)
+          .map((shift) => shift.organizationUnitId),
+      ),
+    ];
+    const memberUnitIds =
+      viewerId && privateUnitIds.length > 0
+        ? await this.membershipService.filterUnitsWhereMemberOrAncestor(
+            viewerId,
+            privateUnitIds,
+          )
+        : new Set<string>();
+
+    const visibleShiftIds = shifts
+      .filter(
+        (shift) =>
+          shift.visibility === ShiftVisibility.ALL_MEMBERS ||
+          memberUnitIds.has(shift.organizationUnitId),
+      )
+      .map((shift) => shift.id);
+
+    if (visibleShiftIds.length === 0) return [];
+
     return this.db.query.shiftInstances.findMany({
       where: {
-        masterId: { in: shiftIds },
+        masterId: { in: visibleShiftIds },
         isCancelled: false,
         actualStartsAt: { gte: startOfTodayInAppTimeZone() },
+        master: { isDeleted: false },
       },
       with: { master: true },
       orderBy: { actualStartsAt: 'asc' },
     });
   }
 
-  /** Public (non-deleted) shifts for an org unit that aren't tied to an event. */
+  /** Public (non-deleted) shifts for an org unit that aren't tied to an event; members-only shifts need a membership. */
   async findIndividualShiftsByOrgUnit(
     organizationUnitId: string,
+    viewerId: string | null,
   ): Promise<ShiftEntity[]> {
+    const isMember = viewerId
+      ? await this.membershipService.isMemberOfUnitOrAncestor(
+          viewerId,
+          organizationUnitId,
+        )
+      : false;
     return this.db.query.shifts.findMany({
       where: {
         organizationUnitId,
         eventId: { isNull: true },
-        isDeleted: false,
+        ...PUBLIC_SHIFT_WHERE,
+        ...(isMember ? {} : { visibility: ShiftVisibility.ALL_MEMBERS }),
       },
       orderBy: { originalStartsAt: 'asc' },
     });
@@ -1315,6 +1417,91 @@ export class ShiftService {
     return { shifts: shiftsWithInstances, total };
   }
 
+  /**
+   * The admin date list: every non-cancelled instance in the window, one row
+   * per date, with the same filters as the series list. Search, location and
+   * title sort use the instance's override, falling back to its shift.
+   */
+  async findInstanceList(
+    organizationUnitId: string,
+    pagination: PaginationInput,
+    sort: ShiftInstanceSortField = ShiftInstanceSortField.DATE,
+    order: SortOrder = SortOrder.ASC,
+    search: string | null = null,
+    dateFrom: Date | null = null,
+    dateTo: Date | null = null,
+    location: string | null = null,
+    visibility: ShiftVisibility | null = null,
+    fill: ShiftFillFilter | null = null,
+  ): Promise<{ instances: ShiftInstanceEntity[]; total: number }> {
+    const term = search?.trim();
+    const { from, to } = this.resolveWindow(dateFrom, dateTo);
+    const fillCondition = this.buildFillCondition(fill);
+    const locationCondition = this.buildLocationCondition(location);
+    const title = sql`coalesce(${schema.shiftInstances.overrideTitle}, ${schema.shifts.title})`;
+    const resolvedLocation = sql`coalesce(${schema.shiftInstances.overrideLocation}, ${schema.shifts.location})`;
+
+    const whereClause = and(
+      eq(schema.shifts.organizationUnitId, organizationUnitId),
+      eq(schema.shifts.isDeleted, false),
+      eq(schema.shiftInstances.isCancelled, false),
+      lte(schema.shiftInstances.actualStartsAt, to),
+      gte(schema.shiftInstances.actualEndsAt, from),
+      ...(fillCondition ? [fillCondition] : []),
+      ...(locationCondition ? [locationCondition] : []),
+      ...(visibility ? [eq(schema.shifts.visibility, visibility)] : []),
+      ...(term
+        ? [
+            or(
+              ilike(title, containsPattern(term)),
+              ilike(resolvedLocation, containsPattern(term)),
+            ),
+          ]
+        : []),
+    );
+
+    const dirFn = order === SortOrder.ASC ? asc : desc;
+    // id tie-breaker keeps offset pagination stable across equal sort values.
+    const orderBy =
+      sort === ShiftInstanceSortField.TITLE
+        ? [
+            dirFn(title),
+            asc(schema.shiftInstances.actualStartsAt),
+            asc(schema.shiftInstances.id),
+          ]
+        : [
+            dirFn(schema.shiftInstances.actualStartsAt),
+            asc(schema.shiftInstances.id),
+          ];
+
+    const [rows, countResult] = await Promise.all([
+      this.db
+        .select({ instance: schema.shiftInstances })
+        .from(schema.shiftInstances)
+        .innerJoin(
+          schema.shifts,
+          eq(schema.shifts.id, schema.shiftInstances.masterId),
+        )
+        .where(whereClause)
+        .orderBy(...orderBy)
+        .limit(pagination.limit)
+        .offset(pagination.offset),
+      this.db
+        .select({ total: count() })
+        .from(schema.shiftInstances)
+        .innerJoin(
+          schema.shifts,
+          eq(schema.shifts.id, schema.shiftInstances.masterId),
+        )
+        .where(whereClause),
+    ]);
+
+    return {
+      instances: rows.map((row) => row.instance),
+      total: countResult[0]?.total ?? 0,
+    };
+  }
+
   private buildShiftOrderBySQL(sort: ShiftSortField, order: SortOrder) {
     const dirFn = order === SortOrder.ASC ? asc : desc;
     // id tie-breaker keeps offset pagination stable across equal sort values.
@@ -1452,6 +1639,7 @@ export class ShiftService {
       invitedMemberIds,
       eventId,
       imageFileId,
+      imageFocalPoint,
       requiredFormIds,
       ...shiftInput
     } = input;
@@ -1462,12 +1650,20 @@ export class ShiftService {
     const imageUrl = imageFileId
       ? await this.resolveImageUrl(imageFileId)
       : null;
+    const focalPoint =
+      resolveFocalPointUpdate(imageFileId ?? null, imageFocalPoint, false) ??
+      null;
 
     await this.assertShiftCreatable(
       shiftInput.startsAt,
       shiftInput.endsAt,
       eventId,
       shiftInput.reimbursementTypeKey,
+      organizationUnitId,
+    );
+
+    await this.membershipService.assertAllMembersOfUnitOrAncestor(
+      invitedMemberIds ?? [],
       organizationUnitId,
     );
 
@@ -1479,6 +1675,7 @@ export class ShiftService {
         instructions: shiftInput.instructions,
         location: shiftInput.location,
         imageUrl,
+        imageFocalPoint: focalPoint,
         visibility: shiftInput.visibility,
         maxVolunteers: shiftInput.maxVolunteers,
         minVolunteers: shiftInput.minVolunteers,
@@ -1523,7 +1720,13 @@ export class ShiftService {
       throw new NotFoundGraphQLError('Shift not found');
     }
 
-    const { eventId, imageFileId, requiredFormIds, ...shiftInput } = input;
+    const {
+      eventId,
+      imageFileId,
+      imageFocalPoint,
+      requiredFormIds,
+      ...shiftInput
+    } = input;
     const durationMinutes = this.requireValidDuration(
       shiftInput.startsAt,
       shiftInput.endsAt,
@@ -1534,6 +1737,15 @@ export class ShiftService {
         : imageFileId
           ? await this.resolveImageUrl(imageFileId)
           : null;
+    const resolvedFocalPoint = resolveFocalPointUpdate(
+      imageFileId,
+      imageFocalPoint,
+      source.imageUrl !== null,
+    );
+    const focalPoint =
+      resolvedFocalPoint === undefined
+        ? source.imageFocalPoint
+        : resolvedFocalPoint;
 
     await this.assertShiftCreatable(
       shiftInput.startsAt,
@@ -1551,6 +1763,7 @@ export class ShiftService {
         instructions: shiftInput.instructions,
         location: shiftInput.location,
         imageUrl,
+        imageFocalPoint: focalPoint,
         visibility: shiftInput.visibility,
         maxVolunteers: shiftInput.maxVolunteers,
         minVolunteers: shiftInput.minVolunteers,
@@ -1605,6 +1818,7 @@ export class ShiftService {
       instructions?: string | null;
       location?: string | null;
       imageUrl: string | null;
+      imageFocalPoint: FocalPoint | null;
       visibility: ShiftVisibility;
       maxVolunteers?: number | null;
       minVolunteers?: number | null;
@@ -1628,6 +1842,7 @@ export class ShiftService {
         createdById: params.userId,
         location: params.location,
         imageUrl: params.imageUrl,
+        imageFocalPoint: params.imageFocalPoint,
         visibility: params.visibility,
         maxVolunteers: params.maxVolunteers,
         minVolunteers: params.minVolunteers,
@@ -1802,9 +2017,11 @@ export class ShiftService {
    * without touching any other invite on it. Whatever the volunteer's current
    * invite is (none, invited, awaiting approval, waitlisted, cancelled, ...),
    * it ends up JOINED — join approval and the waitlist are bypassed because a
-   * manager is acting at the door. Capacity is still enforced unless the
-   * manager explicitly allows going over it. Other waitlisted volunteers are
-   * neither moved nor notified; shift managers get the usual "joined" notice.
+   * manager is acting at the door. An admin rejection is the exception: it is
+   * refused here, under the same lock, so no caller can override it. Capacity
+   * is still enforced unless the manager explicitly allows going over it.
+   * Other waitlisted volunteers are neither moved nor notified; shift managers
+   * get the usual "joined" notice.
    */
   async addVolunteerToShiftInstanceAtCheckIn(
     instanceId: string,
@@ -1858,6 +2075,15 @@ export class ShiftService {
       const existingStatus = existingInvite?.status as
         | ShiftInviteStatus
         | undefined;
+      // An admin rejection survives every door path, including the legacy
+      // check-in-add mutation: never resurrect a volunteer the org turned
+      // down. This read is the fast path; the upsert below re-checks it at
+      // the SQL level, because the reject writers do not take this lock.
+      if (existingStatus === ShiftInviteStatus.ADMIN_REJECTED) {
+        throw new ForbiddenGraphQLError(
+          'Volunteer was rejected for this shift instance',
+        );
+      }
       if (isParticipatingShiftInviteStatus(existingStatus)) {
         // Already holds a seat; nothing to change, nothing to announce.
         return { joined: false, existingStatus };
@@ -1871,7 +2097,11 @@ export class ShiftService {
         }
       }
 
-      await tx
+      // setWhere is the authoritative guard: under READ COMMITTED the
+      // conflict update applies to the latest row version, so a rejection
+      // committed after the read above must make this write a no-op instead
+      // of being silently overwritten with JOINED.
+      const written = await tx
         .insert(schema.shiftInstanceInvites)
         .values({
           instanceId,
@@ -1884,7 +2114,18 @@ export class ShiftService {
             schema.shiftInstanceInvites.userId,
           ],
           set: { status: ShiftInviteStatus.JOINED, remindedAt: null },
-        });
+          setWhere: ne(
+            schema.shiftInstanceInvites.status,
+            ShiftInviteStatus.ADMIN_REJECTED,
+          ),
+        })
+        .returning({ id: schema.shiftInstanceInvites.id });
+
+      if (written.length === 0) {
+        throw new ForbiddenGraphQLError(
+          'Volunteer was rejected for this shift instance',
+        );
+      }
       return { joined: true, existingStatus };
     });
     if (!joined) return instance;
@@ -1928,6 +2169,8 @@ export class ShiftService {
       inviteToAllInstances?: boolean | null;
       inviteStatus?: ShiftInviteStatus;
       skipCapture?: boolean;
+      // For callers that already checked membership of every id they add.
+      skipMembershipCheck?: boolean;
     } = {},
     actorUserId?: string,
   ): Promise<ShiftInstanceEntity> {
@@ -1968,6 +2211,13 @@ export class ShiftService {
       currentInstanceInviteUserIds,
       memberIds,
     );
+
+    if (!options.skipMembershipCheck) {
+      await this.membershipService.assertAllMembersOfUnitOrAncestor(
+        userIdsToAdd,
+        organizationUnitId,
+      );
+    }
 
     await this.db.transaction(async (tx) => {
       if (!options.inviteToAllInstances) {
@@ -2163,6 +2413,11 @@ export class ShiftService {
             currentShiftInstance.master,
             currentShiftInstance,
             removedUserId,
+            currentShiftInstance.invites.some(
+              (invite) =>
+                invite.userId === removedUserId &&
+                invite.status === ShiftInviteStatus.JOINED,
+            ),
           );
         }
         const removedJoinedMember = userIdsToRemove.some((removedId) =>
@@ -2596,14 +2851,9 @@ export class ShiftService {
     applyToAllFuture: boolean,
   ): Promise<ShiftInstanceEntity> {
     const shift = instance.master;
-    const fromDate = new Date(instance.actualStartsAt);
-    fromDate.setHours(0, 0, 0, 0);
+    const fromDate = startOfTodayInAppTimeZone(instance.actualStartsAt);
 
-    if (
-      input.startsAt.getFullYear() !== instance.actualStartsAt.getFullYear() ||
-      input.startsAt.getMonth() !== instance.actualStartsAt.getMonth() ||
-      input.startsAt.getDate() !== instance.actualStartsAt.getDate()
-    ) {
+    if (appDateKey(input.startsAt) !== appDateKey(instance.actualStartsAt)) {
       throw new ConflictGraphQLError('shift_instance_date_mismatch');
     }
 
@@ -2640,6 +2890,11 @@ export class ShiftService {
         : input.imageFileId
           ? await this.resolveImageUrl(input.imageFileId)
           : null;
+    const imageFocalPoint = resolveFocalPointUpdate(
+      input.imageFileId,
+      input.imageFocalPoint,
+      shift.imageUrl !== null,
+    );
 
     const typeChanged =
       input.reimbursementTypeKey !== undefined &&
@@ -2656,6 +2911,7 @@ export class ShiftService {
         maxVolunteers: input.maxVolunteers ?? null,
         ...(input.visibility ? { visibility: input.visibility } : {}),
         ...(imageUrl !== undefined ? { imageUrl } : {}),
+        ...(imageFocalPoint !== undefined ? { imageFocalPoint } : {}),
         ...(input.reimbursementTypeKey !== undefined
           ? { reimbursementTypeKey: input.reimbursementTypeKey }
           : {}),
@@ -2717,9 +2973,9 @@ export class ShiftService {
         updatedShift.durationMinutes,
       );
 
-      const editedDateKey = localDateKey(instance.actualStartsAt);
+      const editedDateKey = appDateKey(instance.actualStartsAt);
       const editedOccurrenceSurvives = target.some(
-        (t) => localDateKey(t.actualStartsAt) === editedDateKey,
+        (t) => appDateKey(t.actualStartsAt) === editedDateKey,
       );
       if (!editedOccurrenceSurvives) {
         throw new ConflictGraphQLError('shift_instance_recurrence_conflict');
@@ -2752,6 +3008,12 @@ export class ShiftService {
         );
     } else {
       const startTime = this.toTimeOfDayString(input.startsAt);
+      // The columns are naive UTC; the new time is a Berlin wall-clock time.
+      // Convert to Berlin, swap the time on the Berlin date, convert back, so
+      // the instance keeps its Berlin day and the new time holds on both
+      // sides of a clock change.
+      const berlinStart = sql`(((${schema.shiftInstances.actualStartsAt} AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin')::date + ${startTime}::interval)`;
+      const newStartUtc = sql`((${berlinStart} AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'UTC')`;
 
       await tx
         .update(schema.shiftInstances)
@@ -2763,8 +3025,8 @@ export class ShiftService {
           overrideMaxVolunteers: null,
           overrideReimbursementTypeKey: null,
           isException: false,
-          actualStartsAt: sql`date_trunc('day', ${schema.shiftInstances.actualStartsAt}) + ${startTime}::interval`,
-          actualEndsAt: sql`(date_trunc('day', ${schema.shiftInstances.actualStartsAt}) + ${startTime}::interval) + (${durationMinutes}::int * interval '1 minute')`,
+          actualStartsAt: newStartUtc,
+          actualEndsAt: sql`${newStartUtc} + (${durationMinutes}::int * interval '1 minute')`,
         })
         .where(
           and(
@@ -2843,30 +3105,29 @@ export class ShiftService {
   }
 
   /**
-   * Keeps `base`'s calendar date, adopts `time`'s hour/minute/second.
-   *
-   * Uses UTC getters/setters, not local ones: Drizzle stores/reads these
-   * naive `timestamp` columns via `Date.toISOString()` (UTC digits — Postgres
-   * ignores any offset on a tz-less column), so `base`/`time`'s UTC digits
-   * are what the DB actually holds. Local getters/setters would read/write
-   * the host process's OS timezone instead, drifting by that offset.
+   * Keeps `base`'s Berlin calendar date, adopts `time`'s Berlin hour/minute/
+   * second. Works on Berlin wall-clock digits (not UTC or host-local ones), so
+   * a time that falls on the other side of UTC midnight, or a date on the
+   * other side of a clock change, still lands on the right instant.
    */
   private applyTimeOfDay(base: Date, time: Date): Date {
-    const result = new Date(base);
-    result.setUTCHours(
-      time.getUTCHours(),
-      time.getUTCMinutes(),
-      time.getUTCSeconds(),
+    const floating = toAppWallClock(base);
+    const wallTime = toAppWallClock(time);
+    floating.setUTCHours(
+      wallTime.getUTCHours(),
+      wallTime.getUTCMinutes(),
+      wallTime.getUTCSeconds(),
       0,
     );
-    return result;
+    return fromAppWallClock(floating);
   }
 
-  /** See `applyTimeOfDay` for why this uses UTC getters. */
+  /** The Berlin wall-clock time of day, "HH:MM:SS". */
   private toTimeOfDayString(date: Date): string {
-    const hh = String(date.getUTCHours()).padStart(2, '0');
-    const mm = String(date.getUTCMinutes()).padStart(2, '0');
-    const ss = String(date.getUTCSeconds()).padStart(2, '0');
+    const wall = toAppWallClock(date);
+    const hh = String(wall.getUTCHours()).padStart(2, '0');
+    const mm = String(wall.getUTCMinutes()).padStart(2, '0');
+    const ss = String(wall.getUTCSeconds()).padStart(2, '0');
     return `${hh}:${mm}:${ss}`;
   }
 
@@ -2885,81 +3146,36 @@ export class ShiftService {
     organizationUnitId: string,
     options: { applyToAllFuture?: boolean; actorUserId?: string } = {},
   ): Promise<ShiftInstanceEntity> {
-    const { shift, cancelledInstance, recipientUserIds, fromDate } =
-      await this.db.transaction(async (tx) => {
-        const instance = await tx.query.shiftInstances.findFirst({
-          where: { id },
-          with: { master: true },
-        });
+    const {
+      shift,
+      cancelledInstance,
+      recipientUserIds,
+      joinedUserIds,
+      joinedInstanceIdsByUserId,
+      fromDate,
+    } = await this.db.transaction(async (tx) => {
+      const instance = await tx.query.shiftInstances.findFirst({
+        where: { id },
+        with: { master: true },
+      });
 
-        if (
-          !instance ||
-          instance.master.organizationUnitId !== organizationUnitId
-        ) {
-          throw new NotFoundGraphQLError(
-            `Shift instance with ID ${id} not found`,
-          );
-        }
+      if (
+        !instance ||
+        instance.master.organizationUnitId !== organizationUnitId
+      ) {
+        throw new NotFoundGraphQLError(
+          `Shift instance with ID ${id} not found`,
+        );
+      }
 
-        if (instance.actualEndsAt.getTime() < Date.now()) {
-          throw new ConflictGraphQLError(
-            'Cannot delete a past or completed shift instance',
-          );
-        }
+      if (instance.actualEndsAt.getTime() < Date.now()) {
+        throw new ConflictGraphQLError(
+          'Cannot delete a past or completed shift instance',
+        );
+      }
 
-        if (!options.applyToAllFuture) {
-          if (await this.hasOpenTimeEntryForInstances([id], tx)) {
-            throw new ConflictGraphQLError(
-              'Cannot delete a shift instance with an open time entry',
-            );
-          }
-
-          const [cancelledInstance] = await tx
-            .update(schema.shiftInstances)
-            .set({ isCancelled: true })
-            .where(
-              and(
-                eq(schema.shiftInstances.id, id),
-                eq(schema.shiftInstances.isCancelled, false),
-              ),
-            )
-            .returning();
-
-          if (!cancelledInstance) {
-            throw new ConflictGraphQLError(
-              `Shift instance with ID ${id} is already cancelled`,
-            );
-          }
-
-          const recipientUserIds = await this.cancelActiveInvitesForInstances(
-            tx,
-            [id],
-          );
-
-          return {
-            shift: instance.master,
-            cancelledInstance,
-            recipientUserIds,
-            fromDate: null as Date | null,
-          };
-        }
-
-        const fromDate = new Date(instance.actualStartsAt);
-        fromDate.setHours(0, 0, 0, 0);
-        const now = new Date();
-
-        const targets = await tx.query.shiftInstances.findMany({
-          where: {
-            masterId: instance.masterId,
-            actualStartsAt: { gte: fromDate },
-            actualEndsAt: { gte: now },
-            isCancelled: false,
-          },
-          columns: { id: true },
-        });
-        const targetIds = targets.map((target) => target.id);
-
-        if (await this.hasOpenTimeEntryForInstances(targetIds, tx)) {
+      if (!options.applyToAllFuture) {
+        if (await this.hasOpenTimeEntryForInstances([id], tx)) {
           throw new ConflictGraphQLError(
             'Cannot delete a shift instance with an open time entry',
           );
@@ -2982,46 +3198,98 @@ export class ShiftService {
           );
         }
 
-        const restIds = targetIds.filter((targetId) => targetId !== id);
-        let updatedRestIds: string[] = [];
-        if (restIds.length > 0) {
-          const updatedRest = await tx
-            .update(schema.shiftInstances)
-            .set({ isCancelled: true })
-            .where(
-              and(
-                inArray(schema.shiftInstances.id, restIds),
-                eq(schema.shiftInstances.isCancelled, false),
-              ),
-            )
-            .returning({ id: schema.shiftInstances.id });
-          updatedRestIds = updatedRest.map((row) => row.id);
-        }
-
-        const recipientUserIds = await this.cancelActiveInvitesForInstances(
-          tx,
-          [id, ...updatedRestIds],
-        );
+        const { recipientUserIds, joinedUserIds } =
+          await this.cancelActiveInvitesForInstances(tx, [id]);
 
         return {
           shift: instance.master,
           cancelledInstance,
           recipientUserIds,
-          fromDate,
+          joinedUserIds,
+          joinedInstanceIdsByUserId: {} as Record<string, string[]>,
+          fromDate: null as Date | null,
         };
+      }
+
+      const fromDate = startOfTodayInAppTimeZone(instance.actualStartsAt);
+      const now = new Date();
+
+      const targets = await tx.query.shiftInstances.findMany({
+        where: {
+          masterId: instance.masterId,
+          actualStartsAt: { gte: fromDate },
+          actualEndsAt: { gte: now },
+          isCancelled: false,
+        },
+        columns: { id: true },
       });
+      const targetIds = targets.map((target) => target.id);
+
+      if (await this.hasOpenTimeEntryForInstances(targetIds, tx)) {
+        throw new ConflictGraphQLError(
+          'Cannot delete a shift instance with an open time entry',
+        );
+      }
+
+      const [cancelledInstance] = await tx
+        .update(schema.shiftInstances)
+        .set({ isCancelled: true })
+        .where(
+          and(
+            eq(schema.shiftInstances.id, id),
+            eq(schema.shiftInstances.isCancelled, false),
+          ),
+        )
+        .returning();
+
+      if (!cancelledInstance) {
+        throw new ConflictGraphQLError(
+          `Shift instance with ID ${id} is already cancelled`,
+        );
+      }
+
+      const restIds = targetIds.filter((targetId) => targetId !== id);
+      let updatedRestIds: string[] = [];
+      if (restIds.length > 0) {
+        const updatedRest = await tx
+          .update(schema.shiftInstances)
+          .set({ isCancelled: true })
+          .where(
+            and(
+              inArray(schema.shiftInstances.id, restIds),
+              eq(schema.shiftInstances.isCancelled, false),
+            ),
+          )
+          .returning({ id: schema.shiftInstances.id });
+        updatedRestIds = updatedRest.map((row) => row.id);
+      }
+
+      const { recipientUserIds, joinedUserIds, joinedInstanceIdsByUserId } =
+        await this.cancelActiveInvitesForInstances(tx, [id, ...updatedRestIds]);
+
+      return {
+        shift: instance.master,
+        cancelledInstance,
+        recipientUserIds,
+        joinedUserIds,
+        joinedInstanceIdsByUserId,
+        fromDate,
+      };
+    });
 
     if (options.applyToAllFuture) {
       void this.loadAndEmitShiftInstanceSeriesCancelledNotification(
         shift,
         fromDate as Date,
         recipientUserIds,
+        joinedInstanceIdsByUserId,
       );
     } else {
       void this.loadAndEmitShiftInstanceCancelledNotification(
         shift,
         cancelledInstance,
         recipientUserIds,
+        joinedUserIds,
       );
     }
 
@@ -3046,9 +3314,17 @@ export class ShiftService {
   private async cancelActiveInvitesForInstances(
     tx: Database,
     instanceIds: string[],
-  ): Promise<string[]> {
+  ): Promise<{
+    recipientUserIds: string[];
+    joinedUserIds: string[];
+    joinedInstanceIdsByUserId: Record<string, string[]>;
+  }> {
     if (instanceIds.length === 0) {
-      return [];
+      return {
+        recipientUserIds: [],
+        joinedUserIds: [],
+        joinedInstanceIdsByUserId: {},
+      };
     }
 
     const activeInvites = await tx.query.shiftInstanceInvites.findMany({
@@ -3056,7 +3332,7 @@ export class ShiftService {
         instanceId: { in: instanceIds },
         status: { in: [...ACTIVE_SHIFT_INVITE_STATUSES] },
       },
-      columns: { userId: true },
+      columns: { userId: true, status: true, instanceId: true },
     });
 
     if (activeInvites.length > 0) {
@@ -3073,7 +3349,21 @@ export class ShiftService {
         );
     }
 
-    return [...new Set(activeInvites.map((invite) => invite.userId))];
+    // Only joined invites had a seat, so only they may have the date in a calendar.
+    const joinedInstanceIdsByUserId: Record<string, string[]> = {};
+    for (const invite of activeInvites) {
+      if (invite.status !== ShiftInviteStatus.JOINED) continue;
+      joinedInstanceIdsByUserId[invite.userId] ??= [];
+      joinedInstanceIdsByUserId[invite.userId].push(invite.instanceId);
+    }
+
+    return {
+      recipientUserIds: [
+        ...new Set(activeInvites.map((invite) => invite.userId)),
+      ],
+      joinedUserIds: Object.keys(joinedInstanceIdsByUserId),
+      joinedInstanceIdsByUserId,
+    };
   }
 
   private async hasOpenTimeEntryForInstances(
@@ -3116,6 +3406,36 @@ export class ShiftService {
         },
       },
     });
+  }
+
+  /**
+   * Volunteers (participating invitees) for many instances in two queries
+   * (DataLoader batch), limited to instances of `organizationUnitId`.
+   */
+  async findVolunteersByInstanceIds(
+    instanceIds: string[],
+    organizationUnitId: string,
+    statuses: readonly ShiftInviteStatus[] = PARTICIPATING_SHIFT_INVITE_STATUSES,
+  ): Promise<Map<string, UserEntity[]>> {
+    const invites = await this.findInstanceInvitesByInstanceIds(
+      instanceIds,
+      organizationUnitId,
+      statuses,
+    );
+    const users = await this.findUsersByIds([
+      ...new Set(invites.map((invite) => invite.userId)),
+    ]);
+    const userById = new Map(users.map((user) => [user.id, user]));
+
+    const byInstanceId = new Map<string, UserEntity[]>();
+    for (const invite of invites) {
+      const user = userById.get(invite.userId);
+      if (!user) continue;
+      const list = byInstanceId.get(invite.instanceId) ?? [];
+      list.push(user);
+      byInstanceId.set(invite.instanceId, list);
+    }
+    return byInstanceId;
   }
 
   /** Invites for many instances in one query (DataLoader batch). */
@@ -3284,6 +3604,7 @@ export class ShiftService {
       invitedMemberIds,
       eventId: inputEventId,
       imageFileId,
+      imageFocalPoint: inputFocalPoint,
       requiredFormIds,
       joinRequiresApproval,
       ...shiftInput
@@ -3326,6 +3647,7 @@ export class ShiftService {
 
       const hasValuesToUpdate =
         Object.keys(shiftInput).length > 0 ||
+        inputFocalPoint !== undefined ||
         inputEventId !== undefined ||
         imageFileId !== undefined;
 
@@ -3360,6 +3682,11 @@ export class ShiftService {
             : imageFileId
               ? await this.resolveImageUrl(imageFileId)
               : null;
+        const imageFocalPoint = resolveFocalPointUpdate(
+          imageFileId,
+          inputFocalPoint,
+          shift.imageUrl !== null,
+        );
 
         const [updatedShift] = await tx
           .update(schema.shifts)
@@ -3369,6 +3696,7 @@ export class ShiftService {
             durationMinutes,
             ...(inputEventId !== undefined ? { eventId: inputEventId } : {}),
             ...(imageUrl !== undefined ? { imageUrl } : {}),
+            ...(imageFocalPoint !== undefined ? { imageFocalPoint } : {}),
             ...(joinRequiresApproval != null ? { joinRequiresApproval } : {}),
           })
           .where(
@@ -3578,12 +3906,14 @@ export class ShiftService {
     startsAfter: Date | null,
     endsBefore: Date | null,
     eventId?: string | null,
+    shiftId?: string | null,
   ): Promise<ShiftInstanceEntity[]> {
     const shifts = await this.db.query.shifts.findMany({
       where: {
         organizationUnitId,
         isDeleted: false,
         ...(eventId ? { eventId } : {}),
+        ...(shiftId ? { id: shiftId } : {}),
       },
       columns: { id: true },
     });
@@ -3802,6 +4132,7 @@ export class ShiftService {
     shift: ShiftEntity,
     instance: ShiftInstanceEntity,
     recipientUserIds: string[],
+    joinedUserIds: string[],
   ): Promise<void> {
     if (recipientUserIds.length === 0) {
       return;
@@ -3823,6 +4154,7 @@ export class ShiftService {
         shiftTitle: shift.title,
         shiftLocation: shift.location,
         recipientUserIds,
+        joinedUserIds,
         startsAt: instance.actualStartsAt,
         endsAt: instance.actualEndsAt,
         instanceId: instance.id,
@@ -3838,6 +4170,7 @@ export class ShiftService {
     shift: ShiftEntity,
     fromDate: Date,
     recipientUserIds: string[],
+    joinedInstanceIdsByUserId: Record<string, string[]>,
   ): Promise<void> {
     if (recipientUserIds.length === 0) {
       return;
@@ -3852,6 +4185,37 @@ export class ShiftService {
         return;
       }
 
+      const joinedInstanceIds = [
+        ...new Set(Object.values(joinedInstanceIdsByUserId).flat()),
+      ];
+      const joinedInstances =
+        joinedInstanceIds.length > 0
+          ? await this.db.query.shiftInstances.findMany({
+              where: { id: { in: joinedInstanceIds } },
+              columns: { id: true, actualStartsAt: true, actualEndsAt: true },
+            })
+          : [];
+      const instanceById = new Map(
+        joinedInstances.map((instance) => [instance.id, instance]),
+      );
+      const joinedInstancesByUserId = Object.fromEntries(
+        Object.entries(joinedInstanceIdsByUserId).map(([userId, ids]) => [
+          userId,
+          ids.flatMap((instanceId) => {
+            const instance = instanceById.get(instanceId);
+            return instance
+              ? [
+                  {
+                    instanceId,
+                    startsAt: instance.actualStartsAt,
+                    endsAt: instance.actualEndsAt,
+                  },
+                ]
+              : [];
+          }),
+        ]),
+      );
+
       this.notificationService.notifyShiftInstanceSeriesCancelled({
         organizationUnitId: organizationUnit.id,
         organizationUnitName: organizationUnit.name,
@@ -3860,6 +4224,7 @@ export class ShiftService {
         shiftLocation: shift.location,
         recipientUserIds,
         fromDate,
+        joinedInstancesByUserId,
       });
     } catch (error) {
       this.logger.error(
@@ -4082,6 +4447,7 @@ export class ShiftService {
     shift: ShiftEntity,
     instance: ShiftInstanceEntity,
     userId: string,
+    wasJoined: boolean,
   ): Promise<void> {
     try {
       const organizationUnit = await this.db.query.organizationUnits.findFirst({
@@ -4100,8 +4466,10 @@ export class ShiftService {
         shiftTitle: shift.title,
         shiftLocation: shift.location,
         userId,
+        wasJoined,
         startsAt: instance.actualStartsAt,
         endsAt: instance.actualEndsAt,
+        instanceId: instance.id,
       });
     } catch (error) {
       this.logger.error(
@@ -4436,6 +4804,10 @@ export class ShiftService {
       throw new NotFoundGraphQLError('Shift not found');
     }
 
+    if (instance.actualStartsAt < startOfTodayInAppTimeZone()) {
+      throw new ConflictGraphQLError('Cannot join a past shift instance');
+    }
+
     const shift = instance.master;
 
     const existingInvite = await db.query.shiftInstanceInvites.findFirst({
@@ -4479,6 +4851,14 @@ export class ShiftService {
     const maxVolunteers = instance.overrideMaxVolunteers ?? shift.maxVolunteers;
     const hasSeat = await this.hasAvailableSeat(instanceId, maxVolunteers, db);
 
+    if (
+      !hasSeat &&
+      !tx &&
+      (await this.tryTakeOverOfferedSeat(userId, instance, existingInvite))
+    ) {
+      return;
+    }
+
     if (existingInvite) {
       if (existingInvite.status === ShiftInviteStatus.WAITLIST_JOINED) {
         if (!hasSeat) {
@@ -4495,12 +4875,9 @@ export class ShiftService {
           .set({ status: ShiftInviteStatus.JOINED })
           .where(eq(schema.shiftInstanceInvites.id, existingInvite.id));
 
+        // Claiming a freed seat is the volunteer's own action: the join
+        // dialog confirms it, so no promoted email here.
         void this.notifyShiftInstanceJoined(userId, shift, instance);
-        void this.loadAndEmitShiftInstanceWaitlistPromotedNotification(
-          shift,
-          instance,
-          userId,
-        );
         await this.captureShiftInstanceInviteUpdate({
           userId,
           organizationUnitId: shift.organizationUnitId,
@@ -4684,6 +5061,9 @@ export class ShiftService {
           inviteToAllInstances: true,
           inviteStatus: ShiftInviteStatus.JOINED,
           skipCapture: true,
+          // The joiner was checked above. The other ids are existing invitees,
+          // some of whom may have left the organization since.
+          skipMembershipCheck: true,
         },
       );
 
@@ -4809,6 +5189,11 @@ export class ShiftService {
 
     if (!instance) {
       throw new NotFoundGraphQLError('Shift instance not found');
+    }
+
+    // Before any membership request: a past occurrence can never be joined.
+    if (instance.actualStartsAt < startOfTodayInAppTimeZone()) {
+      throw new ConflictGraphQLError('Cannot join a past shift instance');
     }
 
     const shift = instance.master;
@@ -5374,6 +5759,7 @@ export class ShiftService {
       .set({
         status: targetStatus,
         remindedAt: null,
+        seatOfferedAt: null,
       })
       .where(eq(schema.shiftInstanceInvites.id, invite.id))
       .returning();
@@ -5398,7 +5784,10 @@ export class ShiftService {
           instance,
           userId,
         );
-      } else if (invite.status === ShiftInviteStatus.WAITLIST_JOINED) {
+      } else if (
+        invite.status === ShiftInviteStatus.WAITLIST_JOINED &&
+        !isSelfAction
+      ) {
         void this.loadAndEmitShiftInstanceWaitlistPromotedNotification(
           instance.master,
           instance,
@@ -5433,6 +5822,7 @@ export class ShiftService {
         instance.master,
         instance,
         userId,
+        invite.status === ShiftInviteStatus.JOINED,
       );
     }
 
@@ -5472,6 +5862,113 @@ export class ShiftService {
         `Cannot transition invite status from ${from} to ${to}`,
       );
     }
+  }
+
+  async offerShiftInstanceSeat(
+    userId: string,
+    instanceId: string,
+  ): Promise<ShiftInstanceInviteEntity> {
+    const instance = await this.findLiveInstanceWithMaster(instanceId);
+    const invite = await this.seatOfferService.offer(
+      userId,
+      instance,
+      await this.resolveEffectiveJoinApproval(instance.master, instance),
+    );
+    await this.captureShiftInstanceInviteUpdate({
+      userId,
+      organizationUnitId: instance.master.organizationUnitId,
+      shiftId: instance.master.id,
+      shiftInstanceId: instanceId,
+      source: POSTHOG_JOIN_SOURCE.SELF,
+      inviteStatus: invite.status,
+      seatOffer: 'offer',
+    });
+    return invite;
+  }
+
+  async withdrawShiftInstanceSeatOffer(
+    userId: string,
+    instanceId: string,
+  ): Promise<ShiftInstanceInviteEntity> {
+    const instance = await this.findLiveInstanceWithMaster(instanceId);
+    const invite = await this.seatOfferService.withdraw(userId, instanceId);
+    await this.captureShiftInstanceInviteUpdate({
+      userId,
+      organizationUnitId: instance.master.organizationUnitId,
+      shiftId: instance.master.id,
+      shiftInstanceId: instanceId,
+      source: POSTHOG_JOIN_SOURCE.SELF,
+      inviteStatus: invite.status,
+      seatOffer: 'withdraw',
+    });
+    return invite;
+  }
+
+  private async findLiveInstanceWithMaster(instanceId: string) {
+    const instance = await this.db.query.shiftInstances.findFirst({
+      where: {
+        id: instanceId,
+        isCancelled: false,
+        master: { isDeleted: false },
+      },
+      with: { master: true },
+    });
+    if (!instance) {
+      throw new NotFoundGraphQLError('Shift instance not found');
+    }
+    return instance;
+  }
+
+  /** A full occurrence stays joinable while someone offers their seat. */
+  private async tryTakeOverOfferedSeat(
+    userId: string,
+    instance: ShiftInstanceEntity & { master: ShiftEntity },
+    existingInvite: ShiftInstanceInviteEntity | undefined,
+  ): Promise<boolean> {
+    if (
+      existingInvite &&
+      (isParticipatingShiftInviteStatus(existingInvite.status) ||
+        existingInvite.status === ShiftInviteStatus.AWAITING_ADMIN_APPROVAL ||
+        existingInvite.status === ShiftInviteStatus.ADMIN_REJECTED)
+    ) {
+      return false;
+    }
+    if (await this.resolveEffectiveJoinApproval(instance.master, instance)) {
+      return false;
+    }
+    if (!(await this.seatOfferService.hasOpenOffer(instance, userId))) {
+      return false;
+    }
+
+    const takeover = await this.seatOfferService.takeOver(userId, instance);
+    if (!takeover) {
+      throw new ConflictGraphQLError(
+        'This offered seat has already been taken',
+      );
+    }
+
+    // No coordinator email: the roster is unchanged in size (VOLI-1203).
+    const common = {
+      organizationUnitId: instance.master.organizationUnitId,
+      shiftId: instance.master.id,
+      shiftInstanceId: instance.id,
+      seatOffer: 'take_over' as const,
+    };
+    await this.captureShiftInstanceInviteUpdate({
+      ...common,
+      userId,
+      source: POSTHOG_JOIN_SOURCE.SELF_JOIN,
+      inviteStatus: ShiftInviteStatus.JOINED,
+      previousStatus: takeover.previousTakerStatus ?? undefined,
+    });
+    await this.captureShiftInstanceInviteUpdate({
+      ...common,
+      userId: takeover.offererUserId,
+      source: POSTHOG_JOIN_SOURCE.SELF,
+      inviteStatus: ShiftInviteStatus.VOLUNTEER_CANCELLED,
+      previousStatus: ShiftInviteStatus.JOINED,
+    });
+    return true;
   }
 
   /**
@@ -5825,6 +6322,7 @@ export class ShiftService {
     source: PostHogJoinSource;
     inviteStatus: ShiftInviteStatus;
     previousStatus?: ShiftInviteStatus;
+    seatOffer?: 'offer' | 'withdraw' | 'take_over';
   }): Promise<void> {
     this.postHogService.capture({
       event: POSTHOG_EVENT.SHIFT_INSTANCE_INVITE_UPDATE,
@@ -5847,6 +6345,7 @@ export class ShiftService {
         ...(input.previousStatus
           ? { previous_status: input.previousStatus }
           : {}),
+        ...(input.seatOffer ? { seat_offer: input.seatOffer } : {}),
       },
     });
   }

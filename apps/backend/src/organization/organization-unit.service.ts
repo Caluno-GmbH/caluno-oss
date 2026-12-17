@@ -1,5 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, countDistinct, eq, gte, isNull } from 'drizzle-orm';
+import {
+  and,
+  count,
+  countDistinct,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lte,
+} from 'drizzle-orm';
 import {
   DEFAULT_MEMBER_ROLE_NAME,
   DEFAULT_OWNER_ROLE_NAME,
@@ -7,28 +17,30 @@ import {
 import type { Database } from '../database/database.module';
 import { DATABASE_CONNECTION } from '../database/database-connection';
 import * as schema from '../database/schema';
+import { hasEeEdition } from '../edition/edition';
 import {
   BadRequestGraphQLError,
   ConflictGraphQLError,
   NotFoundGraphQLError,
 } from '../graphql/errors';
 import type { Locale } from '../graphql/locale';
-import type { PaginationInput } from '../graphql/pagination.input';
 import { AppI18nService } from '../i18n/app-i18n.service';
 import { createEmailTemplateContext } from '../notification/email/email-template-context';
 import { EmailCategory } from '../notification/email/outbox/email-outbox.enums';
 import { EmailOutboxService } from '../notification/email/outbox/email-outbox.service';
 import { organizationUnitDeletionRequestTemplate } from '../notification/email/templates/organization-unit-deletion-request.template';
-import { emailTheme } from '../notification/email/templates/shared';
+import { supportEmailAddress } from '../notification/email/templates/shared';
 import {
   POSTHOG_EVENT,
   POSTHOG_SURFACE,
 } from '../shared/observability/posthog.events';
 import { PostHogService } from '../shared/observability/posthog.service';
+import { ShiftVisibility } from '../shift/enums';
 import { startOfTodayInAppTimeZone } from '../shift/utils/app-time';
 import { FilePurpose } from '../storage/enums';
 import { FileService } from '../storage/services/file.service';
 import { isBlank, slugify, trimmed } from '../utils';
+import { PlannedAttendanceMode } from './enums/planned-attendance-mode.enum';
 import type { CreateOrganizationUnitInput } from './inputs/create-organization-unit.input';
 import type { UpdateOrganizationUnitInput } from './inputs/update-organization-unit.input';
 import { OrganizationUnitDataService } from './organization-unit-data.service';
@@ -36,6 +48,7 @@ import type { OrganizationEntity } from './schemas/organization.schema';
 import type { OrganizationUnitEntity } from './schemas/organization-unit.schema';
 import type { OrganizationUnitTypeEntity } from './schemas/organization-unit-type.schema';
 import { TenantScopeService } from './tenant-scope.service';
+import { inheritedTimeTracking } from './time-tracking-defaults';
 
 @Injectable()
 export class OrganizationUnitService {
@@ -58,29 +71,6 @@ export class OrganizationUnitService {
     return this.db.query.organizationUnits.findFirst({
       where: { slug },
     });
-  }
-
-  async findAll(
-    organizationId: string,
-    pagination: PaginationInput,
-  ): Promise<{ items: OrganizationUnitEntity[]; total: number }> {
-    const items = await this.db.query.organizationUnits.findMany({
-      where: { organizationId },
-      limit: pagination.limit,
-      offset: pagination.offset,
-    });
-
-    const [{ total }] = await this.db
-      .select({ total: count() })
-      .from(schema.organizationUnits)
-      .where(
-        and(
-          eq(schema.organizationUnits.organizationId, organizationId),
-          isNull(schema.organizationUnits.deletedAt),
-        ),
-      );
-
-    return { items, total };
   }
 
   async findOrganization(
@@ -124,14 +114,6 @@ export class OrganizationUnitService {
   ): Promise<OrganizationUnitTypeEntity[]> {
     return this.db.query.organizationUnitTypes.findMany({
       where: { organizationId },
-    });
-  }
-
-  async findParent(
-    parentId: string,
-  ): Promise<OrganizationUnitEntity | undefined> {
-    return this.db.query.organizationUnits.findFirst({
-      where: { id: parentId },
     });
   }
 
@@ -197,6 +179,19 @@ export class OrganizationUnitService {
     } = input;
     const logoUrl = logoFileId ? await this.resolveLogoUrl(logoFileId) : null;
 
+    // Scoped above: the parent sits in the header unit's subtree.
+    // tenant-scope-ok: input.parentId was asserted in scope just above
+    const parent = await this.db.query.organizationUnits.findFirst({
+      where: { id: input.parentId },
+      columns: {
+        checkInTimeTrackingEnabled: true,
+        plannedAttendanceMode: true,
+      },
+    });
+    if (!parent) {
+      throw new NotFoundGraphQLError('Parent organization unit not found');
+    }
+
     const [organizationUnit] = await this.db.transaction(async (tx) => {
       const [unit] = await tx
         .insert(schema.organizationUnits)
@@ -206,6 +201,9 @@ export class OrganizationUnitService {
           logoUrl,
           organizationId,
           slug,
+          ...inheritedTimeTracking(parent),
+          // Only assignments ending after creation are recorded.
+          plannedAttendanceModeChangedAt: new Date(),
         })
         .returning();
 
@@ -320,6 +318,33 @@ export class OrganizationUnitService {
       throw new BadRequestGraphQLError('Organization unit name is required');
     }
 
+    // Confirming planned attendance needs the EE task overview; without EE
+    // nothing would ever act on CONFIRM, so refuse it rather than store a
+    // mode that silently records nothing.
+    if (
+      input.plannedAttendanceMode === PlannedAttendanceMode.CONFIRM &&
+      !hasEeEdition()
+    ) {
+      throw new BadRequestGraphQLError(
+        'Confirming planned attendance is not available in this edition',
+      );
+    }
+
+    // An org unit always tracks times one way or another: exact (QR
+    // check-in), simplified (planned attendance), or both.
+    const checkInTimeTrackingEnabled =
+      input.checkInTimeTrackingEnabled ?? unit.checkInTimeTrackingEnabled;
+    const plannedAttendanceMode =
+      input.plannedAttendanceMode ?? unit.plannedAttendanceMode;
+    if (
+      !checkInTimeTrackingEnabled &&
+      plannedAttendanceMode === PlannedAttendanceMode.OFF
+    ) {
+      throw new BadRequestGraphQLError(
+        'At least one time tracking method must stay on',
+      );
+    }
+
     if (input.typeId) {
       const type = await this.findType(input.typeId, unit.organizationId);
       if (!type) {
@@ -330,33 +355,93 @@ export class OrganizationUnitService {
     const {
       organizationId: _ignoredOrganizationId,
       logoFileId,
+      checkInTimeTrackingEnabled: _checkIn,
+      plannedAttendanceMode: _mode,
       ...rest
     } = input;
     const updateFields = name === undefined ? rest : { ...rest, name };
+    const modeChanged =
+      input.plannedAttendanceMode !== undefined &&
+      input.plannedAttendanceMode !== null &&
+      input.plannedAttendanceMode !== unit.plannedAttendanceMode;
 
-    const [updated] = await this.db
-      .update(schema.organizationUnits)
-      .set({
-        ...updateFields,
-        ...(logoFileId === undefined
-          ? {}
-          : {
-              logoUrl: logoFileId
-                ? await this.resolveLogoUrl(logoFileId)
-                : null,
-            }),
-      })
-      .where(
-        and(
-          eq(schema.organizationUnits.id, id),
-          eq(schema.organizationUnits.organizationId, unit.organizationId),
-        ),
-      )
-      .returning();
+    const resolvedLogoUrl =
+      logoFileId === undefined
+        ? undefined
+        : logoFileId
+          ? await this.resolveLogoUrl(logoFileId)
+          : null;
+    const modeChangedAt = new Date();
+    const updated = await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(schema.organizationUnits)
+        .set({
+          ...updateFields,
+          checkInTimeTrackingEnabled,
+          plannedAttendanceMode,
+          ...(modeChanged
+            ? { plannedAttendanceModeChangedAt: modeChangedAt }
+            : {}),
+          ...(resolvedLogoUrl === undefined
+            ? {}
+            : { logoUrl: resolvedLogoUrl }),
+        })
+        .where(
+          and(
+            eq(schema.organizationUnits.id, id),
+            eq(schema.organizationUnits.organizationId, unit.organizationId),
+          ),
+        )
+        .returning();
 
-    if (!updated) {
-      throw new NotFoundGraphQLError('Organization unit not found');
-    }
+      if (!row) {
+        throw new NotFoundGraphQLError('Organization unit not found');
+      }
+
+      if (modeChanged) {
+        const unitShiftIds = tx
+          .select({ id: schema.shifts.id })
+          .from(schema.shifts)
+          .where(
+            and(
+              eq(schema.shifts.organizationUnitId, id),
+              eq(schema.shifts.isDeleted, false),
+            ),
+          );
+
+        if (
+          unit.plannedAttendanceMode === PlannedAttendanceMode.CONFIRM &&
+          plannedAttendanceMode === PlannedAttendanceMode.AUTO &&
+          unit.plannedAttendanceModeChangedAt
+        ) {
+          // Tasks that were open under CONFIRM stay open after the switch to
+          // AUTO; the automatic job does not record past occurrences.
+          await tx
+            .update(schema.shiftInstances)
+            .set({ plannedAttendanceConfirmRequired: true })
+            .where(
+              and(
+                inArray(schema.shiftInstances.masterId, unitShiftIds),
+                eq(schema.shiftInstances.isCancelled, false),
+                isNull(schema.shiftInstances.plannedAttendanceAppliedAt),
+                lte(schema.shiftInstances.actualEndsAt, modeChangedAt),
+                gt(
+                  schema.shiftInstances.actualEndsAt,
+                  unit.plannedAttendanceModeChangedAt,
+                ),
+              ),
+            );
+        } else if (plannedAttendanceMode === PlannedAttendanceMode.OFF) {
+          // Switching simplified tracking off removes open tasks.
+          await tx
+            .update(schema.shiftInstances)
+            .set({ plannedAttendanceConfirmRequired: false })
+            .where(inArray(schema.shiftInstances.masterId, unitShiftIds));
+        }
+      }
+
+      return row;
+    });
 
     if (updated.parentId === null && name !== undefined) {
       await this.db
@@ -399,8 +484,14 @@ export class OrganizationUnitService {
    * Count of shifts under an org unit with at least one upcoming,
    * non-cancelled instance — a simple "still has capacity to sign up"
    * signal. Doesn't account for per-instance capacity being full.
+   *
+   * `includeMembersOnly` is false for anonymous / non-member viewers, so the
+   * public count does not leak the INVITED_MEMBERS shifts they cannot read.
    */
-  async countOpenShifts(organizationUnitId: string): Promise<number> {
+  async countOpenShifts(
+    organizationUnitId: string,
+    includeMembersOnly = true,
+  ): Promise<number> {
     const [row] = await this.db
       .select({ total: countDistinct(schema.shifts.id) })
       .from(schema.shifts)
@@ -412,6 +503,9 @@ export class OrganizationUnitService {
         and(
           eq(schema.shifts.organizationUnitId, organizationUnitId),
           eq(schema.shifts.isDeleted, false),
+          includeMembersOnly
+            ? undefined
+            : eq(schema.shifts.visibility, ShiftVisibility.ALL_MEMBERS),
           eq(schema.shiftInstances.isCancelled, false),
           gte(
             schema.shiftInstances.actualStartsAt,
@@ -461,7 +555,7 @@ export class OrganizationUnitService {
 
     await this.emailOutbox.enqueue({
       category: EmailCategory.SUPPORT,
-      to: emailTheme.supportEmail,
+      to: supportEmailAddress(),
       subject,
       html,
       organizationUnitId: unit.id,

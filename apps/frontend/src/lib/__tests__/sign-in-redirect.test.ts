@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { buildSignInHref } from '../sign-in-redirect';
+import { buildRedirectTarget, buildSignInHref } from '../sign-in-redirect';
 
 describe('buildSignInHref', () => {
   it('preserves the requested admin deep link as redirectTo', () => {
@@ -36,5 +36,25 @@ describe('buildSignInHref', () => {
   it('rejects unsafe redirect targets', () => {
     expect(buildSignInHref('//evil.example')).toBe('/login');
     expect(buildSignInHref('/en//evil.example')).toBe('/login');
+  });
+});
+
+describe('buildRedirectTarget', () => {
+  it('keeps single and repeated search params', () => {
+    expect(
+      buildRedirectTarget('/shifts/shift-1', {
+        instanceId: ['instance-1', 'instance-2'],
+        autoJoin: 'true',
+      }),
+    ).toBe(
+      '/shifts/shift-1?instanceId=instance-1&instanceId=instance-2&autoJoin=true',
+    );
+  });
+
+  it('drops undefined values and leaves the path clean when empty', () => {
+    expect(buildRedirectTarget('/shifts/shift-1', {})).toBe('/shifts/shift-1');
+    expect(
+      buildRedirectTarget('/shifts/shift-1', { instanceId: undefined }),
+    ).toBe('/shifts/shift-1');
   });
 });

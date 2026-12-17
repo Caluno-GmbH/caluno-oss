@@ -10,10 +10,7 @@ export type CheckInTimeEntry = {
 };
 
 export type AcceptedRowCheckInState =
-  | 'accepted'
-  | 'checked_in'
-  | 'checked_out'
-  | 'auto_checked_out';
+  'accepted' | 'checked_in' | 'checked_out' | 'auto_checked_out';
 
 const MAX_CHECKED_OUT_TOOLTIP_LINES = 5;
 

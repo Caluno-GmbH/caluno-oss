@@ -79,6 +79,7 @@ describe('ShiftService.updateShiftInstanceApproval', () => {
       { getRequiredFormStatuses: async () => [] } as never,
       { capture: mock(() => {}) } as unknown as PostHogService,
       { resolve: async () => ({ enabled: false }) } as never,
+      { takeOver: async () => null, hasOpenOffer: async () => false } as never,
     );
 
     userId = (await createUser(db)).id;
@@ -92,7 +93,7 @@ describe('ShiftService.updateShiftInstanceApproval', () => {
       .insert(schema.organizationUnitTypes)
       .values({
         organizationId: organization.id,
-        name: 'organisation unit',
+        name: 'organization unit',
         description: `organization unit for ${orgName}`,
         icon: 'building-2',
       })

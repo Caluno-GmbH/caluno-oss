@@ -14,6 +14,8 @@ import {
   TimeTrackingQueryResolver,
 } from './resolvers';
 import { TimeEntryLoader } from './resolvers/time-entry.loader';
+import { PlannedAttendanceAutoService } from './services/planned-attendance-auto.service';
+import { PlannedAttendanceAutoSchedulerService } from './services/planned-attendance-auto-scheduler.service';
 import { TimeEntryAutoCloseSchedulerService } from './services/time-entry-auto-close-scheduler.service';
 import { TimeEntryAutoCloseSweepService } from './services/time-entry-auto-close-sweep.service';
 import { TimeEntryAutoClosedNotifier } from './services/time-entry-auto-closed-notifier.service';
@@ -38,6 +40,8 @@ import { TimeTrackingService } from './time-tracking.service';
     TimeEntryAutoClosedNotifier,
     TimeEntryAutoCloseSweepService,
     TimeEntryAutoCloseSchedulerService,
+    PlannedAttendanceAutoService,
+    PlannedAttendanceAutoSchedulerService,
     TimeTrackingMutationResolver,
     TimeTrackingQueryResolver,
   ],

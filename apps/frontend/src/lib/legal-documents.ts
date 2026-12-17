@@ -1,8 +1,8 @@
 import type { Locale } from '@repo/data';
-import { parseISO } from 'date-fns';
-import { API_URL } from '@/lib/constants';
 import { formats } from '@/lib/formatting/formats';
+import { parseDayKey } from '@/lib/formatting/zoned';
 import { privacyPolicyPdfUrl } from '@/lib/privacy-policy';
+import { SERVER_API_URL } from '@/lib/server-api-url';
 import { termsPdfUrl } from '@/lib/terms';
 
 export type LegalDocumentsSummary = {
@@ -25,7 +25,7 @@ export type LegalDocumentCard = {
  */
 export async function fetchLegalDocuments(): Promise<LegalDocumentsSummary | null> {
   try {
-    const response = await fetch(`${API_URL}/legal/documents`, {
+    const response = await fetch(`${SERVER_API_URL}/legal/documents`, {
       cache: 'no-store',
     });
 
@@ -57,13 +57,10 @@ export function buildLegalDocumentCards(
   ];
 }
 
-// `date` is a calendar day (YYYY-MM-DD), not an instant: pin it to UTC on both
-// ends so the server's time zone can never shift it to a neighbouring day.
+// `date` is a calendar day (YYYY-MM-DD), not an instant: read it as that day
+// in the app time zone so neither the server's nor the browser's zone can
+// shift it to a neighbouring day.
 export function formatLastChanged(date: string, locale: Locale): string {
-  return formats(locale).formatDate(parseISO(`${date}T00:00:00Z`), {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  const day = parseDayKey(date);
+  return day ? formats(locale).formatDate(day, 'dayMonthYearShort') : date;
 }

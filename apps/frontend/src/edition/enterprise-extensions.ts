@@ -79,8 +79,7 @@ export interface EeNavSectionContribution {
 }
 
 export type EeNavContribution =
-  | EeNavItemContribution
-  | EeNavSectionContribution;
+  EeNavItemContribution | EeNavSectionContribution;
 
 /**
  * Contract for optional EE-only frontend additions.

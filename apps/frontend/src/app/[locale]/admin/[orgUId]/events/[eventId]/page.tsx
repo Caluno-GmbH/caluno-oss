@@ -156,6 +156,7 @@ export default async function EventDetailPage({
         <DetailCoverImage
           src={event.coverUrl}
           alt={t('coverImageAlt', { title: event.title })}
+          focalPoint={event.coverFocalPoint}
         />
       ) : canEdit ? (
         <Link

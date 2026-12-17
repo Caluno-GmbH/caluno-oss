@@ -1,0 +1,1 @@
+ALTER TABLE "shift_instances" ADD COLUMN "planned_attendance_confirm_required" boolean DEFAULT false NOT NULL;

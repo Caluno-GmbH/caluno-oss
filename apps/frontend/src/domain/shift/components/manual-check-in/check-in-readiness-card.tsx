@@ -1,6 +1,7 @@
 'use client';
 
-import { Building2, Clock, LogOut, UserX } from 'lucide-react';
+import type { ShiftInviteStatus } from '@repo/data';
+import { Ban, Building2, Clock, LogOut } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import {
@@ -9,6 +10,7 @@ import {
   resolvePendingMembershipView,
 } from '../../check-in-readiness';
 import { BlockerCard } from './blocker-card';
+import { NotSignedUpWarningCard } from './not-signed-up-warning-card';
 import { ReadyBanner } from './ready-banner';
 
 type CheckInReadinessCardProps = {
@@ -31,14 +33,13 @@ type CheckInReadinessCardProps = {
   } | null;
   /** `null` while the required forms are unknown (loading or errored). */
   missingFormCount: number | null;
+  shiftInviteStatus: ShiftInviteStatus | null;
   profileHref: string | null;
   onInviteToOrg: () => void;
   isInviteToOrgPending: boolean;
   isInviteToOrgSent: boolean;
   onAcceptMembership: () => void;
   isAcceptMembershipPending: boolean;
-  onAddToShift: () => void;
-  isAddToShiftPending: boolean;
 };
 
 export function CheckInReadinessCard({
@@ -48,14 +49,13 @@ export function CheckInReadinessCard({
   volunteerName,
   membershipRequest,
   missingFormCount,
+  shiftInviteStatus,
   profileHref,
   onInviteToOrg,
   isInviteToOrgPending,
   isInviteToOrgSent,
   onAcceptMembership,
   isAcceptMembershipPending,
-  onAddToShift,
-  isAddToShiftPending,
 }: CheckInReadinessCardProps) {
   const t = useTranslations('CheckIn');
   const router = useRouter();
@@ -178,14 +178,15 @@ export function CheckInReadinessCard({
     );
   }
 
+  if (state === 'notSignedUp') {
+    return <NotSignedUpWarningCard shiftInviteStatus={shiftInviteStatus} />;
+  }
+
   return (
     <BlockerCard
-      icon={<UserX className="size-5" />}
-      title={t('notInShiftTitle')}
-      description={t('notInShiftDescription')}
-      buttonLabel={t('addToShiftButton')}
-      onAction={onAddToShift}
-      isActionPending={isAddToShiftPending}
+      icon={<Ban className="size-5" />}
+      title={t('rejectedFromShiftTitle')}
+      description={t('rejectedFromShiftDescription')}
       className="border-destructive"
     />
   );

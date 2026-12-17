@@ -20,4 +20,10 @@ export const ADVISORY_LOCK_KEYS = {
   // Two-key form (this, hash of volunteer + type): one send per bundle at a time.
   accountingBundleSend: 874_213_007,
   changeFeedPruneTick: 874_213_008,
+  documentTemplateAutoConvert: 874_213_009,
+  contractBatchTick: 874_213_010,
+  shiftSeatOfferExpiryTick: 874_213_011,
+  shiftCancellationReasonRetentionTick: 874_213_012,
+  documentCheckRetentionTick: 874_213_013,
+  plannedAttendanceAutoTick: 874_213_014,
 } as const;

@@ -25,6 +25,10 @@ import {
 } from '../requirement-profile/services/required-form.service';
 import { JoinStatus } from '../shared/enums/join-status.enum';
 import {
+  type FocalPoint,
+  resolveFocalPointUpdate,
+} from '../shared/focal-point';
+import {
   ACTIVE_EVENT_INVITE_STATUSES,
   ADMIN_LIST_EVENT_INVITE_STATUSES,
   canTransitionInviteStatus,
@@ -58,6 +62,12 @@ const EMPTY_EVENT_PAGE: { events: EventEntity[]; total: number } = {
   total: 0,
 };
 
+/** Public event reads never surface a soft-deleted event or a soft-deleted unit. */
+const PUBLIC_EVENT_WHERE = {
+  isDeleted: false,
+  organizationUnit: { deletedAt: { isNull: true } },
+} as const;
+
 @Injectable()
 export class EventService {
   private readonly logger = new Logger(EventService.name);
@@ -89,22 +99,19 @@ export class EventService {
   async findByIdPublic(identifier: string): Promise<EventEntity | null> {
     if (isUUID(identifier)) {
       const event = await this.db.query.events.findFirst({
-        where: { id: identifier, isDeleted: false },
+        where: { id: identifier, ...PUBLIC_EVENT_WHERE },
       });
       if (event) {
         return event;
       }
     }
 
-    const event = await this.db.query.events.findFirst({
-      where: { slug: identifier, isDeleted: false },
-    });
-    return event ?? null;
+    return this.findPublicBySlug(identifier);
   }
 
-  async findBySlug(slug: string): Promise<EventEntity | null> {
+  async findPublicBySlug(slug: string): Promise<EventEntity | null> {
     const result = await this.db.query.events.findFirst({
-      where: { slug, isDeleted: false },
+      where: { slug, ...PUBLIC_EVENT_WHERE },
     });
     return result ?? null;
   }
@@ -140,7 +147,7 @@ export class EventService {
     organizationUnitId: string,
   ): Promise<EventEntity[]> {
     return this.db.query.events.findMany({
-      where: { organizationUnitId, isDeleted: false },
+      where: { organizationUnitId, ...PUBLIC_EVENT_WHERE },
       orderBy: { startsAt: 'asc' },
     });
   }
@@ -320,16 +327,18 @@ export class EventService {
     const {
       invitedMemberIds,
       requiredFormIds,
-      logoFileId,
       coverFileId,
+      coverFocalPoint,
       ...eventInput
     } = input;
-    const logoUrl = logoFileId
-      ? await this.resolveImageUrl(logoFileId, FilePurpose.EVENT_IMAGE)
-      : null;
     const coverUrl = coverFileId
       ? await this.resolveImageUrl(coverFileId, FilePurpose.EVENT_IMAGE)
       : null;
+
+    await this.membershipService.assertAllMembersOfUnitOrAncestor(
+      invitedMemberIds ?? [],
+      organizationUnitId,
+    );
 
     const event = await this.db.transaction(async (tx) => {
       const [event] = await tx
@@ -339,8 +348,13 @@ export class EventService {
           slug: slugify(eventInput.title),
           description: eventInput.description,
           location: eventInput.location,
-          logoUrl,
           coverUrl,
+          coverFocalPoint:
+            resolveFocalPointUpdate(
+              coverFileId ?? null,
+              coverFocalPoint,
+              false,
+            ) ?? null,
           startsAt: eventInput.startsAt,
           endsAt: eventInput.endsAt,
           joinRequiresApproval: eventInput.joinRequiresApproval ?? false,
@@ -410,7 +424,10 @@ export class EventService {
       throw new NotFoundGraphQLError(`Event with ID ${id} not found`);
     }
 
-    const resolved = await this.resolveEventUpdateInput(input);
+    const resolved = await this.resolveEventUpdateInput(
+      input,
+      existingEvent.coverUrl !== null,
+    );
 
     const event = await this.db.transaction(async (tx) => {
       const [event] = await tx
@@ -419,8 +436,8 @@ export class EventService {
           title: resolved.title,
           description: resolved.description,
           location: resolved.location,
-          logoUrl: resolved.logoUrl,
           coverUrl: resolved.coverUrl,
+          coverFocalPoint: resolved.coverFocalPoint,
           startsAt: resolved.startsAt,
           endsAt: resolved.endsAt,
           ...(input.joinRequiresApproval != null
@@ -545,6 +562,11 @@ export class EventService {
       return event;
     }
 
+    await this.membershipService.assertAllMembersOfUnitOrAncestor(
+      [...newMemberIds, ...reinviteMemberIds],
+      organizationUnitId,
+    );
+
     // Inviting yourself happens silently: written straight to ACCEPTED with
     // no pending state, since there's nothing for the actor to accept.
     const isSelf = (id: string) => actorUserId != null && id === actorUserId;
@@ -642,6 +664,22 @@ export class EventService {
     return { satisfied: missingForms.length === 0, requiredForms };
   }
 
+  /** Self-join and accepting an invite both need membership of the unit. */
+  private async assertMemberOfEventUnit(
+    userId: string,
+    event: { organizationUnitId: string },
+  ): Promise<void> {
+    const isMember = await this.membershipService.isMemberOfUnitOrAncestor(
+      userId,
+      event.organizationUnitId,
+    );
+    if (!isMember) {
+      throw new ConflictGraphQLError(
+        'You must be a member of the organization to join this event.',
+      );
+    }
+  }
+
   async joinEvent(
     userId: string,
     eventId: string,
@@ -666,16 +704,7 @@ export class EventService {
       throw new NotFoundGraphQLError('Event not found');
     }
 
-    const isAllowed = await this.membershipService.isMemberOfUnitOrAncestor(
-      userId,
-      event.organizationUnitId,
-    );
-
-    if (!isAllowed) {
-      throw new ConflictGraphQLError(
-        'You must be a member of the organization to join this event.',
-      );
-    }
+    await this.assertMemberOfEventUnit(userId, event);
 
     if (!formsAlreadySatisfied) {
       const requiredFormStatuses = await this.getEventRequiredFormStatuses(
@@ -981,6 +1010,8 @@ export class EventService {
         targetStatus === EventInviteStatus.WAITLIST_JOINED ||
         targetStatus === EventInviteStatus.AWAITING_ADMIN_APPROVAL)
     ) {
+      await this.assertMemberOfEventUnit(userId, event);
+
       const formsCheck = await this.checkEventRequiredForms(userId, eventId);
       if (!formsCheck.satisfied) {
         throw new ConflictGraphQLError(
@@ -1028,7 +1059,11 @@ export class EventService {
     }
 
     if (status === EventInviteStatus.ADMIN_REJECTED && actorUserId !== userId) {
-      void this.loadAndEmitEventRemovedNotification(event, userId);
+      void this.loadAndEmitEventRemovedNotification(
+        event,
+        userId,
+        invite.status === EventInviteStatus.JOINED,
+      );
     }
 
     const source = actorUserId === userId ? 'self' : 'admin';
@@ -1211,29 +1246,25 @@ export class EventService {
     return this.fileService.resolvePublicUrlForUploadedFile(fileId);
   }
 
-  private async resolveEventUpdateInput(input: UpdateEventInput): Promise<{
+  private async resolveEventUpdateInput(
+    input: UpdateEventInput,
+    hadCover: boolean,
+  ): Promise<{
     title?: string;
     description?: string | null;
     location?: string | null;
-    logoUrl?: string | null;
+    coverFocalPoint?: FocalPoint | null;
     coverUrl?: string | null;
     startsAt?: Date;
     endsAt?: Date;
   }> {
     const {
-      logoFileId,
       coverFileId,
+      coverFocalPoint: inputFocalPoint,
       invitedMemberIds: _,
       requiredFormIds: __,
       ...rest
     } = input;
-
-    const logoUrl =
-      logoFileId === undefined
-        ? undefined
-        : logoFileId
-          ? await this.resolveImageUrl(logoFileId, FilePurpose.EVENT_IMAGE)
-          : null;
 
     const coverUrl =
       coverFileId === undefined
@@ -1242,10 +1273,16 @@ export class EventService {
           ? await this.resolveImageUrl(coverFileId, FilePurpose.EVENT_IMAGE)
           : null;
 
+    const coverFocalPoint = resolveFocalPointUpdate(
+      coverFileId,
+      inputFocalPoint,
+      hadCover,
+    );
+
     return {
       ...rest,
-      ...(logoUrl !== undefined ? { logoUrl } : {}),
       ...(coverUrl !== undefined ? { coverUrl } : {}),
+      ...(coverFocalPoint !== undefined ? { coverFocalPoint } : {}),
     };
   }
 
@@ -1418,7 +1455,7 @@ export class EventService {
             eventId: event.id,
             status: { in: [...ACTIVE_EVENT_INVITE_STATUSES] },
           },
-          columns: { userId: true },
+          columns: { userId: true, status: true },
         }),
       ]);
 
@@ -1453,6 +1490,7 @@ export class EventService {
   private async loadAndEmitEventRemovedNotification(
     event: EventEntity,
     userId: string,
+    wasJoined: boolean,
   ): Promise<void> {
     try {
       const organizationUnit = await this.db.query.organizationUnits.findFirst({
@@ -1471,6 +1509,7 @@ export class EventService {
         eventTitle: event.title,
         eventLocation: event.location,
         userId,
+        wasJoined,
         startsAt: event.startsAt,
         endsAt: event.endsAt,
       });
@@ -1495,7 +1534,7 @@ export class EventService {
             eventId: event.id,
             status: { in: [...ACTIVE_EVENT_INVITE_STATUSES] },
           },
-          columns: { userId: true },
+          columns: { userId: true, status: true },
         }),
       ]);
 
@@ -1511,9 +1550,13 @@ export class EventService {
       this.notificationService.notifyEventCancelled({
         organizationUnitId: organizationUnit.id,
         organizationUnitName: organizationUnit.name,
+        eventId: event.id,
         eventTitle: event.title,
         eventLocation: event.location,
         recipientUserIds,
+        joinedUserIds: activeInvites
+          .filter((invite) => invite.status === EventInviteStatus.JOINED)
+          .map((invite) => invite.userId),
         startsAt: event.startsAt,
         endsAt: event.endsAt,
       });

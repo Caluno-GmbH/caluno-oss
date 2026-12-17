@@ -29,6 +29,7 @@ export {
 // Re-export the query-meta module so the TanStack `Register` augmentation
 // (meta.changeAreas) reaches consumers that only import from '@repo/data/react'.
 export * from './react/change-feed/query-meta';
+export { useAreaListener } from './react/change-feed/use-area-listener';
 // Data fetching hooks
 export * from './react/hooks/use-admin-user-profile';
 export * from './react/hooks/use-available-events';
@@ -39,6 +40,7 @@ export * from './react/hooks/use-block';
 export * from './react/hooks/use-check-in';
 export * from './react/hooks/use-check-in-actions';
 export * from './react/hooks/use-check-in-context';
+export * from './react/hooks/use-check-in-planned-shift-instance-ids';
 export * from './react/hooks/use-check-in-readiness';
 export * from './react/hooks/use-check-in-required-forms';
 export * from './react/hooks/use-check-in-shift-instances';
@@ -62,6 +64,7 @@ export * from './react/hooks/use-required-forms';
 export * from './react/hooks/use-requirement-forms';
 export * from './react/hooks/use-roles';
 export * from './react/hooks/use-shift';
+export * from './react/hooks/use-shift-instance-seat-offer';
 export * from './react/hooks/use-shift-instances';
 export * from './react/hooks/use-shift-volunteers';
 export * from './react/hooks/use-terms';
@@ -75,6 +78,7 @@ export * from './react/hooks/use-update-my-profile';
 export * from './react/hooks/use-update-shift-instance-invite-status';
 export * from './react/hooks/use-update-user-locale';
 export * from './react/hooks/use-user';
+export * from './react/hooks/use-volunteer-shift-activity';
 export * from './react/hooks/use-volunteer-submissions';
 export * from './react/hooks/use-weekly-shifts';
 // Organization context (provider, hooks, and cookie utilities)

@@ -42,17 +42,14 @@ const NEEDS_VOLUNTEERS_MAX_DAYS_OUT = 35;
 const ROW_LIMIT = 10;
 // Safety bound on how many needs-volunteers candidates are pulled per user
 // before ranking/capping happens in application code. A user legitimately
-// exceeding this across all their organisations combined is not expected in
+// exceeding this across all their organizations combined is not expected in
 // practice.
 const NEEDS_VOLUNTEERS_CANDIDATE_FETCH_LIMIT = 1000;
 
 type InstanceWithMaster = ShiftInstanceEntity & { master: ShiftEntity };
 
 type VolunteerDigestOutcome =
-  | 'sent'
-  | 'skipped_no_content'
-  | 'skipped_no_notification_data'
-  | 'failed';
+  'sent' | 'skipped_no_content' | 'skipped_no_notification_data' | 'failed';
 
 export interface VolunteerDigestSummary
   extends Record<VolunteerDigestOutcome, number> {

@@ -1,12 +1,7 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { AuthService } from '../../auth/auth.service';
-import { PERMISSIONS } from '../../auth/constants';
-import type { UserEntity } from '../../auth/schemas/auth.schema';
 import { OrganizationUnitDataService } from '../../organization/organization-unit-data.service';
 import type { User } from '../../user/models/user.model';
-import { UserService } from '../../user/user.service';
 import {
-  adminContactFromUser,
   hasConfiguredOrgUnitContact,
   orgUnitContactFromEntity,
 } from '../membership-request-contact';
@@ -15,15 +10,13 @@ import { MembershipRequestContact } from '../models/membership-request-contact.m
 import type { MembershipRequestEntity } from '../schemas/membership-request.schema';
 
 type MembershipRequestParent = MembershipRequestEntity & {
-  reviewedBy?: User | UserEntity | null;
+  reviewedBy?: User | null;
   organizationUnit?: { id: string } | null;
 };
 
 @Resolver(() => MembershipRequest)
 export class MembershipRequestFieldResolver {
   constructor(
-    private readonly authService: AuthService,
-    private readonly userService: UserService,
     private readonly organizationUnitDataService: OrganizationUnitDataService,
   ) {}
 
@@ -39,25 +32,12 @@ export class MembershipRequestFieldResolver {
     const organizationUnit =
       await this.organizationUnitDataService.findById(organizationUnitId);
 
-    if (organizationUnit && hasConfiguredOrgUnitContact(organizationUnit)) {
-      return orgUnitContactFromEntity(organizationUnit);
-    }
-
-    const admins = await this.authService.findUsersWithPermission(
-      organizationUnitId,
-      PERMISSIONS.VOLUNTEER_EDIT,
-    );
-
-    const firstAdmin = admins[0];
-    if (!firstAdmin) {
+    // Only the unit's configured contact is exposed. Falling back to the first
+    // admin's account email would leak personal data to any requester.
+    if (!organizationUnit || !hasConfiguredOrgUnitContact(organizationUnit)) {
       return null;
     }
 
-    const user = await this.userService.findById(firstAdmin.id);
-    if (!user) {
-      return null;
-    }
-
-    return adminContactFromUser(user);
+    return orgUnitContactFromEntity(organizationUnit);
   }
 }

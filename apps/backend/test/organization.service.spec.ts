@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'bun:test';
+import { beforeAll, describe, expect, it, mock } from 'bun:test';
 import { ConfigModule } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Database, DatabaseModule } from '../src/database/database.module';
@@ -515,5 +515,112 @@ describe('OrganizationUnitService', () => {
         'MC Hammer',
       );
     });
+  });
+});
+
+describe('OrganizationService.create first organization detection', () => {
+  let moduleRef: TestingModule;
+  let db: Database;
+  let organizationService: OrganizationService;
+  const notifyOrganizationCreated = mock();
+
+  closeTestingModuleAfterAll(() => moduleRef);
+
+  beforeAll(async () => {
+    await ensureTestDatabase();
+    moduleRef = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot({ isGlobal: true }), DatabaseModule],
+    }).compile();
+    db = moduleRef.get<Database>(DATABASE_CONNECTION);
+
+    const organizationUnitDataService = new OrganizationUnitDataService(db);
+    const organizationUnitService = new OrganizationUnitService(
+      db,
+      {} as never,
+      organizationUnitDataService,
+      new TenantScopeService(db, organizationUnitDataService),
+      { capture: () => {} } as never,
+      {} as never,
+      {} as never,
+    );
+
+    organizationService = new OrganizationService(
+      db,
+      { toModelOrThrow: (organization: unknown) => organization } as never,
+      {} as MembershipService,
+      organizationUnitService,
+      { notifyOrganizationCreated } as unknown as NotificationService,
+      {} as FileService,
+      { capture: () => {} } as unknown as PostHogService,
+      {} as never,
+    );
+  });
+
+  const lastIsFirstOrganization = (): boolean =>
+    notifyOrganizationCreated.mock.calls.at(-1)?.[0].isFirstOrganization;
+
+  it('flags only the first organization a user creates', async () => {
+    const user = await createUser(db);
+
+    await organizationService.create(user.id, {
+      name: `First ${crypto.randomUUID()}`,
+    });
+    expect(lastIsFirstOrganization()).toBe(true);
+
+    await organizationService.create(user.id, {
+      name: `Second ${crypto.randomUUID()}`,
+    });
+    expect(lastIsFirstOrganization()).toBe(false);
+  });
+
+  it('passes the estimated volunteer count on to the notification', async () => {
+    const user = await createUser(db);
+
+    await organizationService.create(user.id, {
+      name: `Estimate ${crypto.randomUUID()}`,
+      estimatedVolunteerCount: 15,
+    });
+    expect(
+      notifyOrganizationCreated.mock.calls.at(-1)?.[0].estimatedVolunteerCount,
+    ).toBe(15);
+
+    await organizationService.create(user.id, {
+      name: `No estimate ${crypto.randomUUID()}`,
+    });
+    expect(
+      notifyOrganizationCreated.mock.calls.at(-1)?.[0].estimatedVolunteerCount,
+    ).toBeNull();
+  });
+
+  it('rejects an estimated volunteer count outside 1 to 1,000,000', async () => {
+    const user = await createUser(db);
+
+    for (const estimatedVolunteerCount of [0, -5, 1_000_001]) {
+      await expect(
+        organizationService.create(user.id, {
+          name: `Invalid estimate ${crypto.randomUUID()}`,
+          estimatedVolunteerCount,
+        }),
+      ).rejects.toThrow('Estimated volunteer count must be between');
+    }
+  });
+
+  it('flags the first organization of a user who is already a member elsewhere', async () => {
+    const user = await createUser(db);
+    const { organization, type } = await createOrganizationWithType(
+      db,
+      `Existing ${crypto.randomUUID()}`,
+    );
+    const root = await createUnit(db, {
+      organizationId: organization.id,
+      typeId: type.id,
+      name: 'Existing root',
+    });
+    await addMembership(db, user.id, root.id);
+
+    await organizationService.create(user.id, {
+      name: `Own ${crypto.randomUUID()}`,
+    });
+    expect(lastIsFirstOrganization()).toBe(true);
   });
 });

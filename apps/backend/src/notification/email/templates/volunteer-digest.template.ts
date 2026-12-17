@@ -42,7 +42,7 @@ export interface VolunteerDigestTemplateData {
   myShifts: VolunteerDigestShiftRow[];
   /** Shifts the volunteer has an unanswered invite for, starting within the next 7 days. */
   pendingInvites: VolunteerDigestShiftRow[];
-  /** Understaffed/open shifts ranked by urgency, grouped by organisation. */
+  /** Understaffed/open shifts ranked by urgency, grouped by organization. */
   needsVolunteersGroups: NeedsVolunteersGroup[];
 }
 
@@ -139,6 +139,7 @@ export async function volunteerDigestTemplate(
 
   return renderEmail({
     templateName: 'volunteerDigestTemplate',
+    t,
     subject: t('volunteerDigest.subject', { brandName }),
     previewText: t('volunteerDigest.previewText'),
     body,

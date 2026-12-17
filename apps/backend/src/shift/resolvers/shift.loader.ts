@@ -2,10 +2,10 @@ import { Injectable, Scope } from '@nestjs/common';
 import DataLoader from 'dataloader';
 import { NotFoundGraphQLError } from '../../graphql/errors';
 import { RegisterLoader } from '../../graphql/interceptors';
-import { OrganizationMapper } from '../../organization/mappers/organization.mapper';
-import { OrganizationUnitMapper } from '../../organization/mappers/organization-unit.mapper';
-import type { Organization } from '../../organization/models/organization.model';
-import type { OrganizationUnit } from '../../organization/models/organization-unit.model';
+import { PublicOrganizationMapper } from '../../organization/mappers/public-organization.mapper';
+import { PublicOrganizationUnitMapper } from '../../organization/mappers/public-organization-unit.mapper';
+import type { PublicOrganization } from '../../organization/models/public-organization.model';
+import type { PublicOrganizationUnit } from '../../organization/models/public-organization-unit.model';
 import { OrganizationUnitDataService } from '../../organization/organization-unit-data.service';
 import { ShiftMapper } from '../mappers/shift.mapper';
 import { Shift } from '../models/shift.model';
@@ -16,8 +16,8 @@ import { ShiftService } from '../shift.service';
 export class ShiftLoader {
   constructor(
     private readonly organizationUnitDataService: OrganizationUnitDataService,
-    private readonly organizationMapper: OrganizationMapper,
-    private readonly organizationUnitMapper: OrganizationUnitMapper,
+    private readonly publicOrganizationMapper: PublicOrganizationMapper,
+    private readonly publicOrganizationUnitMapper: PublicOrganizationUnitMapper,
     private readonly shiftService: ShiftService,
     private readonly shiftMapper: ShiftMapper,
   ) {}
@@ -40,22 +40,24 @@ export class ShiftLoader {
   // Many shifts share a unit/org, so DataLoader dedups the repeated ids.
   public readonly organizationUnitById = new DataLoader<
     string,
-    OrganizationUnit
+    PublicOrganizationUnit
   >((unitIds) =>
     settleEach(unitIds, async (id) =>
-      this.organizationUnitMapper.toModelOrThrow(
+      this.publicOrganizationUnitMapper.toModelOrThrow(
         await this.organizationUnitDataService.findById(id),
       ),
     ),
   );
 
-  public readonly organizationByUnitId = new DataLoader<string, Organization>(
-    (unitIds) =>
-      settleEach(unitIds, async (id) =>
-        this.organizationMapper.toModelOrThrow(
-          await this.organizationUnitDataService.findOrganizationByUnitId(id),
-        ),
+  public readonly organizationByUnitId = new DataLoader<
+    string,
+    PublicOrganization
+  >((unitIds) =>
+    settleEach(unitIds, async (id) =>
+      this.publicOrganizationMapper.toModelOrThrow(
+        await this.organizationUnitDataService.findOrganizationByUnitId(id),
       ),
+    ),
   );
 }
 

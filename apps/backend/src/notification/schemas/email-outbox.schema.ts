@@ -63,6 +63,7 @@ export const emailOutbox = snakeCase.table(
     providerMessageId: text('provider_message_id'),
     sentAt: timestamp('sent_at'),
     deliveredAt: timestamp('delivered_at'),
+    providerStatusAt: timestamp('provider_status_at'),
     ...timestampColumns,
   },
   (table) => [

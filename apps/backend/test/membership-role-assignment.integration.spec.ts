@@ -9,12 +9,13 @@ import {
   setDefaultTimeout,
 } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   DEFAULT_MEMBER_ROLE_NAME,
   DEFAULT_OWNER_ROLE_NAME,
 } from '../src/auth/constants';
 import { PermissionKey } from '../src/auth/enums';
+import { ChangeArea } from '../src/change-feed/enums';
 import type { Database } from '../src/database/database.module';
 import * as schema from '../src/database/schema';
 import { createMembershipRequest } from './factories/membership-request.factory';
@@ -286,6 +287,42 @@ describe('role assignment and membership removal escalation rules', () => {
 
     expect(response.errors).toBeUndefined();
     expect(await roleIdsOf(target.membershipId)).toEqual([helperRoleId]);
+  });
+
+  const membershipFeedEntriesFor = (userId: string) =>
+    db
+      .select()
+      .from(schema.changeFeedEntries)
+      .where(
+        and(
+          eq(schema.changeFeedEntries.area, ChangeArea.MEMBERSHIPS),
+          eq(schema.changeFeedEntries.organizationUnitId, unitId),
+          eq(schema.changeFeedEntries.userId, userId),
+        ),
+      );
+
+  it('records a memberships change-feed entry when roles change', async () => {
+    setAuthMockUserId(editorUserId);
+    const target = await createMember(memberRoleId);
+    const before = (await membershipFeedEntriesFor(target.userId)).length;
+
+    const response = await updateRoles(target.membershipId, [helperRoleId]);
+
+    expect(response.errors).toBeUndefined();
+    expect((await membershipFeedEntriesFor(target.userId)).length).toBe(
+      before + 1,
+    );
+  });
+
+  it('records no change-feed entry when the role set is unchanged', async () => {
+    setAuthMockUserId(editorUserId);
+    const target = await createMember(memberRoleId);
+    const before = (await membershipFeedEntriesFor(target.userId)).length;
+
+    const response = await updateRoles(target.membershipId, [memberRoleId]);
+
+    expect(response.errors).toBeUndefined();
+    expect((await membershipFeedEntriesFor(target.userId)).length).toBe(before);
   });
 
   it('rejects removing Owner from the last owner', async () => {

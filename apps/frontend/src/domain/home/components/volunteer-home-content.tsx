@@ -34,14 +34,14 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@/i18n/navigation';
+import { useAppNow, useAppToday } from '@/lib/formatting/use-app-now';
 import { useFormatting } from '@/lib/formatting/use-formatting';
+import { addDays } from '@/lib/formatting/zoned';
 import {
-  addDays,
   getDayStripDaysFromCounts,
   getDiscoverWindow,
   groupByDay,
   intervalsOverlap,
-  startOfDay,
 } from '../lib/date-helpers';
 import {
   hasNextDiscoverDay,
@@ -98,9 +98,9 @@ export function VolunteerHomeContent({
 }: VolunteerHomeContentProps) {
   const t = useTranslations('VolunteerHome');
   const { formatDate } = useFormatting();
-  const [activeDiscoverDay, setActiveDiscoverDay] = useState<Date>(
-    startOfDay(new Date()),
-  );
+  const appNow = useAppNow();
+  const today = useAppToday();
+  const [activeDiscoverDay, setActiveDiscoverDay] = useState<Date>(today);
   const [discoverTab, setDiscoverTab] = useState<DiscoverTab>('assignments');
 
   const { data: myShiftInstancesPage, isLoading: isLoadingMy } =
@@ -119,7 +119,7 @@ export function VolunteerHomeContent({
       },
     );
 
-  const discoverOptions = useMemo(() => getDiscoverWindow(), []);
+  const discoverOptions = useMemo(() => getDiscoverWindow(today), [today]);
 
   const {
     data: availableShiftInstancesData,
@@ -238,8 +238,9 @@ export function VolunteerHomeContent({
     () =>
       getDayStripDaysFromCounts(availableShiftDayCounts ?? [], {
         minDays: 7,
+        now: today,
       }),
-    [availableShiftDayCounts],
+    [availableShiftDayCounts, today],
   );
 
   const availableGrouped = useMemo(
@@ -248,18 +249,17 @@ export function VolunteerHomeContent({
   );
 
   const { myThisWeekCount, discoverThisWeekCount } = useMemo(() => {
-    const start = startOfDay(new Date());
-    const end = addDays(start, 7);
+    const end = addDays(today, 7);
     const countThisWeek = (list: { actualStartsAt: string }[]) =>
       list.filter((item) => {
         const date = new Date(item.actualStartsAt);
-        return date >= start && date < end;
+        return date >= today && date < end;
       }).length;
     return {
       myThisWeekCount: countThisWeek(myShiftList),
       discoverThisWeekCount: countThisWeek(filteredAvailableShiftList),
     };
-  }, [myShiftList, filteredAvailableShiftList]);
+  }, [myShiftList, filteredAvailableShiftList, today]);
 
   const conflictingShiftIds = useMemo(() => {
     const booked = myShiftList
@@ -337,9 +337,8 @@ export function VolunteerHomeContent({
 
   // The soonest shift that hasn't ended yet — a shift that started today but
   // already finished must not be shown as the actionable "next" card.
-  const now = Date.now();
   const firstUpcomingIndex = myShiftList.findIndex(
-    (shift) => new Date(shift.actualEndsAt).getTime() >= now,
+    (shift) => new Date(shift.actualEndsAt).getTime() >= appNow.getTime(),
   );
   const nextShift =
     firstUpcomingIndex >= 0 ? myShiftList[firstUpcomingIndex] : undefined;
@@ -394,11 +393,13 @@ export function VolunteerHomeContent({
             (isJoinedShiftRosterStatus(nextShift.myInviteStatus) ? (
               <ShiftCardMy
                 shiftInstance={nextShift}
+                showDate
                 isPending={nextShift.isIntendingToJoin}
               />
             ) : (
               <ShiftCardMyShift
                 shiftInstance={nextShift}
+                showDate
                 isPending={nextShift.isIntendingToJoin}
               />
             ))}
@@ -443,8 +444,8 @@ export function VolunteerHomeContent({
   );
 
   const eventsThisWeekCount = useMemo(
-    () => countEventsThisWeek(joinedEvents, new Date()),
-    [joinedEvents],
+    () => countEventsThisWeek(joinedEvents, today),
+    [joinedEvents, today],
   );
   const eventCardLayout = getEventCardLayout(joinedEvents.length);
 
@@ -595,11 +596,10 @@ export function VolunteerHomeContent({
                   <div>
                     <div className="mb-4 flex items-center justify-between gap-2">
                       <h3 className="text-lg font-semibold text-foreground">
-                        {formatDate(selectedGroup.date, {
-                          weekday: 'long',
-                          day: 'numeric',
-                          month: 'long',
-                        })}
+                        {formatDate(
+                          selectedGroup.date,
+                          'weekdayLongDayMonthLong',
+                        )}
                       </h3>
                       <span className="shrink-0 text-base text-muted-foreground">
                         {t('yourShiftsCount', {

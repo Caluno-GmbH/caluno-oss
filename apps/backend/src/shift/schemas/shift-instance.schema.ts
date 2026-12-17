@@ -7,6 +7,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { users } from '../../auth/schemas/auth.schema';
 import { idColumn, timestampColumns } from '../../database/database-columns';
 import {
   ReimbursementTypeKey,
@@ -36,6 +37,20 @@ export const shiftInstances = snakeCase.table(
     isCancelled: boolean('is_cancelled').notNull().default(false),
     cancelledBySync: boolean('cancelled_by_sync').notNull().default(false),
     occurrenceIndex: integer('occurrence_index').notNull(),
+    // Set once planned attendance was turned into time entries (automatic run
+    // or confirmation). Volunteers joining later are compared against it.
+    plannedAttendanceAppliedAt: timestamp('planned_attendance_applied_at'),
+    plannedAttendanceAppliedById: text(
+      'planned_attendance_applied_by_id',
+    ).references(() => users.id, { onDelete: 'set null' }),
+    // Keeps an open confirm task alive when the unit switches from CONFIRM to
+    // AUTO: the occurrence finished under CONFIRM, so a coordinator still
+    // confirms it instead of the automatic job recording past times.
+    plannedAttendanceConfirmRequired: boolean(
+      'planned_attendance_confirm_required',
+    )
+      .notNull()
+      .default(false),
     ...timestampColumns,
   },
   (table) => [
@@ -45,6 +60,9 @@ export const shiftInstances = snakeCase.table(
     index('idx_si_active_range').on(table.actualStartsAt, table.actualEndsAt),
     index('idx_si_is_exception').on(table.isException),
     index('idx_si_is_cancelled').on(table.isCancelled),
+    index('idx_si_planned_attendance_applied_by_id').on(
+      table.plannedAttendanceAppliedById,
+    ),
   ],
 );
 

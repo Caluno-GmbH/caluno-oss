@@ -7,8 +7,6 @@
  * An existing Cookie header is left alone — `getDataClient` already sets one.
  */
 
-const INSTALLED = Symbol.for('caluno.ssrGraphqlCookieForwarding');
-
 type FetchInput = Parameters<typeof fetch>[0];
 
 export function graphqlRequestUrl(input: FetchInput): string {
@@ -73,17 +71,29 @@ export function createGraphqlCookieFetch(
   };
 }
 
+/**
+ * `fetch` functions that already forward the cookie, or that a forwarding
+ * wrapper already sits on top of. Tracking the functions instead of a global
+ * "installed" flag lets the wrapper come back when dev recompiles or Next
+ * re-patches `globalThis.fetch`, while still never stacking more than once per
+ * replaced `fetch`.
+ */
+const HANDLED_FETCHES = new WeakSet<object>();
+
+/**
+ * Installs the cookie-forwarding wrapper unless the current `globalThis.fetch`
+ * already carries it. Safe to call on every server render: a no-op when
+ * nothing changed, a reinstall when something replaced `fetch`.
+ * dev server reloads replace fetch.
+ */
 export function installSsrGraphqlCookieForwarding(options: {
   graphqlUrl: string;
   readCookieHeader: () => string | undefined | Promise<string | undefined>;
 }): void {
-  const globalRecord = globalThis as typeof globalThis & {
-    [INSTALLED]?: boolean;
-  };
-  if (globalRecord[INSTALLED]) return;
-  globalRecord[INSTALLED] = true;
-  globalThis.fetch = createGraphqlCookieFetch(
-    globalThis.fetch.bind(globalThis),
-    options,
-  );
+  const current = globalThis.fetch;
+  if (HANDLED_FETCHES.has(current)) return;
+  const wrapped = createGraphqlCookieFetch(current.bind(globalThis), options);
+  HANDLED_FETCHES.add(current);
+  HANDLED_FETCHES.add(wrapped);
+  globalThis.fetch = wrapped;
 }

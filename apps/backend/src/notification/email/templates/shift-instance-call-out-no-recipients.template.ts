@@ -80,6 +80,7 @@ export async function shiftInstanceCallOutNoRecipientsTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceCallOutNoRecipientsTemplate',
+    t,
     subject: t('shiftInstanceCallOutNoRecipients.subject', {
       shiftTitle: data.shiftTitle,
     }),

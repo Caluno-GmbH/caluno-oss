@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { count, eq } from 'drizzle-orm';
+import { count, eq, inArray } from 'drizzle-orm';
 import type { Database } from '../../database/database.module';
 import { DATABASE_CONNECTION } from '../../database/database-connection';
 import * as schema from '../../database/schema';
@@ -54,6 +54,31 @@ export class RequirementFormService {
       .from(schema.formSubmissions)
       .where(eq(schema.formSubmissions.formId, formId));
     return total;
+  }
+
+  /** Submission counts for many forms in one query (DataLoader batch). */
+  async countSubmissionsByFormIds(
+    formIds: string[],
+  ): Promise<Map<string, number>> {
+    if (formIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        formId: schema.formSubmissions.formId,
+        total: count(),
+      })
+      .from(schema.formSubmissions)
+      .where(inArray(schema.formSubmissions.formId, formIds))
+      .groupBy(schema.formSubmissions.formId);
+    return new Map(rows.map((row) => [row.formId, row.total]));
+  }
+
+  /** Block refs for many forms in one query (DataLoader batch). */
+  async findBlockRefsByFormIds(formIds: string[]) {
+    if (formIds.length === 0) return [];
+    return this.db.query.requirementFormBlockRefs.findMany({
+      where: { formId: { in: formIds } },
+      orderBy: { fieldOrder: 'asc' },
+    });
   }
 
   async findByShareToken(

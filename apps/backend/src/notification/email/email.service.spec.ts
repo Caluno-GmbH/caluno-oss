@@ -40,7 +40,7 @@ describe('EmailTransportService', () => {
   it('returns the provider message id on success', async () => {
     const result = await sendOnce(
       async () =>
-        new Response(JSON.stringify({ email: { id: 'tem-email-1' } }), {
+        new Response(JSON.stringify({ emails: [{ id: 'tem-email-1' }] }), {
           status: 200,
         }),
     );

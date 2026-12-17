@@ -6,7 +6,9 @@ import {
   getDayInstances,
   getWeekNumber,
   getWeekRange,
+  isInstanceInPast,
   toWeekParam,
+  withPreselectedInstance,
 } from './shift-instances';
 
 describe('getDayInstances', () => {
@@ -122,5 +124,53 @@ describe('getAdjacentWeekStart', () => {
   it('always lands on a week start', () => {
     const next = getAdjacentWeekStart(oct19, 'next');
     expect(getCurrentWeekStart(next).getTime()).toBe(next.getTime());
+  });
+});
+
+describe('withPreselectedInstance', () => {
+  const a = { id: 'a', masterId: 'shift' };
+  const b = { id: 'b', masterId: 'shift' };
+  const past = { id: 'past', masterId: 'shift' };
+
+  it('prepends a preselected instance that is missing', () => {
+    expect(withPreselectedInstance([a, b], past, 'shift')).toEqual([
+      past,
+      a,
+      b,
+    ]);
+  });
+
+  it('does not duplicate a preselected instance already present', () => {
+    expect(withPreselectedInstance([a, b], b, 'shift')).toEqual([a, b]);
+  });
+
+  it('returns the list unchanged without a preselected instance', () => {
+    expect(withPreselectedInstance([a, b], undefined, 'shift')).toEqual([a, b]);
+  });
+
+  it('ignores a preselected instance of another shift', () => {
+    const foreign = { id: 'foreign', masterId: 'other-shift' };
+    expect(withPreselectedInstance([a, b], foreign, 'shift')).toEqual([a, b]);
+  });
+});
+
+describe('isInstanceInPast', () => {
+  const now = new Date('2026-12-02T14:00:00.000Z'); // 15:00 Berlin
+
+  it('is true for yesterday', () => {
+    expect(isInstanceInPast('2026-12-01T17:00:00.000Z', now)).toBe(true);
+  });
+
+  it('is false for an occurrence that started earlier today', () => {
+    expect(isInstanceInPast('2026-12-02T07:00:00.000Z', now)).toBe(false);
+  });
+
+  it('uses the app timezone day boundary, not UTC', () => {
+    // 00:30 Berlin on Dec 2 is still "today" although it is Dec 1 in UTC.
+    expect(isInstanceInPast('2026-12-01T23:30:00.000Z', now)).toBe(false);
+  });
+
+  it('is false for tomorrow', () => {
+    expect(isInstanceInPast('2026-12-03T07:00:00.000Z', now)).toBe(false);
   });
 });

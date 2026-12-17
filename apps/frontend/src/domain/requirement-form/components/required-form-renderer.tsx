@@ -18,7 +18,7 @@ import {
 } from '@repo/ui';
 import { Check, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Control,
   type FieldErrors,
@@ -31,7 +31,10 @@ import {
   submitForm,
   submitRequiredForm,
 } from '@/domain/requirement-form/actions';
-import { resolveShareSubmitToken } from '@/domain/requirement-form/resolve-required-forms';
+import {
+  requiredFormItemKey,
+  resolveShareSubmitToken,
+} from '@/domain/requirement-form/resolve-required-forms';
 import {
   buildFieldSchema,
   type RenderableField,
@@ -51,6 +54,9 @@ export type RequiredFormItem = {
    * (`submitForm`) instead of `submitRequiredForm`.
    */
   shareToken?: string;
+  contextLabel?: string;
+  /** Overrides the component-level orgName when items span organizations. */
+  orgName?: string;
 };
 
 interface RequiredFormRendererProps {
@@ -123,8 +129,19 @@ export function RequiredFormRenderer({
   const tCommon = useTranslations('Common');
   const tActions = useTranslations('RequirementForm.actions');
 
-  const [submittedFormIds, setSubmittedFormIds] = useState<Set<string>>(
-    initialSubmittedFormIds,
+  const itemKey = useCallback(
+    (item: RequiredFormItem) =>
+      requiredFormItemKey(item, { targetType, targetId }),
+    [targetType, targetId],
+  );
+
+  const [submittedKeys, setSubmittedKeys] = useState<Set<string>>(
+    () =>
+      new Set(
+        forms
+          .filter((item) => initialSubmittedFormIds.has(item.form.id))
+          .map(itemKey),
+      ),
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
@@ -146,8 +163,8 @@ export function RequiredFormRenderer({
   );
 
   const pendingForms = useMemo(
-    () => sortedForms.filter((item) => !submittedFormIds.has(item.form.id)),
-    [sortedForms, submittedFormIds],
+    () => sortedForms.filter((item) => !submittedKeys.has(itemKey(item))),
+    [sortedForms, submittedKeys, itemKey],
   );
 
   // Keep the just-submitted batch visible while the auto-complete effect runs.
@@ -360,7 +377,8 @@ export function RequiredFormRenderer({
           return;
         }
 
-        setSubmittedFormIds((prev) => new Set([...prev, item.form.id]));
+        const key = itemKey(item);
+        setSubmittedKeys((prev) => new Set([...prev, key]));
       }
 
       // onComplete is triggered by the effect once pendingForms becomes empty.
@@ -412,7 +430,11 @@ export function RequiredFormRenderer({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <RequiredFormStepper forms={displayForms} currentStep={currentStep} />
+        <RequiredFormStepper
+          forms={displayForms}
+          currentStep={currentStep}
+          itemKey={itemKey}
+        />
 
         {currentStepHasStoredPrefill && (
           <p className="text-sm text-muted-foreground">
@@ -422,6 +444,11 @@ export function RequiredFormRenderer({
 
         <div className="space-y-6">
           <div>
+            {currentForm.contextLabel && (
+              <p className="text-sm font-medium text-muted-foreground">
+                {currentForm.contextLabel}
+              </p>
+            )}
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground">
                 {t('step', {
@@ -444,7 +471,7 @@ export function RequiredFormRenderer({
             form={currentForm.form}
             control={control}
             errors={errors}
-            formOrg={orgName ?? currentForm.form.name}
+            formOrg={currentForm.orgName ?? orgName ?? currentForm.form.name}
             onCancelField={(fieldId) => clearErrors(fieldId)}
           />
         </div>
@@ -497,21 +524,35 @@ export function RequiredFormRenderer({
 function RequiredFormStepper({
   forms,
   currentStep,
+  itemKey,
 }: {
   forms: RequiredFormItem[];
   currentStep: number;
+  itemKey: (item: RequiredFormItem) => string;
 }) {
   const t = useTranslations('RequiredFormRenderer');
+  const currentRef = useRef<HTMLLIElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-center on step change
+  useEffect(() => {
+    currentRef.current?.scrollIntoView({
+      block: 'nearest',
+      inline: 'center',
+    });
+  }, [currentStep]);
   return (
-    <nav aria-label={t('formProgress')}>
-      <ol className="flex w-full items-start">
+    <nav aria-label={t('formProgress')} className="overflow-x-auto pb-2">
+      <ol className="flex w-max min-w-full items-start">
         {forms.map((item, index) => {
           const isCompleted = index < currentStep;
           const isCurrent = index === currentStep;
           const isLast = index === forms.length - 1;
 
           return (
-            <li key={item.form.id} className="flex flex-1 items-start">
+            <li
+              key={itemKey(item)}
+              ref={isCurrent ? currentRef : undefined}
+              className="flex min-w-16 flex-1 items-start sm:min-w-40"
+            >
               <div className="flex flex-col items-center">
                 <div
                   className={cn(
@@ -534,11 +575,12 @@ function RequiredFormStepper({
                 </div>
                 <span
                   className={cn(
-                    'mt-2 hidden max-w-[6rem] text-center text-xs font-medium leading-tight sm:block lg:max-w-[8rem]',
+                    'mt-2 hidden w-36 break-words text-center text-xs font-medium leading-tight line-clamp-2 sm:block',
                     isCurrent || isCompleted
                       ? 'text-foreground'
                       : 'text-muted-foreground',
                   )}
+                  title={item.form.name}
                 >
                   {item.form.name}
                 </span>

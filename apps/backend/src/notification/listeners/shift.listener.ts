@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { AppI18nService } from '../../i18n/app-i18n.service';
 import { createEmailTemplateContext } from '../email/email-template-context';
+import {
+  shiftInstanceCalendarAttachment,
+  shiftSeriesCalendarCancellation,
+} from '../email/shift-instance-calendar-attachment';
 import { shiftDetailsChangedTemplate } from '../email/templates/shift-details-changed.template';
 import { shiftInstanceCancelledTemplate } from '../email/templates/shift-instance-cancelled.template';
 import { shiftInstanceInvitedTemplate } from '../email/templates/shift-instance-invited.template';
@@ -10,6 +14,7 @@ import { shiftInstanceJoinRequestedTemplate } from '../email/templates/shift-ins
 import { shiftInstanceJoinedTemplate } from '../email/templates/shift-instance-joined.template';
 import { shiftInstanceLeftTemplate } from '../email/templates/shift-instance-left.template';
 import { shiftInstanceRemovedTemplate } from '../email/templates/shift-instance-removed.template';
+import { shiftInstanceSeatOfferTemplate } from '../email/templates/shift-instance-seat-offer.template';
 import { shiftInstanceSeriesCancelledTemplate } from '../email/templates/shift-instance-series-cancelled.template';
 import { shiftInstanceVolunteerLeftTemplate } from '../email/templates/shift-instance-volunteer-left.template';
 import { shiftInstanceWaitlistJoinedTemplate } from '../email/templates/shift-instance-waitlist-joined.template';
@@ -128,7 +133,7 @@ export class ShiftListener {
           this.appI18n,
           recipient.locale,
         );
-        return shiftInstanceJoinApprovedTemplate(
+        const email = await shiftInstanceJoinApprovedTemplate(
           {
             organizationUnitName: payload.organizationUnitName,
             shiftId: payload.shiftId,
@@ -141,6 +146,11 @@ export class ShiftListener {
           },
           templateContext,
         );
+        // The volunteer now has a seat, so hand them the calendar entry too.
+        return {
+          ...email,
+          attachments: [shiftInstanceCalendarAttachment(payload)],
+        };
       },
     );
   }
@@ -190,7 +200,7 @@ export class ShiftListener {
           this.appI18n,
           recipient.locale,
         );
-        return shiftInstanceWaitlistPromotedTemplate(
+        const email = await shiftInstanceWaitlistPromotedTemplate(
           {
             organizationUnitName: payload.organizationUnitName,
             shiftId: payload.shiftId,
@@ -203,6 +213,11 @@ export class ShiftListener {
           },
           templateContext,
         );
+        // The volunteer now has a seat, so hand them the calendar entry too.
+        return {
+          ...email,
+          attachments: [shiftInstanceCalendarAttachment(payload)],
+        };
       },
     );
   }
@@ -271,6 +286,31 @@ export class ShiftListener {
     );
   }
 
+  @OnEvent(NotificationEvent.SHIFT_INSTANCE_SEAT_OFFER)
+  async handleShiftInstanceSeatOffer(
+    payload: NotificationEventPayloadMap[typeof NotificationEvent.SHIFT_INSTANCE_SEAT_OFFER],
+  ): Promise<void> {
+    await this.notificationService.sendNotification(
+      payload.recipientUserIds,
+      { event: NotificationEvent.SHIFT_INSTANCE_SEAT_OFFER },
+      async (recipient) =>
+        shiftInstanceSeatOfferTemplate(
+          {
+            kind: payload.kind,
+            organizationUnitName: payload.organizationUnitName,
+            shiftId: payload.shiftId,
+            shiftTitle: payload.shiftTitle,
+            shiftLocation: payload.shiftLocation,
+            instanceId: payload.instanceId,
+            recipientFirstName: recipient.firstName,
+            startsAt: payload.startsAt,
+            endsAt: payload.endsAt,
+          },
+          createEmailTemplateContext(this.appI18n, recipient.locale),
+        ),
+    );
+  }
+
   @OnEvent(NotificationEvent.SHIFT_INSTANCE_CANCELLED)
   async handleShiftInstanceCancelled(
     payload: NotificationEventPayloadMap[typeof NotificationEvent.SHIFT_INSTANCE_CANCELLED],
@@ -285,8 +325,12 @@ export class ShiftListener {
           this.appI18n,
           recipient.locale,
         );
-        return shiftInstanceCancelledTemplate(
+        const hasCalendarEntry = payload.joinedUserIds.includes(
+          recipient.userId,
+        );
+        const email = await shiftInstanceCancelledTemplate(
           {
+            calendarCancellation: hasCalendarEntry,
             organizationUnitName: payload.organizationUnitName,
             shiftTitle: payload.shiftTitle,
             shiftLocation: payload.shiftLocation,
@@ -296,6 +340,17 @@ export class ShiftListener {
           },
           templateContext,
         );
+        return hasCalendarEntry
+          ? {
+              ...email,
+              attachments: [
+                shiftInstanceCalendarAttachment(payload, {
+                  cancelled: true,
+                  recipientEmail: recipient.email,
+                }),
+              ],
+            }
+          : email;
       },
     );
   }
@@ -314,16 +369,32 @@ export class ShiftListener {
           this.appI18n,
           recipient.locale,
         );
-        return shiftInstanceSeriesCancelledTemplate(
+        const joinedInstances =
+          payload.joinedInstancesByUserId[recipient.userId] ?? [];
+        const hasCalendarEntry = joinedInstances.length > 0;
+        const email = await shiftInstanceSeriesCancelledTemplate(
           {
             organizationUnitName: payload.organizationUnitName,
             shiftTitle: payload.shiftTitle,
             shiftLocation: payload.shiftLocation,
             recipientFirstName: recipient.firstName,
             fromDate: payload.fromDate,
+            calendarCancellation: hasCalendarEntry,
           },
           templateContext,
         );
+        return hasCalendarEntry
+          ? {
+              ...email,
+              attachments: [
+                shiftSeriesCalendarCancellation(
+                  payload,
+                  joinedInstances,
+                  recipient.email,
+                ),
+              ],
+            }
+          : email;
       },
     );
   }
@@ -373,8 +444,10 @@ export class ShiftListener {
           this.appI18n,
           recipient.locale,
         );
-        return shiftInstanceRemovedTemplate(
+        const hasCalendarEntry = payload.wasJoined;
+        const email = await shiftInstanceRemovedTemplate(
           {
+            calendarCancellation: hasCalendarEntry,
             organizationUnitName: payload.organizationUnitName,
             shiftTitle: payload.shiftTitle,
             shiftLocation: payload.shiftLocation,
@@ -384,6 +457,17 @@ export class ShiftListener {
           },
           templateContext,
         );
+        return hasCalendarEntry
+          ? {
+              ...email,
+              attachments: [
+                shiftInstanceCalendarAttachment(payload, {
+                  cancelled: true,
+                  recipientEmail: recipient.email,
+                }),
+              ],
+            }
+          : email;
       },
     );
   }

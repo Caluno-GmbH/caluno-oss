@@ -79,6 +79,7 @@ export function BlockForm({
   readOnly,
   onPendingChange,
   onSuccess,
+  showSuccessToast = true,
 }: {
   blockId?: string;
   orgUId: string;
@@ -86,6 +87,7 @@ export function BlockForm({
   readOnly?: boolean;
   onPendingChange?: (isPending: boolean) => void;
   onSuccess: (id: string) => void;
+  showSuccessToast?: boolean;
 }) {
   const t = useTranslations('RequirementForm.block');
   const tField = useTranslations('RequirementForm.fieldForm');
@@ -224,7 +226,11 @@ export function BlockForm({
     if (result?.serverError) {
       toast.error(result.serverError);
     } else if (result?.data) {
-      toast.success(isEdit ? tActions('blockSaved') : tActions('blockCreated'));
+      if (showSuccessToast) {
+        toast.success(
+          isEdit ? tActions('blockSaved') : tActions('blockCreated'),
+        );
+      }
 
       if (isEdit && blockId) {
         await refreshBlock(blockId);
@@ -285,7 +291,7 @@ export function BlockForm({
   );
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit)} method="post" className="space-y-6">
       {readOnly && (
         <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
           <Lock className="mt-0.5 size-4 shrink-0" />

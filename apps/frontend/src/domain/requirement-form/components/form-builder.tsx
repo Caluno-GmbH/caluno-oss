@@ -85,6 +85,9 @@ export function FormBuilder({
   );
   const [saving, setSaving] = useState(false);
   const [addBlockOpen, setAddBlockOpen] = useState(false);
+  const [highlightedBlockId, setHighlightedBlockId] = useState<string | null>(
+    null,
+  );
   const [pendingNavigation, setPendingNavigation] =
     useState<GuardedNavigation | null>(null);
   const { open: openBlockSheet } = useSheetTrigger('block-form');
@@ -116,6 +119,7 @@ export function FormBuilder({
     const block = availableBlocks.find((block) => block.id === newBlockId);
     if (!block) return;
     setBlockRefs((refs) => appendBlockRef(refs, block.id, block, form.id));
+    setHighlightedBlockId(block.id);
     const next = new URLSearchParams(searchParams.toString());
     next.delete('addBlock');
     const qs = next.toString();
@@ -123,8 +127,18 @@ export function FormBuilder({
     router.refresh();
   }, [availableBlocks, searchParams, router, pathname, form.id]);
 
+  useEffect(() => {
+    if (!highlightedBlockId) return;
+    document
+      .getElementById(`builder-block-${highlightedBlockId}`)
+      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const timer = window.setTimeout(() => setHighlightedBlockId(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [highlightedBlockId]);
+
   function handleAddExistingBlock(block: FormBlock) {
     setBlockRefs((refs) => appendBlockRef(refs, block.id, block, form.id));
+    setHighlightedBlockId(block.id);
     setAddBlockOpen(false);
   }
 
@@ -209,6 +223,7 @@ export function FormBuilder({
               blockRefs={blockRefs}
               availableBlocks={availableBlocks}
               hasSubmissions={hasSubmissions}
+              highlightedBlockId={highlightedBlockId}
               onMove={(index, direction) =>
                 setBlockRefs((refs) => moveBlockRef(refs, index, direction))
               }

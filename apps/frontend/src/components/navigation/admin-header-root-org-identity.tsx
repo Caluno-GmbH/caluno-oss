@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { AdminHeaderOrgIdentity } from '@/components/navigation/admin-header-org-identity';
 import { usePageBreadcrumb } from '@/components/navigation/page-header-context';
 
-/** Pins the admin header to the root org unit for organisation-wide pages. */
+/** Pins the admin header to the root org unit for organization-wide pages. */
 export function AdminHeaderRootOrgIdentity({
   name,
   logoUrl,

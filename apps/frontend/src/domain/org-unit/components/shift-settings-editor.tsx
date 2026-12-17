@@ -17,9 +17,13 @@ import {
 } from '@repo/ui';
 import { Mail, Megaphone, UserCheck } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { PageActions } from '@/components/page-actions';
+import {
+  SettingsExtensionContext,
+  useSettingsExtensions,
+} from '@/components/settings-extensions';
 import {
   type GuardedNavigation,
   stripKnownLocalePrefix,
@@ -32,21 +36,27 @@ import {
   cloneShiftSettingsDraft,
   isShiftSettingsDirty,
   markAutomationSaved,
-  markIdVerificationSaved,
+  markUnitSettingsSaved,
   planShiftSettingsSave,
   type ShiftSettingsDraft,
   withAutomationPatch,
   withIdVerificationEnabled,
+  withTimeTrackingMethods,
 } from '../shift-settings-draft';
 import { AutomationCard, type AutomationCardSettings } from './automation-card';
 import { IdVerificationSettingsCard } from './id-verification-settings-card';
+import { PlannedAttendanceSettingsCard } from './planned-attendance-settings-card';
 import { SettingsSection } from './settings-section';
 
 interface ShiftSettingsEditorProps {
   organizationUnitId: string;
   organizationId: string;
   canEdit: boolean;
+  /** Whether "after confirmation" can be chosen (needs the EE task overview). */
+  plannedAttendanceConfirmAvailable: boolean;
   initialDraft: ShiftSettingsDraft;
+  /** Sections that save on their own, e.g. an EE slot. Not part of the draft. */
+  extraSections?: ReactNode;
 }
 
 const PRESENTATION = {
@@ -77,7 +87,9 @@ export function ShiftSettingsEditor({
   organizationUnitId,
   organizationId,
   canEdit,
+  plannedAttendanceConfirmAvailable,
   initialDraft,
+  extraSections,
 }: ShiftSettingsEditorProps) {
   const t = useTranslations('ShiftSettings');
   const tAutomations = useTranslations('Automations');
@@ -97,8 +109,10 @@ export function ShiftSettingsEditor({
     useState<GuardedNavigation | null>(null);
   const [confirmingSave, setConfirmingSave] = useState(false);
   const savingRef = useRef(false);
+  const extensions = useSettingsExtensions(saving || !canEdit);
 
-  const dirty = canEdit && isShiftSettingsDirty(saved, draft);
+  const dirty =
+    canEdit && (isShiftSettingsDirty(saved, draft) || extensions.dirty);
   const turningOn = automationsTurningOn(saved, draft);
   const turningOnNames = new Intl.ListFormat(locale, {
     type: 'conjunction',
@@ -127,6 +141,7 @@ export function ShiftSettingsEditor({
 
   function handleCancel() {
     setDraft(cloneShiftSettingsDraft(saved));
+    extensions.resetAll();
     setConfirmingSave(false);
   }
 
@@ -142,7 +157,19 @@ export function ShiftSettingsEditor({
   async function persist() {
     if (savingRef.current) return;
     const plan = planShiftSettingsSave(saved, draft);
-    if (plan.automations.length === 0 && plan.idVerificationEnabled === null) {
+    const unitFields = {
+      ...(plan.idVerificationEnabled === null
+        ? {}
+        : { idVerificationEnabled: plan.idVerificationEnabled }),
+      ...(plan.plannedAttendanceMode === null
+        ? {}
+        : { plannedAttendanceMode: plan.plannedAttendanceMode }),
+      ...(plan.checkInTimeTrackingEnabled === null
+        ? {}
+        : { checkInTimeTrackingEnabled: plan.checkInTimeTrackingEnabled }),
+    };
+    const unitChanged = Object.keys(unitFields).length > 0;
+    if (plan.automations.length === 0 && !unitChanged && !extensions.dirty) {
       return;
     }
 
@@ -163,14 +190,18 @@ export function ShiftSettingsEditor({
         savedAny = true;
       }
 
-      if (plan.idVerificationEnabled !== null) {
-        const enabled = plan.idVerificationEnabled;
+      if (unitChanged) {
         await updateUnit.mutateAsync({
           id: organizationUnitId,
-          input: { organizationId, idVerificationEnabled: enabled },
+          input: { organizationId, ...unitFields },
         });
-        baseline = markIdVerificationSaved(baseline, enabled);
+        baseline = markUnitSettingsSaved(baseline, unitFields);
         setSaved(baseline);
+        savedAny = true;
+      }
+
+      if (extensions.dirty) {
+        await extensions.saveAll();
         savedAny = true;
       }
 
@@ -225,7 +256,7 @@ export function ShiftSettingsEditor({
           disabled: !dirty || saving,
         }}
       >
-        <div className="mx-auto w-full max-w-3xl space-y-6">
+        <div className="w-full max-w-3xl space-y-6">
           {(urgentCall || discoveryEmail) && (
             <SettingsSection
               title={t('sections.staffing.title')}
@@ -293,20 +324,43 @@ export function ShiftSettingsEditor({
           )}
 
           <SettingsSection
-            title={t('sections.checkIn.title')}
-            description={t('sections.checkIn.description')}
+            title={t('sections.timeTracking.title')}
+            description={t('sections.timeTracking.description')}
           >
-            <IdVerificationSettingsCard
-              enabled={draft.idVerificationEnabled}
+            <PlannedAttendanceSettingsCard
+              checkInEnabled={draft.checkInTimeTrackingEnabled}
+              mode={draft.plannedAttendanceMode}
+              confirmAvailable={plannedAttendanceConfirmAvailable}
               canEdit={canEdit}
               isSaving={saving}
-              onEnabledChange={(enabled) =>
-                setDraft((current) =>
-                  withIdVerificationEnabled(current, enabled),
-                )
+              onChange={(patch) =>
+                setDraft((current) => withTimeTrackingMethods(current, patch))
               }
             />
           </SettingsSection>
+
+          {/* ID check happens at check-in; the stored value is kept while
+              exact time tracking is off. */}
+          {draft.checkInTimeTrackingEnabled && (
+            <SettingsSection
+              title={t('sections.checkIn.title')}
+              description={t('sections.checkIn.description')}
+            >
+              <IdVerificationSettingsCard
+                enabled={draft.idVerificationEnabled}
+                canEdit={canEdit}
+                isSaving={saving}
+                onEnabledChange={(enabled) =>
+                  setDraft((current) =>
+                    withIdVerificationEnabled(current, enabled),
+                  )
+                }
+              />
+            </SettingsSection>
+          )}
+          <SettingsExtensionContext value={extensions.registry}>
+            {extraSections}
+          </SettingsExtensionContext>
         </div>
       </PageActions>
 

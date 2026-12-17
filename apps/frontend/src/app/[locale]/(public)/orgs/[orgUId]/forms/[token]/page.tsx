@@ -78,7 +78,7 @@ export default async function PublicFormPage({ params }: Props) {
     initialSubmittedFormIds = new Set();
   } else {
     const [orgUnit, mySubmissions] = await Promise.all([
-      data.organizationUnit.findById(orgUId),
+      data.publicOrganizationUnit.findByIdWithRequiredForms(orgUId),
       data.requirementForm.findMyFormSubmissions(orgUId),
     ]);
 

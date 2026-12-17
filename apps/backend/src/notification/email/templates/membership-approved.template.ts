@@ -135,6 +135,7 @@ export async function membershipApprovedTemplate(
 
   return renderEmail({
     templateName: 'membershipApprovedTemplate',
+    t,
     subject: t('membershipApproved.subject', {
       organizationName: data.organizationName,
     }),

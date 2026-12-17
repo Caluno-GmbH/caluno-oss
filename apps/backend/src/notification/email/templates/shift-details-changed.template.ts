@@ -110,6 +110,7 @@ export async function shiftDetailsChangedTemplate(
 
   return renderEmail({
     templateName: 'shiftDetailsChangedTemplate',
+    t,
     subject: t('shiftDetailsChanged.subject', {
       shiftTitle: data.shiftTitle,
     }),

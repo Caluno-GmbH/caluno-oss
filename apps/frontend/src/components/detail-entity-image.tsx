@@ -1,16 +1,19 @@
 import { cn } from '@repo/ui';
 import { ImageIcon } from 'lucide-react';
 import Image from 'next/image';
+import { type FocalPoint, toObjectPosition } from '@/lib/focal-point';
 
 interface DetailCoverImageProps {
   src: string;
   alt: string;
+  focalPoint?: FocalPoint | null;
   className?: string;
 }
 
 export function DetailCoverImage({
   src,
   alt,
+  focalPoint,
   className,
 }: DetailCoverImageProps) {
   return (
@@ -26,6 +29,7 @@ export function DetailCoverImage({
         fill
         unoptimized
         className="object-cover"
+        style={{ objectPosition: toObjectPosition(focalPoint) }}
         sizes="(max-width: 768px) 100vw, 1024px"
       />
     </div>

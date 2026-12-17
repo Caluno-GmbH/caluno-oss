@@ -27,6 +27,12 @@ const FORM_SUBMISSION = `
   }
 `;
 
+const ADMIN_VOLUNTEER_SUBMISSION = `
+  query AdminVolunteerSubmission($id: String!) {
+    adminVolunteerSubmission(id: $id) { id formId }
+  }
+`;
+
 const FORM_SUBMISSIONS_BY_FORM = `
   query FormSubmissionsByForm($formId: String!, $limit: Int, $offset: Int) {
     formSubmissionsByForm(formId: $formId, limit: $limit, offset: $offset) {
@@ -247,5 +253,119 @@ describe('form submission queries tenant scope', () => {
     expect(
       response.data?.formSubmissionsForVolunteer?.map((s) => s.id),
     ).toEqual([submission.id]);
+  });
+
+  it('shows a pending applicant a sub-unit assignment form to the parent-unit reviewer', async () => {
+    const { createMembershipRequest } = await import('./factories/index.js');
+    const reviewerUnit = await db.query.organizationUnits.findFirst({
+      where: { id: unitBId },
+      columns: { typeId: true },
+    });
+    if (!reviewerUnit) throw new Error('Reviewer unit not found');
+    const assignmentUnit = await createUnit(db, {
+      organizationId: orgBId,
+      typeId: reviewerUnit.typeId,
+      name: `Assignment Unit ${crypto.randomUUID()}`,
+      parentId: unitBId,
+    });
+    const volunteer = await createUser(db);
+    const { form } = await createRequirementForm(db, {
+      organizationId: orgBId,
+      organizationUnitId: assignmentUnit.id,
+      createdById: testUserId,
+    });
+    const submission = await createFormSubmission(db, {
+      formId: form.id,
+      userId: volunteer.id,
+      organizationUnitId: assignmentUnit.id,
+    });
+    await createMembershipRequest(db, {
+      userId: volunteer.id,
+      organizationUnitId: unitBId,
+    });
+
+    const [listResponse, detailResponse] = await Promise.all([
+      graphqlRequest<{
+        formSubmissionsForVolunteer?: { id: string }[];
+      }>(app, {
+        query: FORM_SUBMISSIONS_FOR_VOLUNTEER,
+        variables: { userId: volunteer.id },
+        headers: { 'x-organization-unit-id': unitBId },
+      }),
+      graphqlRequest<{
+        adminVolunteerSubmission?: { id: string } | null;
+      }>(app, {
+        query: ADMIN_VOLUNTEER_SUBMISSION,
+        variables: { id: submission.id },
+        headers: { 'x-organization-unit-id': unitBId },
+      }),
+    ]);
+
+    expect(listResponse.errors).toBeUndefined();
+    expect(
+      listResponse.data?.formSubmissionsForVolunteer?.map((s) => s.id),
+    ).toEqual([submission.id]);
+    expect(detailResponse.errors).toBeUndefined();
+    expect(detailResponse.data?.adminVolunteerSubmission?.id).toBe(
+      submission.id,
+    );
+  });
+
+  it('does not show a sibling-unit form to a sub-unit reviewer', async () => {
+    const { createMembershipRequest } = await import('./factories/index.js');
+    const parentUnit = await db.query.organizationUnits.findFirst({
+      where: { id: unitBId },
+      columns: { typeId: true },
+    });
+    if (!parentUnit) throw new Error('Parent unit not found');
+    const reviewerUnit = await createUnit(db, {
+      organizationId: orgBId,
+      typeId: parentUnit.typeId,
+      name: `Reviewer Unit ${crypto.randomUUID()}`,
+      parentId: unitBId,
+    });
+    const siblingUnit = await createUnit(db, {
+      organizationId: orgBId,
+      typeId: parentUnit.typeId,
+      name: `Sibling Unit ${crypto.randomUUID()}`,
+      parentId: unitBId,
+    });
+    const volunteer = await createUser(db);
+    const { form } = await createRequirementForm(db, {
+      organizationId: orgBId,
+      organizationUnitId: siblingUnit.id,
+      createdById: testUserId,
+    });
+    const siblingSubmission = await createFormSubmission(db, {
+      formId: form.id,
+      userId: volunteer.id,
+      organizationUnitId: siblingUnit.id,
+    });
+    await createMembershipRequest(db, {
+      userId: volunteer.id,
+      organizationUnitId: reviewerUnit.id,
+    });
+
+    const [listResponse, detailResponse] = await Promise.all([
+      graphqlRequest<{
+        formSubmissionsForVolunteer?: { id: string }[];
+      }>(app, {
+        query: FORM_SUBMISSIONS_FOR_VOLUNTEER,
+        variables: { userId: volunteer.id },
+        headers: { 'x-organization-unit-id': reviewerUnit.id },
+      }),
+      graphqlRequest<{
+        adminVolunteerSubmission?: { id: string } | null;
+      }>(app, {
+        query: ADMIN_VOLUNTEER_SUBMISSION,
+        variables: { id: siblingSubmission.id },
+        headers: { 'x-organization-unit-id': reviewerUnit.id },
+      }),
+    ]);
+
+    expect(listResponse.errors).toBeUndefined();
+    expect(listResponse.data?.formSubmissionsForVolunteer).toEqual([]);
+    expect(detailResponse.errors).toBeUndefined();
+    expect(detailResponse.data?.adminVolunteerSubmission).toBe(null);
   });
 });

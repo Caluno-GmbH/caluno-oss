@@ -41,7 +41,7 @@ test.describe('Organization settings validation', () => {
   });
 
   test.describe('form structure', () => {
-    test('shows all organisation unit fields and controls', async () => {
+    test('shows all organization unit fields and controls', async () => {
       await expect(org.nameInput).toBeVisible();
       await expect(org.contactPersonNameInput).toBeVisible();
       await expect(org.contactEmailInput).toBeVisible();
@@ -62,13 +62,13 @@ test.describe('Organization settings validation', () => {
       await expect(org.logoInput).toHaveAttribute('accept', /image\/png/);
     });
 
-    test('loads the existing organisation unit name', async () => {
+    test('loads the existing organization unit name', async () => {
       await expect(org.nameInput).toHaveValue(orgName);
     });
   });
 
   test.describe('required fields', () => {
-    test('organisation name must be at least 2 characters', async ({
+    test('organization name must be at least 2 characters', async ({
       page,
     }) => {
       await org.fillForm({ name: '' });

@@ -24,6 +24,8 @@ export type EmailSendResult =
   | { ok: true; providerMessageId: string | null }
   | { ok: false; retryable: boolean; error: Error };
 
+const DEFAULT_FROM_EMAIL = 'noreply@caluno.org';
+
 interface ScalewayConfig {
   secretKey: string;
   projectId: string;
@@ -35,11 +37,58 @@ interface ScalewayConfig {
 interface SmtpConfig {
   host: string;
   port: number;
+  authenticated: boolean;
   fromEmail: string;
   fromName?: string;
 }
 
 const SEND_TIMEOUT_MS = 20_000;
+
+export type SmtpSecurity = 'TLS' | 'STARTTLS' | 'NONE';
+
+const DEFAULT_SMTP_PORTS: Record<SmtpSecurity, number> = {
+  TLS: 465,
+  STARTTLS: 587,
+  NONE: 25,
+};
+
+/**
+ * Works out the SMTP connection security and port from optional settings.
+ * Security defaults to STARTTLS when credentials are set (a real provider),
+ * to TLS when only port 465 is given, and to NONE without credentials (local
+ * Mailpit). The port defaults to the standard one for the security mode.
+ */
+export function resolveSmtpSecurity(input: {
+  security?: string;
+  port?: string;
+  authenticated: boolean;
+}): { security: SmtpSecurity; port: number } {
+  const port = input.port ? Number.parseInt(input.port, 10) : undefined;
+  if (port !== undefined && !(port > 0 && port <= 65535)) {
+    throw new Error(`Invalid SMTP_PORT "${input.port}"`);
+  }
+
+  let security: SmtpSecurity;
+  const requested = input.security?.trim().toUpperCase();
+  if (requested) {
+    if (
+      requested !== 'TLS' &&
+      requested !== 'STARTTLS' &&
+      requested !== 'NONE'
+    ) {
+      throw new Error(
+        `Invalid SMTP_SECURITY "${input.security}": use TLS, STARTTLS or NONE`,
+      );
+    }
+    security = requested;
+  } else if (!input.authenticated) {
+    security = 'NONE';
+  } else {
+    security = port === 465 ? 'TLS' : 'STARTTLS';
+  }
+
+  return { security, port: port ?? DEFAULT_SMTP_PORTS[security] };
+}
 
 function summarize(text: string, maxLength = 300): string {
   const collapsed = text.replace(/\s+/g, ' ').trim();
@@ -63,29 +112,59 @@ export class EmailTransportService {
 
   constructor(private readonly configService: ConfigService) {
     const secretKey = this.configService.get<string>('TEM_SECRET_KEY');
-    const smtpHost = this.configService.get<string>('SMTP_HOST');
-    const smtpPort = this.configService.get<string>('SMTP_PORT');
+    const fromEmail =
+      this.configService.get<string>('EMAIL_FROM_ADDRESS') ||
+      DEFAULT_FROM_EMAIL;
 
     if (secretKey) {
       this.scaleway = {
         secretKey,
         projectId: this.configService.getOrThrow<string>('PROJECT_ID'),
         region: this.configService.getOrThrow<string>('TEM_REGION'),
-        fromEmail: 'noreply@caluno.org',
+        fromEmail,
         fromName: 'Caluno',
       };
-    } else if (smtpHost && smtpPort) {
-      this.smtp = {
-        host: smtpHost,
-        port: Number.parseInt(smtpPort, 10),
-        fromEmail: 'noreply@caluno.org',
-        fromName: 'Caluno',
-      };
-      this.transporter = nodemailer.createTransport({
-        host: this.smtp.host,
-        port: this.smtp.port,
-        ignoreTLS: true,
-      });
+    } else {
+      const smtpHost = this.configService.get<string>('SMTP_HOST');
+
+      if (smtpHost) {
+        const smtpUser = this.configService.get<string>('SMTP_USER');
+        const smtpPassword = this.configService.get<string>('SMTP_PASSWORD');
+        const authenticated = Boolean(smtpUser && smtpPassword);
+        const { security, port } = resolveSmtpSecurity({
+          security: this.configService.get<string>('SMTP_SECURITY'),
+          port: this.configService.get<string>('SMTP_PORT'),
+          authenticated,
+        });
+        if (security === 'NONE' && authenticated) {
+          this.logger.warn(
+            'SMTP_SECURITY=NONE with credentials: they are sent in cleartext',
+          );
+        }
+        this.smtp = {
+          host: smtpHost,
+          port,
+          authenticated,
+          fromEmail,
+          fromName: 'Caluno',
+        };
+        this.transporter = nodemailer.createTransport({
+          host: smtpHost,
+          port,
+          // TLS: encrypted from the first byte. STARTTLS: plaintext greeting,
+          // then a mandatory upgrade (never silently downgraded). NONE:
+          // plaintext only (local Mailpit).
+          secure: security === 'TLS',
+          requireTLS: security === 'STARTTLS',
+          ignoreTLS: security === 'NONE',
+          ...(authenticated
+            ? { auth: { user: smtpUser, pass: smtpPassword } }
+            : {}),
+          connectionTimeout: SEND_TIMEOUT_MS,
+          greetingTimeout: SEND_TIMEOUT_MS,
+          socketTimeout: SEND_TIMEOUT_MS,
+        });
+      }
     }
   }
 
@@ -100,6 +179,9 @@ export class EmailTransportService {
           subject: email.subject,
           html: email.html,
           text: email.text ?? this.htmlToText(email.html),
+          headers: email.emailId
+            ? { 'X-Caluno-Email-Id': email.emailId }
+            : undefined,
           attachments: email.attachments?.map((attachment) => ({
             ...attachment,
             contentDisposition: attachment.cid ? 'inline' : 'attachment',
@@ -171,7 +253,8 @@ export class EmailTransportService {
         : undefined,
       attachments: email.attachments?.map((attachment) => ({
         name: attachment.filename,
-        type: attachment.contentType,
+        // Scaleway checks the type against an allowlist of bare MIME types.
+        type: attachment.contentType.split(';')[0].trim(),
         content: attachment.content.toString('base64'),
         ...(attachment.cid ? { content_id: attachment.cid } : {}),
       })),
@@ -229,9 +312,9 @@ export class EmailTransportService {
     try {
       const payload = (await response.json()) as {
         id?: string;
-        email?: { id?: string };
+        emails?: { id?: string }[];
       } | null;
-      return payload?.id ?? payload?.email?.id ?? null;
+      return payload?.emails?.[0]?.id ?? payload?.id ?? null;
     } catch {
       return null;
     }

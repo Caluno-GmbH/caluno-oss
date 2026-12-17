@@ -69,6 +69,8 @@ function buildCollector(overrides?: {
 }
 
 const ctx = {
+  translate: (key: string, args?: Record<string, string | number>) =>
+    args ? `${key}:${JSON.stringify(args)}` : key,
   rowIds: ['te-1'],
   unitIds: ['unit-1'],
   organizationUnitId: 'unit-1',
@@ -147,7 +149,32 @@ describe('TimesheetsExportCollector', () => {
     expect(result.rows[0]?.cells.createdBy).toBe('admin@example.com');
   });
 
-  it('falls back to the organisation-unit address for a shiftless entry', async () => {
+  it('names the planned attendance origin in "created by"', async () => {
+    const { collector } = buildCollector({
+      entries: [
+        { ...baseEntry, id: 'te-1', source: 'PLANNING_AUTO' },
+        {
+          ...baseEntry,
+          id: 'te-2',
+          source: 'PLANNING_CONFIRMED',
+          createdById: 'u2',
+        },
+      ],
+      users: [baseUser, { ...baseUser, id: 'u2', name: 'Admin' }],
+    });
+
+    const result = await collector.collect({
+      ...ctx,
+      rowIds: ['te-1', 'te-2'],
+    });
+
+    expect(result.rows.map((row) => row.cells.createdBy)).toEqual([
+      'export.values.timesheets.fromPlanningAuto',
+      'export.values.timesheets.fromPlanningConfirmed:{"name":"Admin"}',
+    ]);
+  });
+
+  it('falls back to the organization-unit address for a shiftless entry', async () => {
     const { collector, organizationUnitDataService } = buildCollector({
       organizationUnit: {
         street: 'Org St 1',
@@ -162,7 +189,7 @@ describe('TimesheetsExportCollector', () => {
     expect(result.rows[0]?.cells.location).toBe('Org St 1, 10115 Berlin');
   });
 
-  it('prefers the shift-instance location over the organisation-unit address', async () => {
+  it('prefers the shift-instance location over the organization-unit address', async () => {
     const { collector, organizationUnitDataService } = buildCollector({
       entries: [{ ...baseEntry, shiftInstanceId: 'si-1' }],
       instances: [

@@ -51,6 +51,7 @@ export async function eventJoinedTemplate(
 
   return renderEmail({
     templateName: 'eventJoinedTemplate',
+    t,
     subject: t('eventJoined.subject', {
       eventTitle: data.eventTitle,
       volunteerName: data.volunteerName,

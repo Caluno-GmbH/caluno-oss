@@ -1,4 +1,5 @@
 import { Field, InputType } from '@nestjs/graphql';
+import { FocalPointInput } from '../../shared/focal-point';
 
 @InputType()
 export class CreateEventInput {
@@ -12,10 +13,10 @@ export class CreateEventInput {
   location?: string | null;
 
   @Field(() => String, { nullable: true })
-  logoFileId?: string | null;
-
-  @Field(() => String, { nullable: true })
   coverFileId?: string | null;
+
+  @Field(() => FocalPointInput, { nullable: true })
+  coverFocalPoint?: FocalPointInput | null;
 
   @Field(() => Date)
   startsAt!: Date;

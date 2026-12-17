@@ -24,6 +24,7 @@ import {
   getApprovalConfig,
   getVisibilityConfig,
 } from '@/domain/shift/lib/shift-badge-config';
+import { EeClientSlot } from '@/edition/enterprise-client-slot';
 import { Link } from '@/i18n/navigation';
 import { getFormatting } from '@/lib/formatting/formatting-server';
 import { shiftInstanceEditPath } from '../routes';
@@ -71,7 +72,7 @@ export async function ShiftInstanceInformationCard({
   return (
     <Card className="h-full">
       <CardHeader className="items-center">
-        <CardTitle className="text-lg">
+        <CardTitle className="min-w-0 text-lg hyphens-auto">
           {t('instanceDetail.informationTitle')}
         </CardTitle>
         {canManage ? (
@@ -106,6 +107,7 @@ export async function ShiftInstanceInformationCard({
             <CalendarSync className="text-muted-foreground shrink-0" />
             <span>{formatRrulePattern(rrule)}</span>
           </li>
+          <EeClientSlot ee="pauschale-row" instanceId={instanceId} />
           <li className="flex gap-2 items-center">
             <LockKeyholeOpen className="text-muted-foreground shrink-0" />
             <Badge variant={visibilityConfig[visibility].variant}>

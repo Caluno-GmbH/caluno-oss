@@ -13,7 +13,6 @@ export type CreateEventOptions = {
   slug?: string;
   description?: string | null;
   location?: string | null;
-  logoUrl?: string | null;
   coverUrl?: string | null;
   startsAt?: Date;
   endsAt?: Date;
@@ -43,7 +42,6 @@ export const createEvent = async (
       slug: options.slug ?? slugify(title),
       description: options.description ?? null,
       location: options.location ?? null,
-      logoUrl: options.logoUrl ?? null,
       coverUrl: options.coverUrl ?? null,
       startsAt,
       endsAt,

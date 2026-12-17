@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { AppI18nService } from '../../i18n/app-i18n.service';
 import { createEmailTemplateContext } from '../email/email-template-context';
+import { eventCalendarAttachment } from '../email/shift-instance-calendar-attachment';
 import { eventCancelledTemplate } from '../email/templates/event-cancelled.template';
 import { eventDetailsChangedTemplate } from '../email/templates/event-details-changed.template';
 import { eventInvitedTemplate } from '../email/templates/event-invited.template';
@@ -103,8 +104,12 @@ export class EventListener {
           this.appI18n,
           recipient.locale,
         );
-        return eventCancelledTemplate(
+        const hasCalendarEntry = payload.joinedUserIds.includes(
+          recipient.userId,
+        );
+        const email = await eventCancelledTemplate(
           {
+            calendarCancellation: hasCalendarEntry,
             organizationUnitName: payload.organizationUnitName,
             eventTitle: payload.eventTitle,
             eventLocation: payload.eventLocation,
@@ -114,6 +119,17 @@ export class EventListener {
           },
           templateContext,
         );
+        return hasCalendarEntry
+          ? {
+              ...email,
+              attachments: [
+                eventCalendarAttachment(payload, {
+                  cancelled: true,
+                  recipientEmail: recipient.email,
+                }),
+              ],
+            }
+          : email;
       },
     );
   }
@@ -132,8 +148,10 @@ export class EventListener {
           this.appI18n,
           recipient.locale,
         );
-        return eventRemovedTemplate(
+        const hasCalendarEntry = payload.wasJoined;
+        const email = await eventRemovedTemplate(
           {
+            calendarCancellation: hasCalendarEntry,
             organizationUnitName: payload.organizationUnitName,
             eventTitle: payload.eventTitle,
             eventLocation: payload.eventLocation,
@@ -143,6 +161,17 @@ export class EventListener {
           },
           templateContext,
         );
+        return hasCalendarEntry
+          ? {
+              ...email,
+              attachments: [
+                eventCalendarAttachment(payload, {
+                  cancelled: true,
+                  recipientEmail: recipient.email,
+                }),
+              ],
+            }
+          : email;
       },
     );
   }

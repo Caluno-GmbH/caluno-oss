@@ -3,11 +3,11 @@
 # both execute on Node (the `next` bin's node shebang, never `bun --bun`).
 FROM ghcr.io/caluno-gmbh/mirror/oven-bun:1 AS bun
 
-FROM node:24-slim AS builder
+FROM node:26-slim AS builder
 
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 
-# sentry-cli needs this during `next build`; kept at the top so it stays cached.
+# sentry cli needs this during `next build`; kept at the top so it stays cached.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
@@ -23,6 +23,7 @@ COPY packages/bundle-email/package.json ./packages/bundle-email/
 COPY packages/data/package.json ./packages/data/
 COPY packages/ui/package.json ./packages/ui/
 COPY packages/observability/package.json ./packages/observability/
+COPY packages/ics/package.json ./packages/ics/
 COPY packages/lifespan/package.json ./packages/lifespan/
 COPY packages/password-policy/package.json ./packages/password-policy/
 COPY packages/typescript-config/package.json ./packages/typescript-config/
@@ -39,6 +40,7 @@ COPY packages/bundle-email ./packages/bundle-email
 COPY packages/data ./packages/data
 COPY packages/ui ./packages/ui
 COPY packages/observability ./packages/observability
+COPY packages/ics ./packages/ics
 COPY packages/lifespan ./packages/lifespan
 COPY packages/password-policy ./packages/password-policy
 COPY packages/typescript-config ./packages/typescript-config
@@ -48,6 +50,7 @@ RUN bun run --cwd packages/data codegen
 
 # Build @repo/observability (dist/ is dockerignored; next build imports its exports)
 RUN bun run --cwd packages/observability build
+RUN bun run --cwd packages/ics build
 RUN bun run --cwd packages/lifespan build
 RUN bun run --cwd packages/password-policy build
 RUN bun run --cwd packages/bundle-email build
@@ -81,7 +84,7 @@ RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
     bun run build
 
 
-FROM node:24-slim AS runner
+FROM node:26-slim AS runner
 
 WORKDIR /app
 

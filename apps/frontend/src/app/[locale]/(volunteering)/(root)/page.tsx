@@ -3,6 +3,7 @@ import {
   MembershipRequestStatus,
   ShiftInviteStatus,
 } from '@repo/data';
+import { getNow } from 'next-intl/server';
 import { VolunteerHomeContent } from '@/domain/home/components/volunteer-home-content';
 import { getDiscoverWindow } from '@/domain/home/lib/date-helpers';
 import { PARTICIPATING_EVENT_STATUSES } from '@/domain/home/lib/my-events';
@@ -32,7 +33,7 @@ export default async function VolunteeringHomePage({
     myMembershipRequests,
   ] = await Promise.all([
     client.shift.findMyShiftInstances({ limit: 10, includeIntended: true }),
-    client.shift.findAvailableShiftInstances(getDiscoverWindow()),
+    client.shift.findAvailableShiftInstances(getDiscoverWindow(await getNow())),
     client.event.findAvailableEvents({ limit: 10 }),
     client.shift.findMyShiftInstances({
       limit: 10,

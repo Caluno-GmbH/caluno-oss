@@ -16,6 +16,7 @@ const entry = (
   id: 'x',
   status: TimeEntryStatus.Closed,
   endedAt: null,
+  source: null,
   shiftInstance: {
     id: 'shift-instance-x',
     overrideTitle: null,

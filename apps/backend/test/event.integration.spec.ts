@@ -1860,6 +1860,7 @@ describe('updateEventInviteStatus (admin uninvite)', () => {
   it('re-invites ADMIN_REJECTED when explicitly included in inviteMembersToEvent', async () => {
     const event = await createEvent(db, { organizationUnitId });
     const volunteer = await createUser(db);
+    await addMembership(db, volunteer.id, organizationUnitId);
     await db.insert(schema.eventInvites).values({
       eventId: event.id,
       userId: volunteer.id,
@@ -1897,6 +1898,7 @@ describe('updateEventInviteStatus (admin uninvite)', () => {
     const event = await createEvent(db, { organizationUnitId });
     const rejected = await createUser(db);
     const fresh = await createUser(db);
+    await addMembership(db, fresh.id, organizationUnitId);
     await db.insert(schema.eventInvites).values({
       eventId: event.id,
       userId: rejected.id,
@@ -1969,6 +1971,7 @@ describe('updateEventInviteStatus (admin uninvite)', () => {
     const event = await createEvent(db, { organizationUnitId });
     const selfUserId = getAuthMockUserId();
     const otherUser = await createUser(db);
+    await addMembership(db, otherUser.id, organizationUnitId);
 
     await graphqlRequestRequiringData<{
       inviteMembersToEvent: { id: string };
@@ -2754,5 +2757,62 @@ describe('EventService.updateEventInviteStatus — required forms (VOLI-1702)', 
     );
 
     expect(updated.status).toBe(EventInviteStatus.JOINED);
+  });
+
+  it('rejects volunteer accept from a non-member', async () => {
+    const user = await createUser(db);
+    const event = await createEvent(db, { organizationUnitId });
+    await db.insert(schema.eventInvites).values({
+      eventId: event.id,
+      userId: user.id,
+      status: EventInviteStatus.ADMIN_INVITED,
+    });
+
+    await expect(
+      eventService.updateEventInviteStatus(
+        user.id,
+        event.id,
+        EventInviteStatus.JOINED,
+      ),
+    ).rejects.toBeInstanceOf(ConflictGraphQLError);
+
+    const invite = await db.query.eventInvites.findFirst({
+      where: { eventId: event.id, userId: user.id },
+    });
+    expect(invite?.status).toBe(EventInviteStatus.ADMIN_INVITED);
+  });
+});
+
+describe('public event reads of a soft-deleted unit', () => {
+  let app: INestApplication;
+  let db: Database;
+
+  beforeAll(async () => {
+    const context = await getGraphqlTestContext();
+    app = context.app;
+    db = context.db;
+  });
+
+  it('does not resolve events whose unit is soft-deleted', async () => {
+    const { organization, type } = await createOrganizationWithType(
+      db,
+      `Deleted Unit Org ${crypto.randomUUID()}`,
+    );
+    const deletedUnit = await createUnit(db, {
+      organizationId: organization.id,
+      typeId: type.id,
+      name: `Deleted Unit ${crypto.randomUUID()}`,
+      deletedAt: new Date(),
+    });
+    const event = await createEvent(db, {
+      organizationUnitId: deletedUnit.id,
+    });
+    const eventService = app.get(EventService);
+
+    expect(await eventService.findByIdPublic(event.id)).toBeNull();
+    expect(await eventService.findPublicBySlug(event.slug)).toBeNull();
+    expect(await eventService.findAllPublicByOrgUnit(deletedUnit.id)).toEqual(
+      [],
+    );
   });
 });

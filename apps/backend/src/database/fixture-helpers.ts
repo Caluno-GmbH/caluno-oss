@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { PlannedAttendanceMode } from '../organization/enums/planned-attendance-mode.enum';
 import { ReimbursementTypeKey } from '../shared/reimbursement-type-key';
 import { ShiftInviteStatus, ShiftVisibility } from '../shift/enums';
 import { expandShift } from '../shift/utils/rrule-expander';
@@ -71,7 +72,6 @@ export type FixtureEventInput = {
   description?: string | null;
   location?: string | null;
   coverUrl?: string | null;
-  logoUrl?: string | null;
   startsAt: Date;
   endsAt: Date;
 };
@@ -686,7 +686,6 @@ export const ensureEvent = async (
       slug: slugify(event.title),
       description: event.description ?? null,
       location: event.location ?? null,
-      logoUrl: event.logoUrl ?? null,
       coverUrl: event.coverUrl ?? null,
       startsAt: event.startsAt,
       endsAt: event.endsAt,
@@ -700,4 +699,15 @@ export const ensureEvent = async (
   }
 
   return createdEvent;
+};
+
+/**
+ * Time tracking by QR check-in only, the setting units had before simplified
+ * tracking became the default for new units. The demo and Testing fixtures
+ * keep it so check-in stays demonstrable and the e2e check-in flows run.
+ */
+export const QR_CHECK_IN_TIME_TRACKING = {
+  checkInTimeTrackingEnabled: true,
+  plannedAttendanceMode: PlannedAttendanceMode.OFF,
+  plannedAttendanceModeChangedAt: null,
 };

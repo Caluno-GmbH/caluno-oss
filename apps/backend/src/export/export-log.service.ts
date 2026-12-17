@@ -15,7 +15,7 @@ export interface RecordExportInput {
   tableKind: ExportTable;
   columns: string[];
   includedTechnicalIds: boolean;
-  /** Whether the export also covered descendant organisation units. */
+  /** Whether the export also covered descendant organization units. */
   includedSubUnits: boolean;
   rowCount: number;
   subjectUserIds: string[];

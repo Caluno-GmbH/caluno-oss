@@ -12,7 +12,8 @@ import { Link } from '@/i18n/navigation';
 
 interface CheckInUnavailableCardProps {
   // `noPermission`: the caller holds check-in:manage in no org unit.
-  reason?: 'notFound' | 'noPermission';
+  // `checkInOff`: all their check-in units track times from planning.
+  reason?: 'notFound' | 'noPermission' | 'checkInOff';
 }
 
 export async function CheckInUnavailableCard({
@@ -31,12 +32,18 @@ export async function CheckInUnavailableCard({
             ) : (
               <ScanQrCode className="size-5 text-muted-foreground" />
             )}
-            {noPermission ? t('noPermissionTitle') : t('unavailableTitle')}
+            {noPermission
+              ? t('noPermissionTitle')
+              : reason === 'checkInOff'
+                ? t('checkInOffTitle')
+                : t('unavailableTitle')}
           </CardTitle>
           <CardDescription>
             {noPermission
               ? t('noPermissionDescription')
-              : t('unavailableDescription')}
+              : reason === 'checkInOff'
+                ? t('checkInOffDescription')
+                : t('unavailableDescription')}
           </CardDescription>
         </CardHeader>
         <CardContent>

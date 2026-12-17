@@ -1,17 +1,20 @@
 'use client';
 
 import {
-  formatRrulePattern,
   isRecurringRrule,
+  MembershipRequestStatus,
+  PermissionKey,
   ShiftInviteStatus,
   ShiftVisibility,
   type WeeklyShiftInstance,
 } from '@repo/data';
+import { useHasPermission } from '@repo/data/react';
 import {
   ActionTooltip,
   Badge,
   Button,
   Card,
+  InfoTooltip,
   type VolunteeringShiftCardVolunteer,
   VolunteeringShiftCardVolunteers,
 } from '@repo/ui';
@@ -26,6 +29,7 @@ import { useTranslations } from 'next-intl';
 import { useTransition } from 'react';
 import { toast } from 'sonner';
 import { EeClientSlot } from '@/edition/enterprise-client-slot';
+import { useSheetTrigger } from '@/hooks/use-sheet';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useFormatting } from '@/lib/formatting/use-formatting';
 import { updateShiftInstanceInviteStatus } from '../actions';
@@ -35,6 +39,14 @@ import {
 } from '../invite-status-display';
 import { shiftInstanceDetailPath, shiftInvitePath } from '../routes';
 import { getStaffingState, staffingBadgeText } from '../staffing';
+import {
+  getRecurrencePattern,
+  getStaffingLabel,
+  type RecurrencePattern,
+  type StaffingLabel,
+} from '../week-card-labels';
+import { useWeekSectionOpen } from '../week-open-sections';
+import { useInviteStateLabel } from './use-invite-state-label';
 
 type ShiftCardProps = {
   instance: WeeklyShiftInstance;
@@ -65,12 +77,54 @@ function StaffingBadge({
   return (
     <Badge
       variant={variant}
-      className={`flex-1 justify-center self-stretch gap-1${interactive ? ' cursor-pointer' : ''}`}
+      className={`w-full flex-1 justify-center self-stretch gap-1${interactive ? ' cursor-pointer' : ''}`}
     >
-      <Icon className="size-3.5" />
+      <Icon aria-hidden className="size-3.5" />
       {staffingBadgeText(count, min, max, state)}
     </Badge>
   );
+}
+
+function useWeekCardLabels() {
+  const t = useTranslations('Shift');
+
+  const recurrence = (pattern: RecurrencePattern): string => {
+    switch (pattern.kind) {
+      case 'preset':
+        return t('card.recurring', {
+          pattern: t(`recurrence.preset.${pattern.preset}`),
+        });
+      case 'days':
+        return t('card.recurring', {
+          pattern: pattern.days
+            .map((day) => t(`recurrence.weekDay.${day}`))
+            .join(', '),
+        });
+      default:
+        return t('card.recurringOther');
+    }
+  };
+
+  const staffing = (label: StaffingLabel): string => {
+    switch (label.key) {
+      case 'none':
+        return t('card.staffing.none');
+      case 'belowMin':
+        return t('card.staffing.belowMin', {
+          count: label.count,
+          min: label.min,
+        });
+      case 'ofMax':
+        return t('card.staffing.ofMax', {
+          count: label.count,
+          max: label.max,
+        });
+      case 'noMax':
+        return t('card.staffing.noMax', { count: label.count });
+    }
+  };
+
+  return { recurrence, staffing };
 }
 
 export function ShiftCard({
@@ -81,7 +135,35 @@ export function ShiftCard({
   const t = useTranslations('Shift');
   const { formatTime } = useFormatting();
   const router = useRouter();
+  const labels = useWeekCardLabels();
+  const stateLabel = useInviteStateLabel();
   const [pending, startTransition] = useTransition();
+  const [volunteersOpen, setVolunteersOpen] = useWeekSectionOpen(
+    orgUId,
+    instance.id,
+    'volunteers',
+  );
+  const [waitlistOpen, setWaitlistOpen] = useWeekSectionOpen(
+    orgUId,
+    instance.id,
+    'waitlist',
+  );
+  const canViewVolunteers = useHasPermission(PermissionKey.VolunteerView);
+  const { open: openVolunteerSheet } = useSheetTrigger('volunteer-profile');
+  const profileOpener = (user: {
+    id: string;
+    name: string;
+    email?: string | null;
+  }) =>
+    canViewVolunteers
+      ? () =>
+          openVolunteerSheet({
+            shiftInstanceId: instance.id,
+            userId: user.id,
+            volunteerName: user.name,
+            volunteerStatus: MembershipRequestStatus.Accepted,
+          })
+      : undefined;
 
   const participatingCount = instance.volunteers?.length ?? 0;
   const { invites, waitlisted } = partitionInvitesByWaitlist(
@@ -90,6 +172,11 @@ export function ShiftCard({
   const min = instance.overrideMinVolunteers ?? instance.master.minVolunteers;
   const max = instance.overrideMaxVolunteers ?? instance.master.maxVolunteers;
   const state = getStaffingState(participatingCount, min, max);
+
+  const staffingLabel = labels.staffing(
+    getStaffingLabel(participatingCount, min, max, state),
+  );
+  const isRecurring = isRecurringRrule(instance.master.rrule);
 
   const isAtCapacity = max != null && participatingCount >= max;
   const showButton = canManage && !isAtCapacity;
@@ -102,7 +189,12 @@ export function ShiftCard({
     (invite) => ({
       id: invite.user.id,
       name: invite.user.name,
+      email: invite.user.email,
       state: toInviteDisplayState(invite.status as ShiftInviteStatus),
+      statusLabel: stateLabel(
+        toInviteDisplayState(invite.status as ShiftInviteStatus),
+      ),
+      onSelect: profileOpener(invite.user),
     }),
   );
 
@@ -110,7 +202,10 @@ export function ShiftCard({
     (invite) => ({
       id: invite.user.id,
       name: invite.user.name,
+      email: invite.user.email,
       state: 'waitlisted',
+      statusLabel: stateLabel('waitlisted'),
+      onSelect: profileOpener(invite.user),
       action: canManage ? (
         <Button
           size="icon-sm"
@@ -155,45 +250,52 @@ export function ShiftCard({
   return (
     <Card className="min-w-0 rounded-xl gap-1 shadow-sm pt-4 pb-2 px-2 overflow-hidden">
       <div className="flex flex-col gap-2 items-end">
-        <Link
-          href={instanceHref}
-          className="flex w-full min-w-0 flex-col gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={t('card.openInstanceAria')}
-        >
-          <p className="flex w-full min-w-0 items-center justify-between gap-1 text-base font-bold leading-none text-muted-foreground">
-            <span className="min-w-0 tabular-nums">
+        <div className="flex w-full items-start gap-1">
+          <Link
+            href={instanceHref}
+            className="flex min-w-0 flex-1 flex-col gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={t('card.openInstanceAria')}
+          >
+            <p className="min-w-0 text-base font-bold leading-none tabular-nums text-muted-foreground">
               {startTime} - {endTime}
-            </span>
-            {isRecurringRrule(instance.master.rrule) && (
-              <ActionTooltip label={formatRrulePattern(instance.master.rrule)}>
-                <span className="inline-flex shrink-0 text-muted-foreground">
-                  <RepeatIcon className="size-3.5" />
-                </span>
-              </ActionTooltip>
-            )}
-          </p>
-          <ActionTooltip label={title}>
-            <p className="line-clamp-3 hyphens-auto break-words text-lg text-card-foreground">
-              {title}
             </p>
-          </ActionTooltip>
-        </Link>
+            <ActionTooltip label={title}>
+              <p className="line-clamp-3 hyphens-auto break-words text-lg text-card-foreground">
+                {title}
+              </p>
+            </ActionTooltip>
+          </Link>
+          {isRecurring && (
+            <InfoTooltip
+              label={labels.recurrence(
+                getRecurrencePattern(instance.master.rrule),
+              )}
+              className="-mr-1.5 -mt-1.5 p-1.5 text-muted-foreground"
+            >
+              <RepeatIcon aria-hidden className="size-3.5" />
+            </InfoTooltip>
+          )}
+        </div>
 
         <div className="flex w-full items-stretch gap-1">
           {showButton ? (
-            <Link
-              href={shiftInvitePath(orgUId, instance.master.id, instance.id)}
-              className="flex flex-1"
-            >
-              <StaffingBadge
-                count={participatingCount}
-                min={min}
-                max={max}
-                interactive
-              />
-            </Link>
+            <ActionTooltip label={staffingLabel}>
+              <Link
+                href={shiftInvitePath(orgUId, instance.master.id, instance.id)}
+                className="flex flex-1"
+              >
+                <StaffingBadge
+                  count={participatingCount}
+                  min={min}
+                  max={max}
+                  interactive
+                />
+              </Link>
+            </ActionTooltip>
           ) : (
-            <StaffingBadge count={participatingCount} min={min} max={max} />
+            <InfoTooltip label={staffingLabel} className="flex flex-1">
+              <StaffingBadge count={participatingCount} min={min} max={max} />
+            </InfoTooltip>
           )}
 
           {showButton && (
@@ -219,7 +321,7 @@ export function ShiftCard({
 
         {instance.master.visibility === ShiftVisibility.InvitedMembers && (
           <span className="flex w-full items-center gap-1 text-sm text-muted-foreground">
-            <LockKeyhole className="size-3" />
+            <LockKeyhole aria-hidden className="size-3" />
             {t('visibility.INVITED_MEMBERS')}
           </span>
         )}
@@ -229,11 +331,15 @@ export function ShiftCard({
         volunteers={invitedVolunteers}
         phase="before"
         sectionLabel={t('inviteStatus.volunteersTitle')}
+        open={volunteersOpen}
+        onOpenChange={setVolunteersOpen}
       />
       <VolunteeringShiftCardVolunteers
         volunteers={waitlistVolunteers}
         phase="before"
         sectionLabel={t('card.waitlist')}
+        open={waitlistOpen}
+        onOpenChange={setWaitlistOpen}
       />
     </Card>
   );

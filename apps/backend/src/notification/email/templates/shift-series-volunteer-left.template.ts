@@ -101,6 +101,7 @@ export async function shiftSeriesVolunteerLeftTemplate(
 
   return renderEmail({
     templateName: 'shiftSeriesVolunteerLeftTemplate',
+    t,
     subject: t('shiftSeriesVolunteerLeft.subject', {
       volunteerName,
       shiftTitle: data.shiftTitle,

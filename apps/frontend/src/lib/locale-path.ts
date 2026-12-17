@@ -29,6 +29,20 @@ export function stripLocalePrefix(pathname: string): string {
   return remaining ? `/${remaining}` : '/';
 }
 
+function topSegment(pathname: string | null | undefined): string | undefined {
+  if (!pathname) {
+    return undefined;
+  }
+
+  const segments = pathname.split('/').filter(Boolean);
+  const first = segments[0];
+  if (first === undefined) {
+    return undefined;
+  }
+
+  return segments[isSupportedLocale(first) ? 1 : 0];
+}
+
 /**
  * Paths a pending user must still reach: the terms themselves and email
  * opt-out. Tolerant of a locale prefix. Pure so it can be unit-tested without
@@ -37,17 +51,6 @@ export function stripLocalePrefix(pathname: string): string {
 export function isTermsGateExempt(
   pathname: string | null | undefined,
 ): boolean {
-  if (!pathname) {
-    return false;
-  }
-
-  const segments = pathname.split('/').filter(Boolean);
-  const first = segments[0];
-  if (first === undefined) {
-    return false;
-  }
-
-  const startIndex = isSupportedLocale(first) ? 1 : 0;
-  const top = segments[startIndex];
+  const top = topSegment(pathname);
   return top === 'accept-terms' || top === 'unsubscribe';
 }

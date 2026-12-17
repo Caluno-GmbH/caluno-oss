@@ -5,6 +5,7 @@ import { CalendarClock, ImageIcon, UsersRound } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
+import { toObjectPosition } from '@/lib/focal-point';
 import { useFormatting } from '@/lib/formatting/use-formatting';
 import { eventDetailPath } from '../routes';
 import { EventActionBar } from './event-action-bar';
@@ -30,6 +31,9 @@ export function EventCard({ event, orgUId, canEdit }: EventCardProps) {
               fill
               unoptimized
               className="object-cover"
+              style={{
+                objectPosition: toObjectPosition(event.coverFocalPoint),
+              }}
               sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
             />
           ) : (

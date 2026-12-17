@@ -29,7 +29,8 @@ e2e/
 ## Fixture data
 
 Most specs here are **not** self-contained: `admin-redirect`, `my-shifts`, the
-two public-detail specs, `terms`, `documents-flow` and `setup-gating` log in as
+two public-detail specs, `terms`, `documents-flow`, `setup-gating`, `seat-offer`
+and `cancellation-reason` log in as
 seeded accounts. That seed is e2e-only and is _not_ loaded by `bun bootstrap` or
 by deployed environments. Load it yourself (after migrate + seed):
 
@@ -75,8 +76,9 @@ MAILBOX_PASSWORD=... \
 bun playwright test
 ```
 
-Prefer supplying `MAILBOX_PASSWORD` via a CI secret rather than relying on the
-committed default.
+`MAILBOX_PASSWORD` is required (there is no committed default). In CI it comes
+from a repo secret. Locally, copy `.env.example` to `.env` (gitignored) and fill
+it in; `.envrc` loads it via direnv (`direnv allow` once).
 
 ## CI against deployed environments
 

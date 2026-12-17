@@ -19,18 +19,12 @@ export function ShiftInstanceSummaryCard({
 }: ShiftInstanceSummaryCardProps) {
   const { formatDate, formatTimeRange } = useFormatting();
 
-  const dateOptions: Intl.DateTimeFormatOptions = {
-    weekday: 'short',
-    month: 'long',
-    day: 'numeric',
-  };
-
   return (
     <Card>
       <CardContent className="flex justify-between items-start gap-4">
         <div>
           <p className="text-lg font-semibold">
-            {formatDate(startsAt, dateOptions)}
+            {formatDate(startsAt, 'weekdayDayMonthLong')}
           </p>
           <p className="text-muted-foreground">{title}</p>
         </div>

@@ -25,6 +25,7 @@ import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { useBackNavigation } from '@/hooks/use-back-navigation';
 import { useQueryParamTab } from '@/hooks/use-query-param-tab';
+import { useAppToday } from '@/lib/formatting/use-app-now';
 import {
   getDayStripDaysFromCounts,
   getDiscoverWindow,
@@ -68,7 +69,8 @@ export function DiscoverView({
     />
   );
 
-  const discoverOptions = useMemo(() => getDiscoverWindow(), []);
+  const today = useAppToday();
+  const discoverOptions = useMemo(() => getDiscoverWindow(today), [today]);
 
   const {
     data: shiftData,
@@ -95,8 +97,9 @@ export function DiscoverView({
     () =>
       getDayStripDaysFromCounts(availableShiftDayCounts ?? [], {
         minDays: 7,
+        now: today,
       }),
-    [availableShiftDayCounts],
+    [availableShiftDayCounts, today],
   );
   const grouped = useMemo(
     () => groupByDay(availableShiftList),

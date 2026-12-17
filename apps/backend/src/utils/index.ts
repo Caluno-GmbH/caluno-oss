@@ -1,3 +1,4 @@
+export * from './concurrency.util';
 export * from './constraint-violation.util';
 export * from './mask-email';
 export * from './slug.util';

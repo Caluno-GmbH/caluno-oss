@@ -16,7 +16,11 @@ describe('OrganizationService.create PostHog', () => {
     const db = {
       transaction: jest
         .fn()
-        .mockResolvedValue([{ id: 'org-1', name: 'Org' }, { id: 'ou-1' }]),
+        .mockResolvedValue([
+          { id: 'org-1', name: 'Org' },
+          { id: 'ou-1' },
+          true,
+        ]),
     };
     const mapper = {
       toModelOrThrow: jest.fn().mockReturnValue({ id: 'org-1' }),
@@ -126,6 +130,58 @@ describe('OrganizationService.findUnitsWithPermission', () => {
     });
     // unit-1 (direct membership) and unit-2 (its child) are both reachable.
     expect(result.map((unit) => unit.id).sort()).toEqual(['unit-1', 'unit-2']);
+  });
+});
+
+describe('OrganizationService.findAdministrableUnits', () => {
+  it('loads the units of all organizations in one query', async () => {
+    const unit = (id: string, organizationId: string, parentId = null) => ({
+      id,
+      name: id,
+      organizationId,
+      parentId,
+      deletedAt: null,
+    });
+    const organizationUnitsFindMany = jest
+      .fn()
+      .mockResolvedValue([
+        unit('a-root', 'org-a'),
+        unit('a-child', 'org-a', 'a-root' as never),
+        unit('b-root', 'org-b'),
+        unit('b-other', 'org-b'),
+      ]);
+    const db = {
+      query: {
+        memberships: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue([
+              { organizationUnit: { id: 'a-root', organizationId: 'org-a' } },
+              { organizationUnit: { id: 'b-root', organizationId: 'org-b' } },
+            ]),
+        },
+        organizationUnits: { findMany: organizationUnitsFindMany },
+      },
+    };
+    const service = new OrganizationService(
+      db as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const result = await service.findAdministrableUnits('user-1');
+
+    expect(organizationUnitsFindMany).toHaveBeenCalledTimes(1);
+    expect(organizationUnitsFindMany).toHaveBeenCalledWith({
+      where: { organizationId: { in: ['org-a', 'org-b'] } },
+    });
+    // Membership reaches its own subtree only, never a sibling unit.
+    expect(result.map((u) => u.id)).toEqual(['a-child', 'a-root', 'b-root']);
   });
 });
 

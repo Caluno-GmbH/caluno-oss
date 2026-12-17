@@ -8,7 +8,7 @@
 //         no minimum, accepted >= max (no room) -> 0
 //   eligible = gap > 0 AND days_left in [2, 35] AND NOT (gap > 4 AND days_left < 4)
 //   order by gap / days_left descending, ties broken by soonest start then id
-//   capped at 10 rows (per organisation — the caller groups by organisation
+//   capped at 10 rows (per organization — the caller groups by organization
 //   and calls this once per group).
 export interface NeedsVolunteersCandidate {
   instanceId: string;
@@ -84,9 +84,9 @@ function isEligible(gap: number, daysLeft: number): boolean {
 }
 
 /**
- * Ranks and caps one organisation's needs-volunteers candidates. Callers
- * must pre-filter candidates to a single organisation — gap is only
- * comparable within one organisation's own minimum-setting convention (see
+ * Ranks and caps one organization's needs-volunteers candidates. Callers
+ * must pre-filter candidates to a single organization — gap is only
+ * comparable within one organization's own minimum-setting convention (see
  * the PO's rationale for the fallback gap values above).
  */
 export function rankShiftsNeedingVolunteers(

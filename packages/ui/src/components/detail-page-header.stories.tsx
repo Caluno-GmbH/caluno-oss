@@ -13,7 +13,7 @@ const meta: Meta<typeof DetailPageHeader> = {
     onBack: () => {},
     backLabel: 'Zurück',
     logoUrl: 'https://placehold.co/96x64',
-    title: 'Schicht Details',
+    title: 'Einsatz Details',
   },
 };
 

@@ -23,10 +23,7 @@ export type ShiftVolunteeringDisplayState =
 
 /** Semantic icon color — the primary status signal across the app. */
 export type VolunteeringStatusIconTone =
-  | 'neutral'
-  | 'positive'
-  | 'warning'
-  | 'destructive';
+  'neutral' | 'positive' | 'warning' | 'destructive';
 
 export type VolunteeringActionLabel =
   | 'Accept'

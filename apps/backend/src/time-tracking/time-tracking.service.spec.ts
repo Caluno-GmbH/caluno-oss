@@ -8,6 +8,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import {
   BadRequestGraphQLError,
   ConflictGraphQLError,
+  ForbiddenGraphQLError,
   NotFoundGraphQLError,
 } from '../graphql/errors';
 import { AccountingEvent } from '../shared/accounting-events';
@@ -16,6 +17,7 @@ import {
   POSTHOG_SURFACE,
 } from '../shared/observability/posthog.events';
 import { PostHogService } from '../shared/observability/posthog.service';
+import { ShiftInviteStatus } from '../shift/enums';
 import { TimeEntryClosureKind } from './enums/time-entry-closure-kind.enum';
 import { AddTimeEntryInput } from './inputs/add-time-entry.input';
 import { CloseTimeEntryInput } from './inputs/close-time-enty-input';
@@ -563,7 +565,12 @@ describe('TimeTrackingService.checkInVolunteer start time', () => {
         ]),
     });
     const db = {
-      query: { shiftInstances: { findFirst: jest.fn() } },
+      query: {
+        organizationUnits: {
+          findFirst: jest.fn().mockResolvedValue(undefined),
+        },
+        shiftInstances: { findFirst: jest.fn() },
+      },
       insert: jest.fn().mockReturnValue({ values: insertValues }),
     };
     const service = new TimeTrackingService(
@@ -603,7 +610,12 @@ describe('TimeTrackingService.checkInVolunteer start time', () => {
         ]),
     });
     const db = {
-      query: { shiftInstances: { findFirst: jest.fn() } },
+      query: {
+        organizationUnits: {
+          findFirst: jest.fn().mockResolvedValue(undefined),
+        },
+        shiftInstances: { findFirst: jest.fn() },
+      },
       insert: jest.fn().mockReturnValue({ values: insertValues }),
     };
     const service = new TimeTrackingService(
@@ -631,6 +643,204 @@ describe('TimeTrackingService.checkInVolunteer start time', () => {
     const inserted = insertValues.mock.calls[0][0] as { startedAt: Date };
     expect(inserted.startedAt.getTime()).toBeGreaterThanOrEqual(
       before.getTime(),
+    );
+  });
+});
+
+describe('TimeTrackingService.checkInVolunteer capture', () => {
+  const buildService = (inviteStatuses: { status: ShiftInviteStatus }[]) => {
+    const capture = jest.fn();
+    const db = {
+      query: {
+        organizationUnits: {
+          findFirst: jest.fn().mockResolvedValue(undefined),
+        },
+        shiftInstances: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'si-1',
+            actualEndsAt: new Date('2099-01-01T00:00:00.000Z'),
+            overrideReimbursementTypeKey: null,
+            master: { organizationUnitId: 'ou-1', reimbursementTypeKey: null },
+          }),
+        },
+      },
+      insert: jest.fn().mockReturnValue({
+        values: jest.fn().mockReturnValue({
+          returning: jest.fn().mockResolvedValue([
+            {
+              id: 'te-1',
+              shiftInstanceId: 'si-1',
+              volunteerId: 'volunteer-1',
+            },
+          ]),
+        }),
+      }),
+    };
+    const addToShift = jest.fn().mockResolvedValue({});
+    const findInviteStatuses = jest.fn().mockResolvedValue(inviteStatuses);
+    const findInstanceById = jest.fn().mockResolvedValue({
+      id: 'si-1',
+      actualEndsAt: new Date('2099-01-01T00:00:00.000Z'),
+    });
+    const service = new TimeTrackingService(
+      db as never,
+      { isMemberOfUnitOrAncestor: jest.fn().mockResolvedValue(true) } as never,
+      {
+        hasOpenTimeEntry: jest.fn().mockResolvedValue(false),
+        findInviteStatusesForUser: findInviteStatuses,
+        findInstanceById,
+        addVolunteerToShiftInstanceAtCheckIn: addToShift,
+      } as never,
+      { capture } as unknown as PostHogService,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { emit: jest.fn() } as never,
+    );
+    return {
+      service,
+      capture,
+      addToShift,
+      findInviteStatuses,
+      findInstanceById,
+      insert: db.insert,
+    };
+  };
+
+  it('records the invite status of a volunteer who is not signed up', async () => {
+    const { service, capture } = buildService([
+      { status: ShiftInviteStatus.AWAITING_ADMIN_APPROVAL },
+    ]);
+
+    await service.checkInVolunteer(
+      'ou-1',
+      'volunteer-1',
+      'si-1',
+      'admin-1',
+      null,
+    );
+
+    expect(capture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: POSTHOG_EVENT.TIME_ENTRY_CREATE,
+        properties: expect.objectContaining({
+          source: 'check_in',
+          is_signed_up: false,
+          invite_status: ShiftInviteStatus.AWAITING_ADMIN_APPROVAL,
+        }),
+      }),
+    );
+  });
+
+  it('records a signed-up volunteer as signed up', async () => {
+    const { service, capture } = buildService([
+      { status: ShiftInviteStatus.JOINED },
+    ]);
+
+    await service.checkInVolunteer(
+      'ou-1',
+      'volunteer-1',
+      'si-1',
+      'admin-1',
+      null,
+    );
+
+    expect(capture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          is_signed_up: true,
+          invite_status: ShiftInviteStatus.JOINED,
+        }),
+      }),
+    );
+  });
+
+  it('puts the volunteer on the assignment, over capacity allowed', async () => {
+    const { service, addToShift } = buildService([
+      { status: ShiftInviteStatus.WAITLIST_JOINED },
+    ]);
+
+    await service.checkInVolunteer(
+      'ou-1',
+      'volunteer-1',
+      'si-1',
+      'admin-1',
+      null,
+    );
+
+    expect(addToShift).toHaveBeenCalledWith('si-1', 'volunteer-1', 'ou-1', {
+      allowOverCapacity: true,
+      actorUserId: 'admin-1',
+    });
+  });
+
+  it('scopes the instance before it reads the invite status', async () => {
+    const { service, findInviteStatuses, findInstanceById, insert } =
+      buildService([{ status: ShiftInviteStatus.ADMIN_REJECTED }]);
+    findInstanceById.mockRejectedValue(
+      new NotFoundGraphQLError('Shift instance with ID si-1 not found'),
+    );
+
+    await expect(
+      service.checkInVolunteer('ou-1', 'volunteer-1', 'si-1', 'admin-1', null),
+    ).rejects.toThrow('Shift instance with ID si-1 not found');
+    // An out-of-scope id must not reach the invite read: its status decides
+    // between FORBIDDEN and NOT_FOUND, which would leak across tenants.
+    expect(findInviteStatuses).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the seat writer refuses the check-in', async () => {
+    const { service, addToShift, insert } = buildService([
+      { status: ShiftInviteStatus.ADMIN_REJECTED },
+    ]);
+    addToShift.mockRejectedValue(
+      new ForbiddenGraphQLError(
+        'Volunteer was rejected for this shift instance',
+      ),
+    );
+
+    await expect(
+      service.checkInVolunteer('ou-1', 'volunteer-1', 'si-1', 'admin-1', null),
+    ).rejects.toThrow('Volunteer was rejected for this shift instance');
+    expect(addToShift).toHaveBeenCalledTimes(1);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('leaves the assignment untouched for a without-assignment check-in', async () => {
+    const { service, addToShift } = buildService([]);
+
+    await service.checkInVolunteer(
+      'ou-1',
+      'volunteer-1',
+      null,
+      'admin-1',
+      null,
+    );
+
+    expect(addToShift).not.toHaveBeenCalled();
+  });
+
+  it('records a volunteer without any invite as not signed up', async () => {
+    const { service, capture } = buildService([]);
+
+    await service.checkInVolunteer(
+      'ou-1',
+      'volunteer-1',
+      'si-1',
+      'admin-1',
+      null,
+    );
+
+    expect(capture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          source: 'check_in',
+          is_signed_up: false,
+          invite_status: undefined,
+        }),
+      }),
     );
   });
 });
@@ -667,8 +877,13 @@ describe('TimeTrackingService time validation', () => {
           .mockResolvedValue([{ id: 'te-1', volunteerId: 'volunteer-1' }]),
       }),
     });
+    const addToShift = jest.fn().mockResolvedValue({});
     const db = {
-      query: {},
+      query: {
+        organizationUnits: {
+          findFirst: jest.fn().mockResolvedValue(undefined),
+        },
+      },
       insert: jest.fn().mockReturnValue({ values: insertValues }),
       update: jest.fn().mockReturnValue({ set: updateSet }),
       ...overrides.db,
@@ -678,6 +893,9 @@ describe('TimeTrackingService time validation', () => {
       (overrides.membership ?? {}) as never,
       {
         hasOpenTimeEntry: jest.fn().mockResolvedValue(false),
+        findInviteStatusesForUser: jest.fn().mockResolvedValue([]),
+        findInstanceById: jest.fn().mockResolvedValue(instance(SHIFT_END)),
+        addVolunteerToShiftInstanceAtCheckIn: addToShift,
         ...overrides.shift,
       } as never,
       { capture: jest.fn() } as unknown as PostHogService,
@@ -687,7 +905,7 @@ describe('TimeTrackingService time validation', () => {
       {} as never,
       { emit: jest.fn() } as never,
     );
-    return { service, insertValues, updateSet };
+    return { service, insertValues, updateSet, addToShift };
   };
 
   const addInput = (
@@ -706,6 +924,9 @@ describe('TimeTrackingService time validation', () => {
     const { service, insertValues } = buildService({
       db: {
         query: {
+          organizationUnits: {
+            findFirst: jest.fn().mockResolvedValue(undefined),
+          },
           shiftInstances: {
             findFirst: jest.fn().mockResolvedValue(instance(SHIFT_END)),
           },
@@ -723,6 +944,9 @@ describe('TimeTrackingService time validation', () => {
     const { service, insertValues } = buildService({
       db: {
         query: {
+          organizationUnits: {
+            findFirst: jest.fn().mockResolvedValue(undefined),
+          },
           shiftInstances: {
             findFirst: jest.fn().mockResolvedValue(instance(SHIFT_END)),
           },
@@ -970,6 +1194,9 @@ describe('TimeTrackingService time validation', () => {
     const { service, updateSet } = buildService({
       db: {
         query: {
+          organizationUnits: {
+            findFirst: jest.fn().mockResolvedValue(undefined),
+          },
           timeEntries: {
             findFirst: jest.fn().mockResolvedValue({
               id: 'te-1',
@@ -1022,9 +1249,12 @@ describe('TimeTrackingService time validation', () => {
   });
 
   it('checkInVolunteer rejects explicit startedAt after shift end', async () => {
-    const { service, insertValues } = buildService({
+    const { service, insertValues, addToShift } = buildService({
       db: {
         query: {
+          organizationUnits: {
+            findFirst: jest.fn().mockResolvedValue(undefined),
+          },
           shiftInstances: {
             findFirst: jest.fn().mockResolvedValue(instance(SHIFT_END)),
           },
@@ -1044,6 +1274,7 @@ describe('TimeTrackingService time validation', () => {
         AFTER_SHIFT_END,
       ),
     ).rejects.toThrow('Check-in cannot be later than the shift end');
+    expect(addToShift).not.toHaveBeenCalled();
     expect(insertValues).not.toHaveBeenCalled();
   });
 });
@@ -1463,5 +1694,68 @@ describe('TimeTrackingService manual closes and review', () => {
         service.confirmTimeEntry('te-1', 'ou-1', 'admin-1'),
       ).rejects.toThrow(NotFoundGraphQLError);
     });
+  });
+});
+
+describe('TimeTrackingService.findPlannedInstanceIdsForToday', () => {
+  function buildService(
+    instanceIds: string[],
+    invites: { shiftInstanceId: string; status: ShiftInviteStatus }[],
+  ) {
+    const shiftService = {
+      findInstancesForOrgUnitInRange: jest
+        .fn()
+        .mockResolvedValue(instanceIds.map((id) => ({ id }))),
+      findInviteStatusesForUser: jest
+        .fn()
+        .mockResolvedValue(
+          invites.map((invite) => ({ ...invite, createdAt: new Date() })),
+        ),
+    };
+    const service = new TimeTrackingService(
+      {} as never,
+      {} as never,
+      shiftService as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { emit: jest.fn() } as never,
+    );
+    return { service, shiftService };
+  }
+
+  it('returns only the instances the volunteer has joined', async () => {
+    const { service } = buildService(
+      ['early', 'late', 'cancelled'],
+      [
+        { shiftInstanceId: 'late', status: ShiftInviteStatus.JOINED },
+        {
+          shiftInstanceId: 'cancelled',
+          status: ShiftInviteStatus.VOLUNTEER_CANCELLED,
+        },
+      ],
+    );
+
+    await expect(
+      service.findPlannedInstanceIdsForToday('volunteer-1', 'ou-1'),
+    ).resolves.toEqual(['late']);
+  });
+
+  it('scopes the lookup to the unit and the Berlin calendar day', async () => {
+    const { service, shiftService } = buildService([], []);
+
+    await service.findPlannedInstanceIdsForToday(
+      'volunteer-1',
+      'ou-1',
+      new Date('2026-12-07T23:30:00.000Z'),
+    );
+
+    expect(shiftService.findInstancesForOrgUnitInRange).toHaveBeenCalledWith(
+      'ou-1',
+      new Date('2026-12-07T23:00:00.000Z'),
+      new Date('2026-12-08T22:59:59.999Z'),
+    );
   });
 });

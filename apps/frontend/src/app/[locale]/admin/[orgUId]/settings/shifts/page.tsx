@@ -1,11 +1,18 @@
-import { OrganizationUnitAutomationKind, PermissionKey } from '@repo/data';
+import {
+  OrganizationUnitAutomationKind,
+  PermissionKey,
+  PlannedAttendanceMode,
+} from '@repo/data';
 import { getTranslations } from 'next-intl/server';
+import { AdminPageHeader } from '@/components/admin-page-header';
 import { ShiftSettingsEditor } from '@/domain/org-unit/components/shift-settings-editor';
 import type {
   AutomationControl,
   AutomationDraft,
   ShiftSettingsDraft,
 } from '@/domain/org-unit/shift-settings-draft';
+import { EeSlot } from '@/edition/enterprise-slot';
+import { hasEeEdition } from '@/edition/has-ee-edition';
 import { getDataClient } from '@/lib/data-client';
 import { checkPermission, requirePermission } from '@/lib/permissions-server';
 import { requireFound } from '@/lib/require-found';
@@ -56,23 +63,32 @@ export default async function ShiftSettingsPage({
   const initialDraft: ShiftSettingsDraft = {
     automations: initialAutomations,
     idVerificationEnabled: orgUnit.idVerificationEnabled ?? false,
+    plannedAttendanceMode:
+      orgUnit.plannedAttendanceMode ?? PlannedAttendanceMode.Off,
+    checkInTimeTrackingEnabled: orgUnit.checkInTimeTrackingEnabled ?? true,
   };
 
   return (
     <div className="flex h-[calc(100svh-6rem-1px)] w-full flex-col gap-6">
-      <div className="mx-auto w-full max-w-3xl">
-        <h1 className="page-title">{t('page.title')}</h1>
-        <p className="text-muted-foreground mt-1">
-          {t('page.subtitle', { orgName: orgUnit.name })}
-        </p>
-      </div>
+      <AdminPageHeader
+        title={t('page.title')}
+        subtitle={t('page.subtitle', { orgName: orgUnit.name })}
+      />
 
       <ShiftSettingsEditor
         key={orgUId}
         organizationUnitId={orgUId}
         organizationId={orgUnit.organizationId}
         canEdit={canEdit}
+        plannedAttendanceConfirmAvailable={hasEeEdition()}
         initialDraft={initialDraft}
+        extraSections={
+          <EeSlot
+            ee="who-is-in-org-unit-settings"
+            organizationUnitId={orgUId}
+            canEdit={canEdit}
+          />
+        }
       />
     </div>
   );

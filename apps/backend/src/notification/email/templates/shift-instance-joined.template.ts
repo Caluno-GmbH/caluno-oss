@@ -56,6 +56,7 @@ export async function shiftInstanceJoinedTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceJoinedTemplate',
+    t,
     subject: t('shiftInstanceJoined.subject', {
       shiftTitle: data.shiftTitle,
       volunteerName: data.volunteerName,

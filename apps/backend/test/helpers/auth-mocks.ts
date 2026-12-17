@@ -1,4 +1,8 @@
-import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
+import {
+  createParamDecorator,
+  type ExecutionContext,
+  SetMetadata,
+} from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
 
 type RegisterModuleMock = (
@@ -8,17 +12,14 @@ type RegisterModuleMock = (
 const DEFAULT_MOCK_TERMS_VERSION = '9999.0';
 let mockedUserId = 'test-user-id';
 let mockedUserTermsVersion: string | null = DEFAULT_MOCK_TERMS_VERSION;
-
-const createNoopDecorator = () => {
-  return () => {
-    return () => {
-      return undefined;
-    };
-  };
-};
+let mockedAnonymous = false;
 
 const sessionDecorator = createParamDecorator(
   (_data: unknown, context: ExecutionContext) => {
+    if (mockedAnonymous) {
+      return undefined;
+    }
+
     if (context.getType() === 'http') {
       const request = context
         .switchToHttp()
@@ -89,7 +90,7 @@ const registerCommonAuthMocks = (registerModuleMock: RegisterModuleMock) => {
     AuthModule: MockBetterAuthModule,
     AuthService: MockAuthService,
     Session: () => sessionDecorator(),
-    AllowAnonymous: createNoopDecorator(),
+    AllowAnonymous: () => SetMetadata('PUBLIC', true),
   }));
 
   registerModuleMock('better-auth', () => ({
@@ -153,7 +154,19 @@ export const setAuthMockUserId = (
 ) => {
   mockedUserId = userId;
   mockedUserTermsVersion = termsVersion;
+  mockedAnonymous = false;
 };
+
+/**
+ * Makes `@Session()` resolve to no user, so a public resolver can be exercised
+ * as a true anonymous caller. Reset it with `setAuthMockUserId` (or pass
+ * `false`) before the next authenticated request.
+ */
+export const setAuthMockAnonymous = (anonymous = true) => {
+  mockedAnonymous = anonymous;
+};
+
+export const isAuthMockAnonymous = (): boolean => mockedAnonymous;
 
 export const getAuthMockUserId = (): string => mockedUserId;
 

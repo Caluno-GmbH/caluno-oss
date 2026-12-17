@@ -112,6 +112,20 @@ export class TimeTrackingQueryResolver {
   }
 
   @Permissions(PERMISSIONS.CHECK_IN_MANAGE)
+  @Query(() => [ID])
+  async checkInPlannedShiftInstanceIds(
+    @Args('checkInId') checkInId: string,
+    @Context() context: AuthenticatedGraphQLContext,
+  ): Promise<string[]> {
+    const volunteerId =
+      await this.userService.resolveVolunteerIdByCheckInId(checkInId);
+    return this.timeTrackingService.findPlannedInstanceIdsForToday(
+      volunteerId,
+      context.organizationUnitId,
+    );
+  }
+
+  @Permissions(PERMISSIONS.CHECK_IN_MANAGE)
   @Query(() => [RequiredFormWithStatus])
   async checkInVolunteerRequiredForms(
     @Args('checkInId') checkInId: string,
@@ -206,6 +220,7 @@ export class TimeTrackingQueryResolver {
         context.pendingOrganizationUnits,
       ),
       openTimeEntries: this.timeEntryMapper.toArray(context.openTimeEntries),
+      checkInOrganizationUnitIds: context.checkInOrganizationUnitIds,
     };
   }
 

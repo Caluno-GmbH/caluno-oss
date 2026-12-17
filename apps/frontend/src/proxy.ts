@@ -52,6 +52,70 @@ export function withLocalePreference(next: Middleware): Middleware {
   return (request) => localePreferenceRedirect(request) ?? next(request);
 }
 
+/**
+ * Query params that must never travel in a URL. A login/signup/reset form
+ * submitted before hydration (or by a password manager calling
+ * `form.submit()`) falls back to the browser's default GET and serialises its
+ * fields into the query string. Strip them before anything else so the URL is
+ * also cleaned from history/referrers and locale/auth redirects cannot echo it.
+ */
+const CREDENTIAL_PARAMS = [
+  'password',
+  'newPassword',
+  'confirmPassword',
+  'currentPassword',
+  'otp',
+] as const;
+
+/** Auth pages where an `email` query param is never legitimate. */
+const AUTH_PATHS_WITHOUT_EMAIL_PARAM = new Set([
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/reset-password',
+]);
+
+/**
+ * Redirects to the same URL without leaked credentials. Pure enough to be
+ * unit-tested; returns `null` when the URL is clean.
+ */
+export function credentialParamRedirect(
+  request: NextRequest,
+): NextResponse | null {
+  const params = new URLSearchParams(request.nextUrl.searchParams);
+  let stripped = false;
+
+  for (const name of CREDENTIAL_PARAMS) {
+    if (params.has(name)) {
+      params.delete(name);
+      stripped = true;
+    }
+  }
+
+  if (
+    AUTH_PATHS_WITHOUT_EMAIL_PARAM.has(
+      stripLocalePrefix(request.nextUrl.pathname),
+    ) &&
+    params.has('email')
+  ) {
+    params.delete('email');
+    stripped = true;
+  }
+
+  if (!stripped) {
+    return null;
+  }
+
+  const url = request.nextUrl.clone();
+  url.search = params.toString();
+
+  return NextResponse.redirect(url, 307);
+}
+
+export function withCredentialStrip(next: Middleware): Middleware {
+  return (request) => credentialParamRedirect(request) ?? next(request);
+}
+
 export function withPathnameHeader(next: Middleware): Middleware {
   return (request) => {
     request.headers.set('x-pathname', request.nextUrl.pathname);
@@ -62,7 +126,9 @@ export function withPathnameHeader(next: Middleware): Middleware {
 // The intl fallback is load-bearing: it prefixes bare paths (localePrefix
 // 'always') and runs Accept-Language detection for visitors without a
 // preference cookie.
-export const proxy = withPathnameHeader(withLocalePreference(intlMiddleware));
+export const proxy = withPathnameHeader(
+  withCredentialStrip(withLocalePreference(intlMiddleware)),
+);
 
 function redirectToLocale(request: NextRequest, cookieLocale: Locale) {
   const pathWithoutLocale = stripLocalePrefix(request.nextUrl.pathname);

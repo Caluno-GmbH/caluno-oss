@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '../../lib/utils';
+import { PersonName } from '../person-name';
 import { getVolunteeringStatusPresentation } from './config';
 import type {
   ShiftVolunteeringDisplayState,
@@ -64,13 +65,11 @@ export function VolunteeringMemberRow({
         />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium" title={name}>
-          {name}
+        <p className="text-sm font-medium">
+          <PersonName name={name} />
         </p>
         {email ? (
-          <p className="truncate text-xs text-muted-foreground" title={email}>
-            {email}
-          </p>
+          <p className="break-all text-xs text-muted-foreground">{email}</p>
         ) : null}
       </div>
       {trailing ? <div className="shrink-0">{trailing}</div> : null}

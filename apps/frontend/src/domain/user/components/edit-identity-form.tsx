@@ -124,7 +124,7 @@ const EditIdentityForm = ({ profile }: EditIdentityFormProps) => {
   const emailValue = typeof profile?.email === 'string' ? profile.email : '';
 
   return (
-    <form onSubmit={handleSubmit(onSave)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSave)} method="post" className="space-y-6">
       <div className="space-y-4 rounded-lg border bg-card p-6">
         {PROFILE_FIELDS.map((f) => {
           if (f.key === 'email') {

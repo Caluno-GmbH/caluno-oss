@@ -31,11 +31,7 @@ export function EventShiftCard({ shift }: EventShiftCardProps) {
       href={shiftPublicPath(shift.id, firstInstance?.id)}
       eyebrow={
         firstInstance
-          ? `${formatDate(new Date(firstInstance.actualStartsAt), {
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short',
-            })} · ${formatTimeRange(
+          ? `${formatDate(new Date(firstInstance.actualStartsAt), 'weekdayDayMonthShort')} · ${formatTimeRange(
               firstInstance.actualStartsAt,
               firstInstance.actualEndsAt,
             )}`

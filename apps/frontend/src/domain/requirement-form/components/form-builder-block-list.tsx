@@ -1,7 +1,7 @@
 'use client';
 
 import type { FormBlock } from '@repo/data';
-import { Button } from '@repo/ui';
+import { Button, cn } from '@repo/ui';
 import { ArrowDown, ArrowUp, Edit3, Eye, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { BuilderBlockRef } from './form-builder-state';
@@ -10,6 +10,7 @@ interface FormBuilderBlockListProps {
   blockRefs: BuilderBlockRef[];
   availableBlocks: FormBlock[];
   hasSubmissions: boolean;
+  highlightedBlockId: string | null;
   onMove: (index: number, direction: 'up' | 'down') => void;
   onRemove: (index: number) => void;
   onEditBlock: (block: FormBlock) => void;
@@ -20,6 +21,7 @@ export function FormBuilderBlockList({
   blockRefs,
   availableBlocks,
   hasSubmissions,
+  highlightedBlockId,
   onMove,
   onRemove,
   onEditBlock,
@@ -41,7 +43,15 @@ export function FormBuilderBlockList({
           editLabel = t('viewBlock');
         }
         return (
-          <div key={ref.id} className="rounded-lg border bg-card p-4 space-y-3">
+          <div
+            key={ref.id}
+            id={`builder-block-${ref.blockId}`}
+            className={cn(
+              'rounded-lg border bg-card p-4 space-y-3 transition-shadow duration-300',
+              ref.blockId === highlightedBlockId &&
+                'border-primary ring-2 ring-primary/30',
+            )}
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-semibold">{block.title}</h3>

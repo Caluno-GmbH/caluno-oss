@@ -141,6 +141,37 @@ export class TenantScopeService {
   }
 
   /**
+   * Batch form of {@link assertUserInScope}: every user must have a membership
+   * in the header unit or one of its descendants. Two queries regardless of how
+   * many users, so it suits request-time checks of large selections. Rejects
+   * with NotFound if any user is out of scope, never naming which one.
+   */
+  async assertUsersInScope(
+    headerUnitId: string,
+    userIds: readonly string[],
+    notFoundMessage = 'User not found',
+  ): Promise<void> {
+    const uniqueUserIds = [...new Set(userIds)];
+    if (uniqueUserIds.length === 0) return;
+
+    const scopeUnitIds =
+      await this.organizationUnitDataService.listInclusiveDescendantUnitIds(
+        headerUnitId,
+      );
+    const memberships = await this.db.query.memberships.findMany({
+      where: {
+        userId: { in: uniqueUserIds },
+        organizationUnitId: { in: scopeUnitIds },
+      },
+      columns: { userId: true },
+    });
+    const inScope = new Set(memberships.map(({ userId }) => userId));
+    if (uniqueUserIds.some((userId) => !inScope.has(userId))) {
+      throw new NotFoundGraphQLError(notFoundMessage);
+    }
+  }
+
+  /**
    * For resources scoped to an organization rather than a unit (e.g. roles):
    * the resource's organization must be the header unit's organization.
    */

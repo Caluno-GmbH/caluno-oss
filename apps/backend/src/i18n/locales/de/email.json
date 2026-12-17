@@ -168,21 +168,35 @@
     "reasonLabel": "Genannter Grund:",
     "subject": "Deine Mitgliedschaftsanfrage für {organizationName} wurde abgelehnt"
   },
+  "firstOrganizationCreated": {
+    "detailCreatedAt": "Erstellt am",
+    "detailCreatedBy": "Erstellt von",
+    "detailEstimatedVolunteers": "Geschätzte Ehrenamtliche",
+    "detailOrganization": "Organisation",
+    "heading": "Neue Organisation auf Caluno",
+    "intro": "{creatorName} hat gerade die erste eigene Organisation „{organizationName}“ angelegt.",
+    "previewText": "{creatorName} hat {organizationName} angelegt.",
+    "subject": "Neue Organisation: {organizationName}"
+  },
   "organizationCreated": {
     "buttonLabel": "{organizationName} öffnen",
     "footerNote": "Du erhältst diese E-Mail, weil du eine Organisation auf {brandName} erstellt hast.",
-    "greetingAfter": "ist jetzt auf {brandName} eingerichtet. Du kannst sofort Teammitglieder einladen und Einsätze planen.",
-    "greetingBefore": "Hallo {firstName},",
-    "heading": "Deine Organisation ist bereit",
-    "nextStepsHeading": "Nächste Schritte",
-    "previewText": "{organizationName} ist bereit. Lade dein Team ein und plane die ersten Einsätze.",
-    "step1Detail": "füge Admins und Koordinator:innen hinzu, damit du nicht allein planst.",
+    "greeting": "Hallo {firstName},",
+    "guide": "Schritt-für-Schritt-Anleitungen zu allen Funktionen findest du unter {guideLink}.",
+    "heading": "Willkommen bei {brandName}",
+    "introAfter": "ist eingerichtet – du kannst direkt loslegen.",
+    "introBefore": "schön, dass du da bist. Deine Organisation",
+    "nextStepsHeading": "Deine nächsten Schritte",
+    "previewText": "{organizationName} ist eingerichtet. Drei Schritte für deinen Start.",
+    "signOff": "Dein {brandName}-Team",
+    "step1Detail": "Hol dir weitere Admins dazu, damit du nicht allein planst.",
     "step1Title": "Team einladen",
-    "step2Detail": "lege Zeiten, Rollen und die Anzahl der Freiwilligen fest.",
-    "step2Title": "Erste Einsätze erstellen",
-    "step3Detail": "teile deinen Einladungslink und sieh zu, wie sich der Plan füllt.",
-    "step3Title": "Freiwillige gewinnen",
-    "subject": "Deine Organisation \"{organizationName}\" ist bereit"
+    "step2Detail": "Leg Zeit, Ort und die Zahl der benötigten Ehrenamtlichen fest.",
+    "step2Title": "Einsätze planen",
+    "step3Detail": "Lade sie direkt zu einem Einsatz ein oder teile den Einladungslink deiner Organisation.",
+    "step3Title": "Ehrenamtliche einladen",
+    "subject": "Willkommen bei {brandName}, {firstName}",
+    "support": "Wenn du Fragen hast, sind wir für dich da. Schreib uns einfach an {supportLink}."
   },
   "organizationUnitDeletionRequest": {
     "buttonLabel": "Einheit ansehen",
@@ -297,6 +311,49 @@
     "subject": "Erinnerung: Du bist zu {shiftTitle} eingeladen",
     "whenRange": "{date} · {timeRange}"
   },
+  "shiftInstanceSeatOffer": {
+    "detailLocation": "Ort",
+    "detailOrganization": "Organisation",
+    "detailShift": "Einsatz",
+    "detailWhen": "Wann",
+    "whenRange": "{date} · {timeRange}",
+    "expired": {
+      "buttonLabel": "Einsatz ansehen",
+      "footerNote": "Du erhältst diese E-Mail, weil du auf {brandName} deinen Platz für diesen Einsatz angeboten hast.",
+      "greeting": "Hallo {firstName}, bis 5 Stunden vor Beginn hat niemand deinen Platz übernommen. Du bist weiter eingeplant.",
+      "heading": "Niemand hat deinen Platz übernommen",
+      "note": "Wenn du doch nicht kommen kannst, sag bitte ab und melde dich bei deiner Ehrenamtskoordination.",
+      "previewText": "Du bist weiter eingeplant für {shiftTitle} bei {organizationName} am {startsAt}.",
+      "subject": "Du bist weiter eingeplant: {shiftTitle}"
+    },
+    "offered": {
+      "buttonLabel": "Platz übernehmen",
+      "footerNote": "Du erhältst diese E-Mail, weil du auf {brandName} auf der Warteliste für diesen Einsatz stehst.",
+      "greeting": "Hallo {firstName}, bei einem Einsatz, auf den du wartest, sucht jemand Ersatz. Wenn du übernimmst, bist du dabei.",
+      "heading": "Jemand sucht Ersatz",
+      "note": "Der Platz geht an die Person, die zuerst übernimmt. Bei Fragen melde dich bei deiner Ehrenamtskoordination.",
+      "previewText": "Platz zu übernehmen bei {shiftTitle} ({organizationName}) am {startsAt}.",
+      "subject": "Platz zu übernehmen: {shiftTitle}"
+    },
+    "takenOver": {
+      "buttonLabel": "Einsatz ansehen",
+      "footerNote": "Du erhältst diese E-Mail, weil du auf {brandName} deinen Platz für diesen Einsatz angeboten hast.",
+      "greeting": "Hallo {firstName}, jemand hat deinen Platz übernommen. Du bist für diesen Termin nicht mehr eingeplant.",
+      "heading": "Dein Platz ist übernommen",
+      "note": "Danke, dass du rechtzeitig Ersatz gesucht hast.",
+      "previewText": "Jemand hat deinen Platz bei {shiftTitle} ({organizationName}) am {startsAt} übernommen.",
+      "subject": "Dein Platz ist übernommen: {shiftTitle}"
+    },
+    "tookOver": {
+      "buttonLabel": "Einsatz ansehen",
+      "footerNote": "Du erhältst diese E-Mail, weil du auf {brandName} einen angebotenen Platz übernommen hast.",
+      "greeting": "Hallo {firstName}, du hast den angebotenen Platz übernommen. Du bist dabei.",
+      "heading": "Du übernimmst den Platz",
+      "note": "Danke, dass du eingesprungen bist. Bei Fragen melde dich bei deiner Ehrenamtskoordination.",
+      "previewText": "Du übernimmst einen angebotenen Platz bei {shiftTitle} ({organizationName}) am {startsAt}.",
+      "subject": "Du übernimmst einen Platz: {shiftTitle}"
+    }
+  },
   "shiftInstanceSeriesCancelled": {
     "bodyMessage": "Alle Einsätze der Serie \"{shiftTitle}\" ab {fromDate} wurden abgesagt.",
     "detailFrom": "Ab",
@@ -386,12 +443,12 @@
     "detailOrganization": "Organisation",
     "detailShift": "Einsatz",
     "detailWhen": "Wann",
-    "footerNote": "Du erhältst diese E-Mail, weil du auf der Warteliste für diesen Einsatz standest.",
-    "greeting": "Hallo {firstName}, gute Nachrichten. Ein Platz ist frei geworden und du bist jetzt für diesen Einsatz bestätigt.",
-    "heading": "Du stehst nicht mehr auf der Warteliste",
+    "footerNote": "Du erhältst diese E-Mail, weil du von der Warteliste in einen Einsatz auf {brandName} übernommen wurdest.",
+    "greeting": "Hallo {firstName}, gute Nachrichten. Ein Platz ist frei geworden und du wurdest von der Warteliste übernommen. Du bist jetzt für diesen Einsatz eingeplant.",
+    "heading": "Du bist für den Einsatz eingeplant",
     "note": "Öffne den Einsatz, um alle Details und deinen Plan zu sehen.",
-    "previewText": "Ein Platz ist frei geworden und du bist jetzt für {shiftTitle} bei {organizationName} bestätigt.",
-    "subject": "Du bist für {shiftTitle} bestätigt",
+    "previewText": "Du wurdest von der Warteliste übernommen und bist jetzt für {shiftTitle} bei {organizationName} eingeplant.",
+    "subject": "Du bist für {shiftTitle} eingeplant",
     "whenRange": "{date} · {timeRange}"
   },
   "shiftInstanceWaitlistSpotOpened": {
@@ -621,5 +678,17 @@
     "detailRecordedEnd": "Erfasstes Ende",
     "contactCoordinator": "Falls diese Zeiten nicht stimmen, wende dich bitte an deine Koordination.",
     "footerNote": "Du erhältst diese E-Mail, weil ein Zeiteintrag von dir auf {brandName} automatisch beendet wurde."
+  },
+  "calendarAttachment": {
+    "title": "Einsatz für deinen Kalender",
+    "body": "Im Anhang findest du den Einsatz als Kalenderdatei. Öffne sie, um ihn in deinen Kalender zu übernehmen, egal ob Google, Apple oder Outlook."
+  },
+  "calendarCancellation": {
+    "title": "Terminupdate für deinen Kalender",
+    "body": "Die angehängte Datei markiert den Termin in deinem Kalender als abgesagt.",
+    "bodySeries": "Die angehängte Datei markiert deine Termine dieser Serie in deinem Kalender als abgesagt."
+  },
+  "layout": {
+    "supportFooter": "Brauchst du Hilfe? Schreib uns an {supportLink}."
   }
 }

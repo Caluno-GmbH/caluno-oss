@@ -104,9 +104,11 @@ export function DashboardSidebar({
                         href={item.href}
                         className="flex items-center justify-between w-full"
                       >
-                        <span className="flex items-center gap-2">
-                          <item.icon className="h-4 w-4" />
-                          <span>
+                        {/* Long labels wrap to a second line instead of
+                            being cut off on narrow sidebars. */}
+                        <span className="flex min-w-0 items-start gap-2">
+                          <item.icon className="mt-0.5 h-4 w-4 shrink-0" />
+                          <span className="whitespace-normal">
                             {t(item.titleKey as Parameters<typeof t>[0])}
                           </span>
                         </span>

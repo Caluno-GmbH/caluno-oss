@@ -1,8 +1,10 @@
-import { JoinStatus } from '@repo/data';
+import { EventInviteStatus, JoinStatus } from '@repo/data';
 import { parseISO } from 'date-fns';
 import { CalendarIcon, LayersIcon, MapPinIcon } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { DetailHero } from '@/components/detail-hero';
+import { RequiredFormsBannerSlot } from '@/components/required-forms-banner-slot';
+import { AddToCalendarButton } from '@/domain/calendar/components/add-to-calendar-button';
 import { EventFollowButton } from '@/domain/event/components/event-follow-button';
 import { EventPageHeader } from '@/domain/event/components/event-page-header';
 import { EventShiftsSection } from '@/domain/event/components/event-shifts-section';
@@ -74,6 +76,16 @@ export default async function EventPage({
             spotsLeft: spotsSummary.totalSpotsLeft,
           });
 
+  const calendarEvent = {
+    id: event.id,
+    title: event.title,
+    startsAt: event.startsAt,
+    endsAt: event.endsAt,
+    location: event.location,
+    description: event.description,
+    organizationUnit: event.organizationUnit,
+  };
+
   return (
     <div className="relative flex min-h-screen flex-col">
       <div className="absolute inset-x-0 top-0 z-10">
@@ -88,6 +100,7 @@ export default async function EventPage({
       <DetailHero
         title={event.title}
         coverImageUrl={event.coverImageUrl}
+        coverFocalPoint={event.coverFocalPoint}
         coverImageAlt={t('coverImageAlt', { title: event.title })}
         badge={{ label: t('badge') }}
         org={
@@ -101,6 +114,7 @@ export default async function EventPage({
       />
 
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-20">
+        <RequiredFormsBannerSlot />
         <div className="flex flex-col gap-6 lg:flex-row lg:gap-12">
           <div className="order-2 min-w-0 flex-1 lg:order-1 lg:max-w-[680px]">
             <EventShiftsSection
@@ -111,8 +125,14 @@ export default async function EventPage({
           </div>
 
           <aside className="order-1 min-w-0 lg:order-2 lg:w-[392px] lg:shrink-0">
-            <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 shadow-sm">
-              <div className="space-y-4 text-base">
+            <div className="relative flex flex-col gap-4 rounded-xl border border-border bg-card p-6 shadow-sm">
+              {event.myInviteStatus === EventInviteStatus.Joined && (
+                <AddToCalendarButton
+                  className="absolute top-4 right-4"
+                  event={calendarEvent}
+                />
+              )}
+              <div className="space-y-4 pr-12 text-base">
                 <p className="flex gap-2">
                   <CalendarIcon className="shrink-0 text-muted-foreground" />
                   <span>
@@ -154,6 +174,7 @@ export default async function EventPage({
                 organizationUnitRequiredForms={event.organizationUnit?.requiredForms?.map(
                   (ref) => ref.form,
                 )}
+                calendarEvent={calendarEvent}
               />
             </div>
 

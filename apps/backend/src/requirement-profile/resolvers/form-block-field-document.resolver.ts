@@ -1,5 +1,7 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
+import { Loader } from '../../graphql/decorators';
+import { FileLoader } from '../../storage/loaders/file.loader';
 import { FileService } from '../../storage/services/file.service';
 import {
   FormBlockField,
@@ -14,10 +16,12 @@ export class FormBlockFieldDocumentResolver {
   @ResolveField(() => [FormBlockFieldDocument])
   async documents(
     @Parent() field: FormBlockField,
+    @Loader(FileLoader) loader: FileLoader,
   ): Promise<FormBlockFieldDocument[]> {
     const fileIds = field.documentFileIds ?? [];
-    const files = await this.fileService.findByIds(fileIds);
+    const files = await loader.fileById.loadMany(fileIds);
     const documents = files.map((file) => {
+      if (!file || file instanceof Error) return null;
       try {
         const downloadUrl = this.fileService.resolvePublicUrlForFile(file);
         return {

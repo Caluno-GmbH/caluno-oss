@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { NextRequest } from 'next/server';
 import { USER_LOCALE_COOKIE } from '@/lib/locale-constants';
-import { localePreferenceRedirect } from './proxy';
+import { credentialParamRedirect, localePreferenceRedirect } from './proxy';
 
 function makeRequest(
   pathname: string,
@@ -163,5 +163,71 @@ describe('localePreferenceRedirect', () => {
     expect(response?.headers.get('location')).toBe(
       'http://localhost:3000/en/reset-password?token=abc123',
     );
+  });
+});
+
+describe('credentialParamRedirect', () => {
+  it('returns null for a clean URL', () => {
+    expect(
+      credentialParamRedirect(
+        makeRequest(
+          '/de/login?redirectTo=%2Fadmin%2Forg-1&reason=session-expired',
+        ),
+      ),
+    ).toBeNull();
+  });
+
+  it('strips a leaked email and password from the login URL', () => {
+    // A native form submit before hydration falls back to GET.
+    const response = credentialParamRedirect(
+      makeRequest('/de/login?email=demo%40caluno.org&password=Secret123'),
+    );
+
+    expect(response?.status).toBe(307);
+    expect(response?.headers.get('location')).toBe(
+      'http://localhost:3000/de/login',
+    );
+  });
+
+  it('keeps the legitimate auth query params while stripping credentials', () => {
+    const response = credentialParamRedirect(
+      makeRequest(
+        '/de/login?redirectTo=%2Fadmin%2Forg-1&reason=session-expired&email=a%40b.c&password=Secret123',
+      ),
+    );
+
+    expect(response?.headers.get('location')).toBe(
+      'http://localhost:3000/de/login?redirectTo=%2Fadmin%2Forg-1&reason=session-expired',
+    );
+  });
+
+  it('strips password params on any path', () => {
+    const response = credentialParamRedirect(
+      makeRequest(
+        '/de/reset-password?token=abc123&newPassword=Secret123&confirmPassword=Secret123',
+      ),
+    );
+
+    expect(response?.headers.get('location')).toBe(
+      'http://localhost:3000/de/reset-password?token=abc123',
+    );
+  });
+
+  it('strips a leaked email OTP from the verify-email URL', () => {
+    const response = credentialParamRedirect(
+      makeRequest('/de/verify-email?email=demo%40caluno.org&otp=123456'),
+    );
+
+    expect(response?.headers.get('location')).toBe(
+      'http://localhost:3000/de/verify-email?email=demo%40caluno.org',
+    );
+  });
+
+  it('keeps the email param on verify-email, where it is legitimate', () => {
+    expect(
+      credentialParamRedirect(
+        makeRequest('/de/verify-email?email=demo%40caluno.org&codeSent=1'),
+      ),
+    ).toBeNull();
   });
 });

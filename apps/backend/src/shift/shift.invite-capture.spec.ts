@@ -19,6 +19,8 @@ const requiredFormServiceStub = {
 function createInviteService(options: {
   existingStatus?: ShiftInviteStatus;
   capture: jest.Mock;
+  /** Rows the guarded upsert reports back; empty means setWhere refused it. */
+  writtenRows?: { id: string }[];
 }) {
   // Rows for any `select().from().where()`: the instance lock (`.for`) and
   // the volunteer's current invite, read inside the add-at-check-in tx.
@@ -63,7 +65,11 @@ function createInviteService(options: {
     },
     insert: jest.fn().mockReturnValue({
       values: jest.fn().mockReturnValue({
-        onConflictDoUpdate: jest.fn().mockResolvedValue(undefined),
+        onConflictDoUpdate: jest.fn().mockReturnValue({
+          returning: jest
+            .fn()
+            .mockResolvedValue(options.writtenRows ?? [{ id: 'invite-1' }]),
+        }),
       }),
     }),
   };
@@ -81,6 +87,7 @@ function createInviteService(options: {
     requiredFormServiceStub,
     { capture: options.capture } as unknown as PostHogService,
     { resolve: async () => ({ enabled: false }) } as never,
+    { takeOver: async () => null, hasOpenOffer: async () => false } as never,
   );
 }
 
@@ -118,6 +125,20 @@ describe('ShiftService.addVolunteerToShiftInstanceAtCheckIn PostHog', () => {
     });
   });
 
+  it('refuses when a rejection lands between the read and the upsert', async () => {
+    const capture = jest.fn();
+    const service = createInviteService({
+      capture,
+      existingStatus: ShiftInviteStatus.ADMIN_INVITED,
+      writtenRows: [],
+    });
+
+    await expect(addAtCheckIn(service)).rejects.toThrow(
+      'Volunteer was rejected for this shift instance',
+    );
+    expect(capture).not.toHaveBeenCalled();
+  });
+
   it('does not capture when the volunteer already joined', async () => {
     const capture = jest.fn();
     const service = createInviteService({
@@ -153,8 +174,8 @@ function createWaitlistService(options: {
           id: 'instance-1',
           isCancelled: false,
           overrideMaxVolunteers: null,
-          actualStartsAt: new Date('2026-10-01T09:00:00.000Z'),
-          actualEndsAt: new Date('2026-10-01T12:00:00.000Z'),
+          actualStartsAt: new Date('2099-10-01T09:00:00.000Z'),
+          actualEndsAt: new Date('2099-10-01T12:00:00.000Z'),
           master: {
             id: 'shift-1',
             organizationUnitId: 'ou-1',
@@ -247,6 +268,7 @@ function createWaitlistService(options: {
     requiredFormServiceStub,
     { capture: options.capture } as unknown as PostHogService,
     { resolve: async () => ({ enabled: false }) } as never,
+    { takeOver: async () => null, hasOpenOffer: async () => false } as never,
   );
 }
 
@@ -516,6 +538,7 @@ function createSeriesClaimService(options: { capture: jest.Mock }) {
     requiredFormServiceStub,
     { capture: options.capture } as unknown as PostHogService,
     { resolve: async () => ({ enabled: false }) } as never,
+    { takeOver: async () => null, hasOpenOffer: async () => false } as never,
   );
 }
 

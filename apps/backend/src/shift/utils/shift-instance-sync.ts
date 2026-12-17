@@ -2,6 +2,7 @@ import { eq, inArray } from 'drizzle-orm';
 import type { Database } from '../../database/database.module';
 import * as schema from '../../database/schema';
 import type { ShiftInstanceEntity } from '../schemas/shift-instance.schema';
+import { appDateKey } from './app-time';
 import type { ShiftInstanceData } from './rrule-expander';
 
 export function filterFromDate<T extends { actualStartsAt: Date }>(
@@ -26,24 +27,12 @@ export interface InstanceSyncPlan {
   toRemove: ShiftInstanceEntity[];
 }
 
-/**
- * Calendar-day identity for an instance start.
- *
- * `actual_starts_at` is a `timestamp` without time zone, so node-postgres
- * hands back a Date in server-local wall-clock — the same frame the local
- * getters and SQL's `date_trunc('day', ...)` work in. Never key days off
- * `toISOString()`, which would reintroduce a UTC/local mismatch.
- */
-export function localDateKey(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-}
-
 function groupByDay<T extends { actualStartsAt: Date }>(
   items: T[],
 ): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const item of items) {
-    const key = localDateKey(item.actualStartsAt);
+    const key = appDateKey(item.actualStartsAt);
     const bucket = groups.get(key);
     if (bucket) {
       bucket.push(item);
@@ -60,8 +49,8 @@ function groupByDay<T extends { actualStartsAt: Date }>(
 }
 
 /**
- * Matches existing rows to regenerated occurrences by CALENDAR DAY, not by
- * exact instant. A day present on both sides keeps its row and moves it to
+ * Matches existing rows to regenerated occurrences by CALENDAR DAY (the
+ * Europe/Berlin day, via `appDateKey`), not by exact instant. A day present on both sides keeps its row and moves it to
  * the new time, so invites and time entries survive an edit that changes the
  * recurrence weekdays and the time-of-day together.
  *
@@ -173,7 +162,7 @@ export async function syncShiftInstances(
     columns: { actualStartsAt: true },
   });
   const exceptionDays = new Set(
-    exceptions.map((e) => localDateKey(e.actualStartsAt)),
+    exceptions.map((e) => appDateKey(e.actualStartsAt)),
   );
 
   const filteredTarget = filterFromDate(target, fromDate);
@@ -189,7 +178,7 @@ export async function syncShiftInstances(
   // but the exception itself still drifts from the series pattern (wrong
   // time-of-day, stale duration) until someone edits it.
   const toInsert = plan.toInsert.filter(
-    (i) => !exceptionDays.has(localDateKey(i.actualStartsAt)),
+    (i) => !exceptionDays.has(appDateKey(i.actualStartsAt)),
   );
 
   if (toInsert.length > 0) {

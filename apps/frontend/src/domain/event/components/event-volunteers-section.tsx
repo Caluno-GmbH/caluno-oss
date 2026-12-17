@@ -80,6 +80,7 @@ export function EventVolunteersSection({
   const volunteers: VolunteeringVolunteerListItem[] = invites.map((invite) => ({
     id: invite.user.id,
     name: invite.user.name,
+    email: invite.user.email,
     image: invite.user.image,
     state: toInviteDisplayState(invite.status),
     statusLabel: statusLabel(invite.status),
@@ -92,8 +93,6 @@ export function EventVolunteersSection({
       userId: invite.user.id,
       volunteerName: invite.user.name,
       volunteerStatus: MembershipRequestStatus.Accepted,
-      volunteerEmail: invite.user.email ?? '',
-      volunteerCheckInId: invite.user.checkInId,
     });
   };
 

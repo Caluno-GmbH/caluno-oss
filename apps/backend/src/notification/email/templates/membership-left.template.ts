@@ -46,6 +46,7 @@ export async function membershipLeftTemplate(
 
   return renderEmail({
     templateName: 'membershipLeftTemplate',
+    t,
     subject: t('membershipLeft.subject', {
       volunteerName: data.volunteerName,
       organizationName: data.organizationUnitName,

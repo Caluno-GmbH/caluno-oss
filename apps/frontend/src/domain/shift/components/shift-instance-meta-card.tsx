@@ -1,7 +1,7 @@
 import { ShiftCallOutSource } from '@repo/data';
 import { Badge, Card, CardContent } from '@repo/ui';
 import { CalendarFold, Clock, MailCheck, Megaphone, User } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getNow, getTranslations } from 'next-intl/server';
 import { UserCard } from '@/components/user-card';
 import { getFormatting } from '@/lib/formatting/formatting-server';
 
@@ -35,7 +35,7 @@ export async function ShiftInstanceMetaCard({
 }: ShiftInstanceMetaCardProps) {
   const t = await getTranslations('Shift');
   const { formatDate, formatDateTime, formatTime } = await getFormatting();
-  const isFinished = new Date() > new Date(actualEndsAt);
+  const isFinished = (await getNow()) > new Date(actualEndsAt);
   const history = callOuts ?? [];
   const hasCallOuts = history.length > 0;
   const scrollable = history.length >= 3;
@@ -105,10 +105,7 @@ export async function ShiftInstanceMetaCard({
                         )}
                         <span>
                           {t('detail.urgentCallSentByDate', {
-                            date: `${formatDate(new Date(entry.sentAt), {
-                              month: 'short',
-                              day: 'numeric',
-                            })}, ${formatTime(new Date(entry.sentAt))}`,
+                            date: `${formatDate(new Date(entry.sentAt), 'dayMonthShort')}, ${formatTime(new Date(entry.sentAt))}`,
                           })}
                         </span>
                       </div>

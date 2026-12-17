@@ -95,7 +95,7 @@ export function OrganizationProfileForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit)} method="post" className="space-y-6">
       <div className="space-y-4 rounded-lg border bg-card p-6">
         <Field>
           <FieldLabel htmlFor="street">{t('streetLabel')}</FieldLabel>

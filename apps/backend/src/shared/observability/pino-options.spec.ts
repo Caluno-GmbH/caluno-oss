@@ -216,3 +216,29 @@ describe('buildPinoHttpOptions', () => {
     expect(record.tokenCount).toBe(5);
   });
 });
+
+describe('buildPinoHttpOptions err serializer', () => {
+  it('adds the postgres cause as err.pg without row values', () => {
+    const pgError = Object.assign(new Error('duplicate key'), {
+      code: '23505',
+      constraint: 'uq_x',
+      detail: 'Key (user_id)=(secret-user) already exists.',
+    });
+    const opts = buildPinoHttpOptions({ nodeEnv: 'test' });
+    const serialized = opts.serializers?.err?.(
+      new Error('Failed query', { cause: pgError }),
+    ) as Record<string, unknown>;
+    expect(serialized.message).toContain('Failed query');
+    expect(serialized.pg).toEqual({ code: '23505', constraint: 'uq_x' });
+    expect(JSON.stringify(serialized.pg)).not.toContain('secret-user');
+  });
+
+  it('leaves errors without a postgres cause unchanged', () => {
+    const opts = buildPinoHttpOptions({ nodeEnv: 'test' });
+    const serialized = opts.serializers?.err?.(new Error('boom')) as Record<
+      string,
+      unknown
+    >;
+    expect(serialized.pg).toBeUndefined();
+  });
+});

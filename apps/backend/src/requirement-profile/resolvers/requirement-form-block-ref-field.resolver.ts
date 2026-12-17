@@ -1,21 +1,18 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
-import { FormBlockMapper } from '../mappers/form-block.mapper';
+import { Loader } from '../../graphql/decorators';
 import { FormBlock } from '../models/form-block.model';
 import { RequirementFormBlockRef } from '../models/requirement-form-block-ref.model';
-import { FormBlockService } from '../services';
+import { RequirementFormLoader } from './requirement-form.loader';
 
 @Resolver(() => RequirementFormBlockRef)
 export class RequirementFormBlockRefFieldResolver {
-  constructor(
-    private readonly formBlockService: FormBlockService,
-    private readonly formBlockMapper: FormBlockMapper,
-  ) {}
-
   @AllowAnonymous()
   @ResolveField(() => FormBlock)
-  async block(@Parent() ref: RequirementFormBlockRef): Promise<FormBlock> {
-    const entity = await this.formBlockService.findById(ref.blockId);
-    return this.formBlockMapper.toModelOrThrow(entity);
+  async block(
+    @Parent() ref: RequirementFormBlockRef,
+    @Loader(RequirementFormLoader) loader: RequirementFormLoader,
+  ): Promise<FormBlock> {
+    return loader.blockById.load(ref.blockId);
   }
 }

@@ -9,3 +9,8 @@
  * you can always add it with the @source directive.
  */
 @source "../../node_modules/@repo/ui";
+
+/* Width of the page content area at which card boards (e.g. the admin Todo page) go from one to two columns. Used as the `@board:` container variant, so it follows the content width: with the sidebar open this is roughly a 1000px viewport; with it collapsed, two columns fit on narrower viewports too. */
+@theme {
+  --container-board: 52rem;
+}

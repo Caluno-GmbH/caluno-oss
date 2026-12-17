@@ -1,8 +1,7 @@
 import { Field, ID, ObjectType } from '@nestjs/graphql';
 
 import { createPaginatedResponseType } from '../../graphql/paginated-response.model';
-import type { OrganizationUnit } from './organization-unit.model';
-import { OrganizationUnit as OrganizationUnitModel } from './organization-unit.model';
+import { PublicOrganizationUnit } from './public-organization-unit.model';
 
 @ObjectType()
 export class Organization {
@@ -41,11 +40,14 @@ export class Organization {
   @Field(() => Boolean)
   accountingEnabled!: boolean;
 
-  @Field(() => OrganizationUnitModel)
-  root!: OrganizationUnit;
+  // Public projection: the full unit carries contact person, phone, legal
+  // representative and ID-verification flags that must not be reachable
+  // through the anonymous `publicOrganizationUnit.organization` path.
+  @Field(() => PublicOrganizationUnit)
+  root!: PublicOrganizationUnit;
 
-  @Field(() => [OrganizationUnitModel])
-  units!: OrganizationUnit[];
+  @Field(() => [PublicOrganizationUnit])
+  units!: PublicOrganizationUnit[];
 
   @Field(() => Date)
   createdAt!: Date;

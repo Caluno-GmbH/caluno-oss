@@ -62,7 +62,7 @@ import { UserModule } from './user/user.module';
 import { UserService } from './user/user.service';
 
 const autoSchemaFile =
-  process.env.NODE_ENV === 'test'
+  process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'production'
     ? true
     : join(process.cwd(), 'src/schema.gql');
 

@@ -25,6 +25,8 @@ import {
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import type { CalendarSource } from '@/domain/calendar/components/add-to-calendar-button';
+import { showJoinedDialog } from '@/domain/calendar/components/joined-success-dialog';
 import { EeClientSlot } from '@/edition/enterprise-client-slot';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useFormatting } from '@/lib/formatting/use-formatting';
@@ -45,6 +47,27 @@ export function InviteCardMyInvited({ invite }: { invite: MergedInvitation }) {
   const joinEvent = useJoinEvent();
 
   const n = normalizeInvitation(invite);
+  const calendarSource = (): CalendarSource =>
+    invite.kind === 'shift'
+      ? {
+          shiftInstance: {
+            id: invite.shift.id,
+            actualStartsAt: invite.shift.actualStartsAt,
+            actualEndsAt: invite.shift.actualEndsAt,
+            overrideTitle: invite.shift.overrideTitle,
+            master: invite.shift.master,
+          },
+        }
+      : {
+          event: {
+            id: invite.event.id,
+            title: invite.event.title,
+            startsAt: invite.event.startsAt,
+            endsAt: invite.event.endsAt,
+            location: invite.event.location,
+            organizationUnit: invite.event.organizationUnit,
+          },
+        };
 
   const isPending =
     respondToShiftInvite.isPending ||
@@ -77,8 +100,13 @@ export function InviteCardMyInvited({ invite }: { invite: MergedInvitation }) {
         const organizationUnitId = invite.shift.master.organizationUnit.id;
         const result = await joinShiftInstance.mutateAsync(n.id);
 
+        if (result.status === JoinStatus.Joined) {
+          showJoinedDialog(calendarSource());
+          router.refresh();
+          return;
+        }
+
         if (
-          result.status === JoinStatus.Joined ||
           result.status === JoinStatus.WaitlistJoined ||
           result.status === JoinStatus.PendingApproval
         ) {
@@ -116,10 +144,13 @@ export function InviteCardMyInvited({ invite }: { invite: MergedInvitation }) {
 
       const result = await joinEvent.mutateAsync(n.id);
 
-      if (
-        result.status === JoinStatus.Joined ||
-        result.status === JoinStatus.PendingApproval
-      ) {
+      if (result.status === JoinStatus.Joined) {
+        showJoinedDialog(calendarSource());
+        router.refresh();
+        return;
+      }
+
+      if (result.status === JoinStatus.PendingApproval) {
         toast.success(t('inviteAccepted'));
         router.refresh();
         return;
@@ -146,9 +177,9 @@ export function InviteCardMyInvited({ invite }: { invite: MergedInvitation }) {
   const timeLabel = n.isMultiDay
     ? formatDateRange(n.startsAt, n.endsAt)
     : formatTimeRange(n.startsAt, n.endsAt);
-  const weekday = formatDate(new Date(n.startsAt), { weekday: 'short' });
-  const day = formatDate(new Date(n.startsAt), { day: 'numeric' });
-  const month = formatDate(new Date(n.startsAt), { month: 'short' });
+  const weekday = formatDate(new Date(n.startsAt), 'weekdayShort');
+  const day = formatDate(new Date(n.startsAt), 'dayNumeric');
+  const month = formatDate(new Date(n.startsAt), 'monthShort');
 
   const TypeIcon = n.kind === 'shift' ? CalendarIcon : TicketIcon;
   const typeLabel =
@@ -182,7 +213,7 @@ export function InviteCardMyInvited({ invite }: { invite: MergedInvitation }) {
             {t('invitedOn', {
               date: formatDate(
                 n.invitedAt ? new Date(n.invitedAt) : new Date(n.startsAt),
-                { day: 'numeric', month: 'short' },
+                'dayMonthShort',
               ),
             })}
           </span>

@@ -91,6 +91,7 @@ export class ExportService {
       organizationUnitId: input.organizationUnitId,
       unitIds,
       rowIds: input.rowIds,
+      translate: (key, args) => this.appI18n.translate(input.locale, key, args),
     });
 
     const content = serializeExport({

@@ -17,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useMemo, useState, useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { FormSheet, useFormSheet } from '@/components/form-sheet';
+import { hasDirtyFields, idsChanged } from '@/components/form-sheet-close';
 import {
   RequiredFormsAddExisting,
   RequiredFormsDedupHint,
@@ -37,7 +38,6 @@ interface EventFormProps {
   orgUId: string;
   initialValues?: Partial<EventFormValues>;
   initialRequiredFormIds?: string[];
-  logoPreviewUrl?: string | null;
   coverPreviewUrl?: string | null;
   mutate: (
     data: EventFormValues,
@@ -51,7 +51,6 @@ export const EventForm = ({
   orgUId,
   initialValues = {},
   initialRequiredFormIds = [],
-  logoPreviewUrl,
   coverPreviewUrl,
   mutate,
   redirectToInviteOnCreate = false,
@@ -110,13 +109,12 @@ export const EventForm = ({
     handleSubmit,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<EventFormClientValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       title: '',
       location: '',
-      logoFileId: undefined,
       coverFileId: undefined,
       ...initialValues,
     },
@@ -158,6 +156,10 @@ export const EventForm = ({
 
   return (
     <FormSheet
+      dirty={
+        hasDirtyFields(dirtyFields) ||
+        idsChanged(initialRequiredFormIds, requiredFormIds)
+      }
       onSubmit={handleSubmit(onSubmit)}
       title={title}
       description={description}
@@ -189,8 +191,14 @@ export const EventForm = ({
           id="event-dates"
           value={{ start: startsAt ?? null, end: endsAt ?? null }}
           onChange={(start, end) => {
-            setValue('startsAt', start as Date, { shouldValidate: true });
-            setValue('endsAt', end as Date, { shouldValidate: true });
+            setValue('startsAt', start as Date, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
+            setValue('endsAt', end as Date, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
           }}
           errors={[errors.startsAt?.message, errors.endsAt?.message]}
           includeTime
@@ -213,32 +221,28 @@ export const EventForm = ({
       <FileUpload
         purpose="event_image"
         organizationUnitId={organizationUnitId}
-        label={t('logoUrlLabel')}
-        description={tUpload('imageHint')}
-        value={watch('logoFileId')}
-        initialPreviewUrl={logoPreviewUrl}
-        disabled={pending}
-        onUploaded={(result) => {
-          setValue('logoFileId', result.fileId, { shouldValidate: true });
-        }}
-        onClear={() => {
-          setValue('logoFileId', null, { shouldValidate: true });
-        }}
-      />
-
-      <FileUpload
-        purpose="event_image"
-        organizationUnitId={organizationUnitId}
         label={t('coverUrlLabel')}
         description={tUpload('imageHint')}
+        focalPoint={{
+          placements: 'eventCover',
+          value: watch('coverFocalPoint') ?? null,
+          onChange: (point) =>
+            setValue('coverFocalPoint', point, { shouldDirty: true }),
+        }}
         value={watch('coverFileId')}
         initialPreviewUrl={coverPreviewUrl}
         disabled={pending}
         onUploaded={(result) => {
-          setValue('coverFileId', result.fileId, { shouldValidate: true });
+          setValue('coverFileId', result.fileId, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
         }}
         onClear={() => {
-          setValue('coverFileId', null, { shouldValidate: true });
+          setValue('coverFileId', null, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
         }}
       />
 

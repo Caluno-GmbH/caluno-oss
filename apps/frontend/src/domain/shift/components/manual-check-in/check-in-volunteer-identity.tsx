@@ -1,5 +1,6 @@
 import type { CheckInContextData } from '@repo/data/react';
 import { UserCard } from '@/components/user-card';
+import { PlannedHint } from './planned-hint';
 import { UnrelatedVolunteerCard } from './unrelated-volunteer-card';
 
 /**
@@ -9,11 +10,19 @@ import { UnrelatedVolunteerCard } from './unrelated-volunteer-card';
  */
 export function CheckInVolunteerIdentity({
   volunteer,
+  isPlanned,
 }: {
   volunteer: CheckInContextData['volunteer'];
+  /** The volunteer is planned into the selected instance. */
+  isPlanned: boolean;
 }) {
   return volunteer ? (
-    <UserCard user={volunteer} size="lg" hideEmail />
+    <UserCard
+      user={volunteer}
+      size="lg"
+      hideEmail
+      subtitle={isPlanned ? <PlannedHint /> : undefined}
+    />
   ) : (
     <UnrelatedVolunteerCard />
   );

@@ -1,6 +1,7 @@
 import { Button } from '@repo/ui';
 import { Pencil } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import type { ReactNode } from 'react';
 import { localeLabel } from '@/i18n/locales';
 import { Link } from '@/i18n/navigation';
 
@@ -9,6 +10,8 @@ type AccountSectionProps = {
   emailWeeklyUpdateEnabled: boolean;
   emailUrgentCallsEnabled: boolean;
   emailPlatformEnabled: boolean;
+  /** Extra read-only summaries (e.g. an EE slot), shown after the emails. */
+  extra?: ReactNode;
 };
 
 export const AccountSection = async ({
@@ -16,6 +19,7 @@ export const AccountSection = async ({
   emailWeeklyUpdateEnabled,
   emailUrgentCallsEnabled,
   emailPlatformEnabled,
+  extra,
 }: AccountSectionProps) => {
   const tProfile = await getTranslations('Profile');
   const tCommon = await getTranslations('Common');
@@ -89,6 +93,8 @@ export const AccountSection = async ({
             ))}
           </dl>
         </div>
+
+        {extra}
       </div>
     </section>
   );

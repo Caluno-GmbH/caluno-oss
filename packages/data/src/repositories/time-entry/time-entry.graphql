@@ -29,6 +29,7 @@ query GetTimeEntry($id: String!) {
     startedAt
     endedAt
     notes
+    source
     createdAt
     createdBy {
       id
@@ -94,6 +95,7 @@ query GetTimeEntries(
       status
       startedAt
       endedAt
+      source
       createdAt
       createdBy {
         id
@@ -181,6 +183,7 @@ query GetMyTime($limit: Int!, $offset: Int!) {
       status
       startedAt
       endedAt
+      source
       shiftInstance {
         id
         overrideTitle
@@ -217,6 +220,7 @@ query GetMyTime($limit: Int!, $offset: Int!) {
 
 query GetCheckInContext($checkInId: String!) {
   checkInContext(checkInId: $checkInId) {
+    checkInOrganizationUnitIds
     volunteer {
       id
       name
@@ -279,6 +283,10 @@ query GetCheckInReadiness($checkInId: String!, $shiftInstanceId: ID) {
       managerNames
     }
   }
+}
+
+query GetCheckInPlannedShiftInstanceIds($checkInId: String!) {
+  checkInPlannedShiftInstanceIds(checkInId: $checkInId)
 }
 
 query GetCheckInVolunteerRequiredForms($checkInId: String!) {

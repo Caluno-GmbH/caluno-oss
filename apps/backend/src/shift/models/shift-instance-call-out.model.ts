@@ -1,5 +1,5 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql';
-import { User } from '../../user/models/user.model';
+import { PublicUser } from '../../user/models/public-user.model';
 import { ShiftCallOutSource } from '../enums';
 
 /** Summary of the most recent call-out sent for a shift instance. */
@@ -11,8 +11,8 @@ export class ShiftInstanceCallOutSummary {
   @Field(() => Int)
   recipientCount!: number;
 
-  @Field(() => User)
-  sentBy!: User;
+  @Field(() => PublicUser)
+  sentBy!: PublicUser;
 
   @Field(() => ShiftCallOutSource)
   source!: ShiftCallOutSource;

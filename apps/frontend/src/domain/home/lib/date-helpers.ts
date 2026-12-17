@@ -1,35 +1,18 @@
-import { tz } from '@date-fns/tz';
 import {
-  addDays as dfAddDays,
-  differenceInCalendarDays as dfDifferenceInCalendarDays,
-  isSameDay as dfIsSameDay,
-  startOfDay as dfStartOfDay,
-} from 'date-fns';
-import { DEFAULT_TIMEZONE } from '@/lib/formatting/formats';
-
-// Day boundaries must be computed in the same timezone the app renders dates in
-// (see formats.ts DEFAULT_TIMEZONE), otherwise grouping/"today" logic disagrees
-// with the displayed day for viewers whose browser timezone differs.
-const appTz = { in: tz(DEFAULT_TIMEZONE) } as const;
+  addDays,
+  differenceInCalendarDays,
+  startOfDay,
+} from '@/lib/formatting/zoned';
 
 /** Number of days ahead the discover feed looks. */
 export const DISCOVER_HORIZON_DAYS = 90;
 
-export function startOfDay(date: Date): Date {
-  return dfStartOfDay(date, appTz);
-}
-
-export function isSameDay(a: Date, b: Date): boolean {
-  return dfIsSameDay(a, b, appTz);
-}
-
-export function addDays(date: Date, days: number): Date {
-  return dfAddDays(date, days, appTz);
-}
-
 /** The discover query window: today → today + DISCOVER_HORIZON_DAYS (app tz). */
-export function getDiscoverWindow(): { startsAfter: Date; endsBefore: Date } {
-  const startsAfter = startOfDay(new Date());
+export function getDiscoverWindow(now: Date): {
+  startsAfter: Date;
+  endsBefore: Date;
+} {
+  const startsAfter = startOfDay(now);
   return {
     startsAfter,
     endsBefore: addDays(startsAfter, DISCOVER_HORIZON_DAYS),
@@ -57,11 +40,18 @@ export function groupByDay<T extends { actualStartsAt: string }>(
   );
 }
 
+interface DayStripOptions {
+  includePast?: boolean;
+  minDays?: number;
+  /** Request time on the server, `useAppToday()` in client components. */
+  now: Date;
+}
+
 function buildDayStripWindow(
   entries: Array<{ date: Date; count: number }>,
-  options: { includePast?: boolean; minDays?: number } = {},
+  options: DayStripOptions,
 ): Array<{ date: Date; shiftCount: number }> {
-  const today = startOfDay(new Date());
+  const today = startOfDay(options.now);
   const minDays = Math.max(1, options.minDays ?? 1);
 
   let firstDate = today;
@@ -107,7 +97,7 @@ function buildDayStripWindow(
 
 export function getDayStripDays<T extends { actualStartsAt: string }>(
   items: T[],
-  options: { includePast?: boolean; minDays?: number } = {},
+  options: DayStripOptions,
 ): Array<{ date: Date; shiftCount: number }> {
   const grouped = groupByDay(items);
   return buildDayStripWindow(
@@ -135,7 +125,7 @@ export function getTodayTargetDayIndex(
 
 export function getDayStripDaysFromCounts(
   counts: Array<{ date: string; count: number }>,
-  options: { includePast?: boolean; minDays?: number } = {},
+  options: DayStripOptions,
 ): Array<{ date: Date; shiftCount: number }> {
   const entries = counts
     .map((entry) => ({
@@ -180,7 +170,7 @@ export function getSparseDayStripDays<T extends { actualStartsAt: string }>(
     });
 
     const next = grouped[index + 1];
-    if (next && dfDifferenceInCalendarDays(next.date, group.date, appTz) > 1) {
+    if (next && differenceInCalendarDays(next.date, group.date) > 1) {
       result.push({ type: 'gap', key: `gap-${group.date.toISOString()}` });
     }
   });

@@ -4,6 +4,7 @@ import { updateShift } from '@/domain/shift/actions';
 import { ShiftForm } from '@/domain/shift/components/shift-form';
 import { EeSlot } from '@/edition/enterprise-slot';
 import { getDataClient } from '@/lib/data-client';
+import { pickFocalPoint } from '@/lib/focal-point';
 import { requireFound } from '@/lib/require-found';
 
 interface UpdateShiftPageProps {
@@ -30,6 +31,7 @@ export default async function UpdateShiftPage({
       initialRequiredFormIds={shift.requiredForms.map((ref) => ref.form.id)}
       imagePreviewUrl={shift.imageUrl}
       initialValues={{
+        imageFocalPoint: pickFocalPoint(shift.imageFocalPoint),
         name: shift.title,
         instructions: shift.instructions ?? undefined,
         location: shift.location ?? undefined,

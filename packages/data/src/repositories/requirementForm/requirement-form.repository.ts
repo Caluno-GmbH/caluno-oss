@@ -167,6 +167,16 @@ export class RequirementFormRepository extends BaseRepository {
     return data.myRequiredOrgUnitForms;
   }
 
+  async findMyOutstandingRequiredForms() {
+    const data = await this.sdk.MyOutstandingRequiredForms();
+    return data.myOutstandingRequiredForms;
+  }
+
+  async countMyOutstandingRequiredForms() {
+    const data = await this.sdk.MyOutstandingRequiredFormsCount();
+    return data.myOutstandingRequiredFormsCount;
+  }
+
   async findMySubmission(id: string) {
     const data = await this.sdk.MyFormSubmission({ id });
     return data.myFormSubmission;

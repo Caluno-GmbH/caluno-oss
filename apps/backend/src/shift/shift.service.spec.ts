@@ -45,6 +45,7 @@ function createService(
     {} as never,
     {} as never,
     {} as never,
+    { takeOver: async () => null, hasOpenOffer: async () => false } as never,
   );
 }
 
@@ -71,6 +72,9 @@ function makeInstance(
     isCancelled: false,
     cancelledBySync: false,
     occurrenceIndex: 0,
+    plannedAttendanceAppliedAt: null,
+    plannedAttendanceAppliedById: null,
+    plannedAttendanceConfirmRequired: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -151,6 +155,7 @@ function createServiceForFindAll(
     {} as never,
     {} as never,
     {} as never,
+    { takeOver: async () => null, hasOpenOffer: async () => false } as never,
   );
 }
 
@@ -269,6 +274,7 @@ describe('ShiftService.findAll — window / filter behaviour', () => {
       {} as never,
       {} as never,
       {} as never,
+      { takeOver: async () => null, hasOpenOffer: async () => false } as never,
     );
 
     const result = await service.findAll(
@@ -333,6 +339,7 @@ describe('ShiftService.findAll — window / filter behaviour', () => {
       {} as never,
       {} as never,
       {} as never,
+      { takeOver: async () => null, hasOpenOffer: async () => false } as never,
     );
 
     await service.findAll(
@@ -413,6 +420,7 @@ describe('ShiftService.findAll — volunteer (non-admin) path', () => {
       {} as never,
       {} as never,
       {} as never,
+      { takeOver: async () => null, hasOpenOffer: async () => false } as never,
     );
 
     const result = await service.findAll(
@@ -522,6 +530,7 @@ describe('ShiftService.findDistinctLocations', () => {
       {} as never,
       {} as never,
       {} as never,
+      { takeOver: async () => null, hasOpenOffer: async () => false } as never,
     );
   }
 
@@ -577,6 +586,7 @@ describe('ShiftService.findDistinctLocations', () => {
       {} as never,
       {} as never,
       {} as never,
+      { takeOver: async () => null, hasOpenOffer: async () => false } as never,
     );
     await service.findDistinctLocations('org-1');
     expect(selectDistinct).toHaveBeenCalledTimes(1);

@@ -76,6 +76,7 @@ export async function timeEntryAutoClosedTemplate(
 
   return renderEmail({
     templateName: 'timeEntryAutoClosedTemplate',
+    t,
     subject: t('timeEntryAutoClosed.subject'),
     previewText: t('timeEntryAutoClosed.previewText'),
     body,

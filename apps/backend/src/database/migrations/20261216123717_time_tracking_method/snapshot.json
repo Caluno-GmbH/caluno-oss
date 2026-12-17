@@ -1,0 +1,77 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "84ad92f2-4dc3-4e03-b96e-9b1d2424d234",
+  "prevIds": [
+    "aa6dad74-a1b0-4fd3-a754-5a37decf330c"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization_units",
+        "check_in_time_tracking_enabled"
+      ],
+      "writes": [
+        "s|col|public.organization_units.check_in_time_tracking_enabled",
+        "n|col|public.organization_units.check_in_time_tracking_enabled",
+        "e|col|public.organization_units.check_in_time_tracking_enabled"
+      ],
+      "reads": [
+        "n|tbl|public.organization_units",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "organization_units"
+      ],
+      "writes": [
+        "s|ck|public.organization_units.chk_organization_units_time_tracking_method",
+        "n|ck|public.organization_units.chk_organization_units_time_tracking_method",
+        "e|ck|public.organization_units.chk_organization_units_time_tracking_method",
+        "n|con|public.organization_units.chk_organization_units_time_tracking_method"
+      ],
+      "reads": [
+        "n|tbl|public.organization_units",
+        "n|sch|public",
+        "n|col|public.organization_units.check_in_time_tracking_enabled",
+        "n|col|public.organization_units.planned_attendance_mode"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_units",
+        "name": "check_in_time_tracking_enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_units",
+        "name": "chk_organization_units_time_tracking_method",
+        "value": "\"check_in_time_tracking_enabled\" OR \"planned_attendance_mode\" <> 'OFF'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

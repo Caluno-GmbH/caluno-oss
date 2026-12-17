@@ -12,4 +12,5 @@ export const UNIT_AREA_PERMISSIONS: Record<ChangeArea, PermissionKey[]> = {
   [ChangeArea.CONTRACTS]: [PermissionKey.ACCOUNTING_MANAGE],
   [ChangeArea.INVOICES]: [PermissionKey.ACCOUNTING_MANAGE],
   [ChangeArea.MEMBERSHIP_REQUESTS]: [PermissionKey.VOLUNTEER_VIEW],
+  [ChangeArea.MEMBERSHIPS]: [PermissionKey.VOLUNTEER_VIEW],
 };

@@ -1,6 +1,7 @@
 import { ReimbursementTypeKey } from '@repo/data';
 import { startOfDay } from 'date-fns';
 import z from 'zod';
+import { focalPointSchema } from '@/lib/focal-point';
 
 const recurrenceDayEnum = z.enum([
   'MONDAY',
@@ -56,6 +57,7 @@ function shiftShape(t: ShiftSchemaMessages) {
     recurrenceEndMode: z.enum(['never', 'on']).optional(),
     recurrenceEndsAt: z.date().optional(),
     imageFileId: z.uuid().nullish(),
+    imageFocalPoint: focalPointSchema.nullish(),
     minVolunteers: z.number().int().nonnegative().nullable().optional(),
     maxVolunteers: z.number().int().nonnegative().nullable().optional(),
     reimbursementTypeKey: z.enum(ReimbursementTypeKey).nullable().optional(),

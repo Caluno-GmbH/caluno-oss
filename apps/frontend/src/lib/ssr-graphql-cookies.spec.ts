@@ -2,6 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import {
   applyCookieHeader,
   createGraphqlCookieFetch,
+  installSsrGraphqlCookieForwarding,
   isGraphqlRequestUrl,
 } from './ssr-graphql-cookies';
 
@@ -107,5 +108,57 @@ describe('createGraphqlCookieFetch', () => {
     expect(baseFetch).toHaveBeenCalledTimes(1);
     const init = baseFetch.mock.calls[0]?.[1] as RequestInit;
     expect(init.headers).toBeUndefined();
+  });
+});
+
+describe('installSsrGraphqlCookieForwarding', () => {
+  const options = {
+    graphqlUrl: GRAPHQL_URL,
+    readCookieHeader: () => 'session=abc',
+  };
+
+  async function withFetch(
+    fn: (setFetch: (f: typeof fetch) => void) => Promise<void>,
+  ) {
+    const original = globalThis.fetch;
+    try {
+      await fn((f) => {
+        globalThis.fetch = f;
+      });
+    } finally {
+      globalThis.fetch = original;
+    }
+  }
+
+  it('wraps fetch once and is a no-op on repeat calls', async () => {
+    await withFetch(async (setFetch) => {
+      const base = mock(async () => new Response('ok'));
+      setFetch(base as unknown as typeof fetch);
+
+      installSsrGraphqlCookieForwarding(options);
+      const wrapped = globalThis.fetch;
+      installSsrGraphqlCookieForwarding(options);
+
+      expect(globalThis.fetch).toBe(wrapped);
+      await globalThis.fetch(GRAPHQL_URL, { method: 'POST' });
+      expect(base).toHaveBeenCalledTimes(1);
+      const init = base.mock.calls[0]?.[1] as unknown as RequestInit;
+      expect(new Headers(init.headers).get('cookie')).toBe('session=abc');
+    });
+  });
+
+  it('reinstalls when something replaced fetch with an unwrapped one', async () => {
+    await withFetch(async (setFetch) => {
+      setFetch(mock(async () => new Response('ok')) as unknown as typeof fetch);
+      installSsrGraphqlCookieForwarding(options);
+
+      const replacement = mock(async () => new Response('ok'));
+      setFetch(replacement as unknown as typeof fetch);
+      installSsrGraphqlCookieForwarding(options);
+
+      await globalThis.fetch(GRAPHQL_URL, { method: 'POST' });
+      const init = replacement.mock.calls[0]?.[1] as unknown as RequestInit;
+      expect(new Headers(init.headers).get('cookie')).toBe('session=abc');
+    });
   });
 });

@@ -52,6 +52,8 @@ function buildCollector(overrides?: {
 }
 
 const ctx = {
+  translate: (key: string, args?: Record<string, string | number>) =>
+    args ? `${key}:${JSON.stringify(args)}` : key,
   rowIds: ['instance-1'],
   unitIds: ['unit-1'],
   organizationUnitId: 'unit-1',

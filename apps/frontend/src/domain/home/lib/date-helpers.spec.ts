@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import { addDays, startOfDay } from '@/lib/formatting/zoned';
 import {
-  addDays,
   getDayStripDaysFromCounts,
   getTodayTargetDayIndex,
-  startOfDay,
 } from './date-helpers';
 
 const today = () => startOfDay(new Date());
@@ -16,7 +15,10 @@ describe('getDayStripDaysFromCounts', () => {
       { date: addDays(base, 2).toISOString(), count: 5 },
     ];
 
-    const days = getDayStripDaysFromCounts(counts, { minDays: 3 });
+    const days = getDayStripDaysFromCounts(counts, {
+      minDays: 3,
+      now: new Date(),
+    });
 
     expect(days.map((d) => d.shiftCount)).toEqual([3, 0, 5]);
   });
@@ -28,7 +30,10 @@ describe('getDayStripDaysFromCounts', () => {
       { date: addDays(base, 0).toISOString(), count: 3 },
     ];
 
-    const days = getDayStripDaysFromCounts(counts, { minDays: 3 });
+    const days = getDayStripDaysFromCounts(counts, {
+      minDays: 3,
+      now: new Date(),
+    });
 
     expect(days.map((d) => d.shiftCount)).toEqual([3, 0, 5]);
   });
@@ -37,7 +42,10 @@ describe('getDayStripDaysFromCounts', () => {
     const base = today();
     const counts = [{ date: base.toISOString(), count: 1 }];
 
-    const days = getDayStripDaysFromCounts(counts, { minDays: 7 });
+    const days = getDayStripDaysFromCounts(counts, {
+      minDays: 7,
+      now: new Date(),
+    });
 
     expect(days).toHaveLength(7);
     expect(days[0]?.shiftCount).toBe(1);
@@ -51,7 +59,10 @@ describe('getDayStripDaysFromCounts', () => {
       { date: addDays(base, 10).toISOString(), count: 4 },
     ];
 
-    const days = getDayStripDaysFromCounts(counts, { minDays: 3 });
+    const days = getDayStripDaysFromCounts(counts, {
+      minDays: 3,
+      now: new Date(),
+    });
 
     expect(days).toHaveLength(11);
     expect(days[0]?.shiftCount).toBe(2);
@@ -65,7 +76,10 @@ describe('getDayStripDaysFromCounts', () => {
       { date: addDays(base, 1).toISOString(), count: 1 },
     ];
 
-    const days = getDayStripDaysFromCounts(counts, { minDays: 1 });
+    const days = getDayStripDaysFromCounts(counts, {
+      minDays: 1,
+      now: new Date(),
+    });
 
     expect(days).toHaveLength(2);
     expect(days[0]?.date.getTime()).toBe(base.getTime());
@@ -82,6 +96,7 @@ describe('getDayStripDaysFromCounts', () => {
     const days = getDayStripDaysFromCounts(counts, {
       minDays: 1,
       includePast: true,
+      now: new Date(),
     });
 
     expect(days[0]?.date.getTime()).toBe(addDays(base, -2).getTime());
@@ -92,7 +107,10 @@ describe('getDayStripDaysFromCounts', () => {
     const base = today();
     const counts = [{ date: addDays(base, 3).toISOString(), count: 2 }];
 
-    const days = getDayStripDaysFromCounts(counts, { minDays: 1 });
+    const days = getDayStripDaysFromCounts(counts, {
+      minDays: 1,
+      now: new Date(),
+    });
 
     expect(days[0]?.date.getTime()).toBe(base.getTime());
     expect(days.map((d) => d.shiftCount)).toEqual([0, 0, 0, 2]);
@@ -105,13 +123,14 @@ describe('getDayStripDaysFromCounts', () => {
     const days = getDayStripDaysFromCounts(counts, {
       minDays: 1,
       includePast: true,
+      now: new Date(),
     });
 
     expect(days.at(-1)?.date.getTime()).toBe(base.getTime());
   });
 
   it('returns an all-zero minDays window when there are no counts', () => {
-    const days = getDayStripDaysFromCounts([], { minDays: 4 });
+    const days = getDayStripDaysFromCounts([], { minDays: 4, now: new Date() });
 
     expect(days).toHaveLength(4);
     expect(days.every((d) => d.shiftCount === 0)).toBe(true);

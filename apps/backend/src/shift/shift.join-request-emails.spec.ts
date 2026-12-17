@@ -26,8 +26,8 @@ function createShiftService(options: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'instance-1',
           overrideMaxVolunteers: null,
-          actualStartsAt: new Date('2026-08-01T09:00:00.000Z'),
-          actualEndsAt: new Date('2026-08-01T12:00:00.000Z'),
+          actualStartsAt: new Date('2099-08-01T09:00:00.000Z'),
+          actualEndsAt: new Date('2099-08-01T12:00:00.000Z'),
           master: {
             id: 'shift-1',
             organizationUnitId: 'ou-1',
@@ -106,6 +106,7 @@ function createShiftService(options: {
     requiredFormServiceStub,
     { capture: jest.fn() } as never,
     { resolve: async () => ({ enabled: false }) } as never,
+    { takeOver: async () => null, hasOpenOffer: async () => false } as never,
   );
 }
 
@@ -189,7 +190,7 @@ describe('ShiftService.updateShiftInstanceInviteStatus emails', () => {
     );
   });
 
-  it('emails the volunteer a confirmation when claiming a freed seat off the waitlist', async () => {
+  it('does not email a volunteer who claims a freed seat themselves', async () => {
     const notifyShiftInstanceWaitlistPromoted = jest.fn();
     const service = createShiftService({
       inviteStatus: ShiftInviteStatus.WAITLIST_JOINED,
@@ -201,6 +202,23 @@ describe('ShiftService.updateShiftInstanceInviteStatus emails', () => {
       'instance-1',
       ShiftInviteStatus.JOINED,
       'volunteer-1',
+    );
+
+    expect(notifyShiftInstanceWaitlistPromoted).not.toHaveBeenCalled();
+  });
+
+  it('emails the volunteer when an admin moves them off the waitlist', async () => {
+    const notifyShiftInstanceWaitlistPromoted = jest.fn();
+    const service = createShiftService({
+      inviteStatus: ShiftInviteStatus.WAITLIST_JOINED,
+      notifyShiftInstanceWaitlistPromoted,
+    });
+
+    await service.updateShiftInstanceInviteStatus(
+      'volunteer-1',
+      'instance-1',
+      ShiftInviteStatus.JOINED,
+      'admin-1',
     );
 
     expect(notifyShiftInstanceWaitlistPromoted).toHaveBeenCalledWith(
@@ -271,8 +289,8 @@ function createJoinRequestService(options: {
           id: 'instance-1',
           isCancelled: false,
           overrideMaxVolunteers: null,
-          actualStartsAt: new Date('2026-08-01T09:00:00.000Z'),
-          actualEndsAt: new Date('2026-08-01T12:00:00.000Z'),
+          actualStartsAt: new Date('2099-08-01T09:00:00.000Z'),
+          actualEndsAt: new Date('2099-08-01T12:00:00.000Z'),
           master: {
             id: 'shift-1',
             organizationUnitId: 'ou-1',
@@ -357,6 +375,7 @@ function createJoinRequestService(options: {
     requiredFormServiceStub,
     { capture: jest.fn() } as never,
     { resolve: async () => ({ enabled: false }) } as never,
+    { takeOver: async () => null, hasOpenOffer: async () => false } as never,
   );
 }
 
@@ -442,7 +461,7 @@ describe('ShiftService.joinShiftInstance emails', () => {
     );
   });
 
-  it('emails a waitlisted volunteer a confirmation when they claim a freed seat', async () => {
+  it('does not email a waitlisted volunteer who claims a freed seat', async () => {
     const notifyShiftInstanceWaitlistPromoted = jest.fn();
     const service = createJoinRequestService({
       existingInvite: { status: ShiftInviteStatus.WAITLIST_JOINED },
@@ -454,12 +473,6 @@ describe('ShiftService.joinShiftInstance emails', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(notifyShiftInstanceWaitlistPromoted).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: 'volunteer-1',
-        shiftId: 'shift-1',
-        instanceId: 'instance-1',
-      }),
-    );
+    expect(notifyShiftInstanceWaitlistPromoted).not.toHaveBeenCalled();
   });
 });

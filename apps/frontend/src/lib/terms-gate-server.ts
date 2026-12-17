@@ -1,8 +1,8 @@
 import { headers } from 'next/headers';
 import { cache } from 'react';
 import { redirect } from '@/i18n/navigation';
-import { API_URL } from './constants';
 import { isTermsGateExempt, stripLocalePrefix } from './locale-path';
+import { SERVER_API_URL } from './server-api-url';
 
 export { isTermsGateExempt };
 
@@ -28,7 +28,7 @@ export const fetchTermsStatus = cache(
     }
 
     try {
-      const response = await fetch(`${API_URL}/legal/terms/status`, {
+      const response = await fetch(`${SERVER_API_URL}/legal/terms/status`, {
         headers: {
           cookie: cookieHeader,
         },

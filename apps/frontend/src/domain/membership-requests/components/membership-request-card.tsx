@@ -38,8 +38,6 @@ export default function MembershipRequestCard({ request }: Props) {
       userId: request.user.id,
       volunteerName: request.user.name,
       volunteerStatus: request.status,
-      volunteerEmail: request.user.email,
-      volunteerCheckInId: request.user.checkInId,
     });
   };
 

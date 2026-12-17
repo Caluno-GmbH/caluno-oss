@@ -39,9 +39,6 @@ describe('TimeEntryAutoCloseSchedulerService', () => {
 
     expect(lockKeys).toEqual([ADVISORY_LOCK_KEYS.timeEntryAutoCloseTick]);
     expect(runTick).toHaveBeenCalledTimes(1);
-    expect(
-      findLog(records, 'time_entry_auto_close_tick.started'),
-    ).toBeDefined();
     const finished = findLog(records, 'time_entry_auto_close_tick.finished');
     expect(finished?.level).toBe('log');
     expect(finished?.fields).toMatchObject({
@@ -60,9 +57,7 @@ describe('TimeEntryAutoCloseSchedulerService', () => {
     await service.handleTick();
 
     expect(runTick).not.toHaveBeenCalled();
-    expect(
-      findLog(records, 'time_entry_auto_close_tick.skipped_locked'),
-    ).toBeDefined();
+    expect(records).toEqual([]);
     expect(
       findLog(records, 'time_entry_auto_close_tick.finished'),
     ).toBeUndefined();

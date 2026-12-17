@@ -11,27 +11,28 @@ import {
 } from '../models/organization.model';
 import { OrganizationTree } from '../models/organization-tree.model';
 import { OrganizationService } from '../organization.service';
+import { TenantScopeService } from '../tenant-scope.service';
 
 @Resolver(() => Organization)
 export class OrganizationQueryResolver {
   constructor(
     private readonly organizationService: OrganizationService,
     private readonly organizationMapper: OrganizationMapper,
+    private readonly tenantScopeService: TenantScopeService,
   ) {}
 
   @Permissions(PERMISSIONS.ORG_VIEW)
   @Query(() => Organization, { nullable: true })
-  async organization(@Args('id') id: string): Promise<Organization | null> {
-    const orgEntity = await this.organizationService.findById(id);
-    return this.organizationMapper.toModel(orgEntity);
-  }
-
-  @Permissions(PERMISSIONS.ORG_VIEW)
-  @Query(() => Organization)
-  async organizationBySlug(
-    @Args('slug') slug: string,
+  async organization(
+    @Args('id') id: string,
+    @Context() context: AuthenticatedGraphQLContext,
   ): Promise<Organization | null> {
-    const orgEntity = await this.organizationService.findBySlug(slug);
+    await this.tenantScopeService.assertOrganizationInScope(
+      context.organizationUnitId,
+      id,
+      'Organization not found',
+    );
+    const orgEntity = await this.organizationService.findById(id);
     return this.organizationMapper.toModel(orgEntity);
   }
 

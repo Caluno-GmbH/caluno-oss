@@ -28,7 +28,7 @@ describe('isCheckInAwaitingVolunteer', () => {
       isCheckInAwaitingVolunteer({ isRelated: true, state: 'ready' }),
     ).toBe(false);
     expect(
-      isCheckInAwaitingVolunteer({ isRelated: true, state: 'notInShift' }),
+      isCheckInAwaitingVolunteer({ isRelated: true, state: 'notSignedUp' }),
     ).toBe(false);
     expect(
       isCheckInAwaitingVolunteer({

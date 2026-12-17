@@ -5,11 +5,85 @@
     "rules": {
       "suspicious": {
         "noUnknownAtRules": "off"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "date-fns": {
+                "importNames": [
+                  "format",
+                  "parse",
+                  "startOfDay",
+                  "endOfDay",
+                  "startOfWeek",
+                  "endOfWeek",
+                  "startOfMonth",
+                  "endOfMonth",
+                  "startOfYear",
+                  "endOfYear",
+                  "addDays",
+                  "subDays",
+                  "addWeeks",
+                  "addMonths",
+                  "isSameDay",
+                  "isSameWeek",
+                  "isSameMonth",
+                  "isSameYear",
+                  "isToday",
+                  "isTomorrow",
+                  "isYesterday",
+                  "differenceInCalendarDays",
+                  "eachDayOfInterval",
+                  "getDay",
+                  "getDate",
+                  "getHours",
+                  "getMonth",
+                  "getYear"
+                ],
+                "message": "Calendar math and formatting depend on the process time zone (UTC on the server, local in the browser). Use @/lib/formatting/zoned or useFormatting/getFormatting, which pin Europe/Berlin."
+              }
+            },
+            "patterns": [
+              {
+                "group": ["date-fns/*", "!date-fns/locale"],
+                "message": "Import from 'date-fns' (zone-dependent names are restricted) or use @/lib/formatting/zoned; subpath imports bypass the restriction."
+              }
+            ]
+          }
+        }
       }
     },
     "domains": {
       "next": "recommended",
       "react": "recommended"
     }
-  }
+  },
+  "plugins": [
+    {
+      "path": "./biome-plugins/no-runtime-date-format.grit",
+      "includes": ["src/**", "!src/lib/formatting/**"]
+    }
+  ],
+  "overrides": [
+    {
+      "includes": [
+        "src/lib/formatting/**",
+        "src/domain/shift/schemas.ts",
+        "src/domain/shift/components/recurrence-end-select.tsx",
+        "src/ee/accounting/components/template/builder-period-picker.tsx",
+        "src/domain/shift/components/manual-check-in/use-check-in-submit.ts",
+        "src/domain/shift/components/manual-check-in/manual-check-in-page.tsx",
+        "src/domain/time-entry/components/shift-instance-picker/shift-instance-picker.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    }
+  ]
 }

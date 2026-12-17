@@ -6,16 +6,24 @@ import {
   type MyShiftInstancesInfiniteResult,
   useMyShiftInstancesInfinite,
 } from '@repo/data/react';
-import { Button, Empty, EmptyMedia, EmptyTitle, Skeleton } from '@repo/ui';
-import { CalendarXIcon } from 'lucide-react';
+import {
+  ActionTooltip,
+  Button,
+  Empty,
+  EmptyMedia,
+  EmptyTitle,
+  Skeleton,
+} from '@repo/ui';
+import { CalendarXIcon, ChevronUpIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { DownloadAllAppointmentsButton } from '@/domain/calendar/components/download-all-appointments-button';
 import { Link } from '@/i18n/navigation';
+import { useAppNow, useAppToday } from '@/lib/formatting/use-app-now';
 import {
   getDayStripDays,
   getSparseDayStripDays,
   groupByDay,
-  startOfDay,
 } from '../lib/date-helpers';
 import { useDelayedLoading } from '../lib/use-delayed-loading';
 import { DayTimelineView } from './day-timeline-view';
@@ -28,7 +36,8 @@ interface MyShiftsViewProps {
 export function MyShiftsView({ initialFuturePage }: MyShiftsViewProps) {
   const t = useTranslations('VolunteerHome');
   const tCommon = useTranslations('Common');
-  const today = startOfDay(new Date());
+  const now = useAppNow();
+  const today = useAppToday();
 
   const futureQuery = useMyShiftInstancesInfinite(
     {
@@ -104,8 +113,13 @@ export function MyShiftsView({ initialFuturePage }: MyShiftsViewProps) {
   );
 
   const dayStrip = useMemo(
-    () => getDayStripDays(myShiftList, { includePast: true, minDays: 7 }),
-    [myShiftList],
+    () =>
+      getDayStripDays(myShiftList, {
+        includePast: true,
+        minDays: 7,
+        now: today,
+      }),
+    [myShiftList, today],
   );
   const sparseDayStrip = useMemo(
     () => getSparseDayStripDays(myShiftList),
@@ -113,7 +127,6 @@ export function MyShiftsView({ initialFuturePage }: MyShiftsViewProps) {
   );
   const grouped = useMemo(() => groupByDay(myShiftList), [myShiftList]);
 
-  const now = new Date();
   const firstUpcomingIndex = myShiftList.findIndex(
     (shift) => new Date(shift.actualEndsAt).getTime() >= now.getTime(),
   );
@@ -131,16 +144,36 @@ export function MyShiftsView({ initialFuturePage }: MyShiftsViewProps) {
   const showLoadPast =
     !pastEnabled || pastQuery.hasNextPage || pastQuery.isFetching;
 
-  const loadPastButton = showLoadPast && (
-    <div className="flex justify-center py-4">
-      <Button
-        variant="outline"
-        size="md"
-        onClick={handleLoadPast}
-        disabled={pastQuery.isFetching}
-      >
-        {pastQuery.isFetching ? tCommon('loading') : t('loadPast')}
-      </Button>
+  const showDownload = futureItems.length > 0;
+
+  // "Load past" stays centred; the download sits at the right of the same row.
+  // Both keep a 32px look but get a 44px tall tap area for thumbs.
+  const listTopRow = (showLoadPast || showDownload) && (
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+      <div className="col-start-2">
+        {showLoadPast && (
+          <ActionTooltip label={t('loadPast')}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={
+                pastQuery.isFetching ? tCommon('loading') : t('loadPast')
+              }
+              onClick={handleLoadPast}
+              disabled={pastQuery.isFetching}
+              className="rounded-xl relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']"
+            >
+              <ChevronUpIcon className="size-5" />
+            </Button>
+          </ActionTooltip>
+        )}
+      </div>
+      {showDownload && (
+        <DownloadAllAppointmentsButton
+          compact
+          className="-mr-2.5 relative justify-self-end after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']"
+        />
+      )}
     </div>
   );
 
@@ -167,7 +200,7 @@ export function MyShiftsView({ initialFuturePage }: MyShiftsViewProps) {
       sparseDays={sparseDayStrip}
       goToTopLabel={t('goToTop')}
       initialScroll="top"
-      listPrefix={loadPastButton}
+      listPrefix={listTopRow}
       groups={grouped}
       hasContent={myShiftList.length > 0}
       loading={
@@ -201,7 +234,7 @@ export function MyShiftsView({ initialFuturePage }: MyShiftsViewProps) {
           </>
         );
       }}
-      isDayDimmed={(group) => group.date.getTime() < startOfDay(now).getTime()}
+      isDayDimmed={(group) => group.date.getTime() < today.getTime()}
     />
   );
 }

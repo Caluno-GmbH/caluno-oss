@@ -1,18 +1,28 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { OnEvent } from '@nestjs/event-emitter';
 import { AppI18nService } from '../../i18n/app-i18n.service';
 import { createEmailTemplateContext } from '../email/email-template-context';
+import { EmailCategory } from '../email/outbox/email-outbox.enums';
+import { EmailOutboxService } from '../email/outbox/email-outbox.service';
+import { firstOrganizationCreatedTemplate } from '../email/templates/first-organization-created.template';
 import { organizationCreatedTemplate } from '../email/templates/organization-created.template';
 import { organizationUnitInvitedTemplate } from '../email/templates/organization-unit-invited.template';
 import { NotificationService } from '../notification.service';
 import type { NotificationEventPayloadMap } from '../notification-event-map';
 import { NotificationEvent } from '../notification-events';
 
+const DEFAULT_ONBOARDING_NOTIFICATION_EMAIL = 'onboarding@caluno.org';
+
 @Injectable()
 export class OrganizationListener {
+  private readonly logger = new Logger(OrganizationListener.name);
+
   constructor(
     private readonly notificationService: NotificationService,
     private readonly appI18n: AppI18nService,
+    private readonly emailOutbox: EmailOutboxService,
+    private readonly configService: ConfigService,
   ) {}
 
   @OnEvent(NotificationEvent.ORGANIZATION_CREATED)
@@ -39,6 +49,49 @@ export class OrganizationListener {
         );
       },
     );
+  }
+
+  @OnEvent(NotificationEvent.ORGANIZATION_CREATED)
+  async handleFirstOrganizationCreated(
+    payload: NotificationEventPayloadMap[typeof NotificationEvent.ORGANIZATION_CREATED],
+  ): Promise<void> {
+    if (!payload.isFirstOrganization) return;
+
+    const recipient =
+      this.configService.get<string>('ONBOARDING_NOTIFICATION_EMAIL') ||
+      DEFAULT_ONBOARDING_NOTIFICATION_EMAIL;
+
+    try {
+      const creator =
+        await this.notificationService.resolveUserNotificationData(
+          payload.userId,
+          { event: NotificationEvent.ORGANIZATION_CREATED },
+        );
+      if (!creator) return;
+
+      const { subject, html } = await firstOrganizationCreatedTemplate(
+        {
+          organizationName: payload.organizationName,
+          creatorName: creator.name,
+          creatorEmail: creator.email,
+          estimatedVolunteerCount: payload.estimatedVolunteerCount,
+          createdAt: new Date(),
+        },
+        createEmailTemplateContext(this.appI18n, 'de'),
+      );
+
+      await this.emailOutbox.enqueue({
+        category: EmailCategory.SUPPORT,
+        to: recipient,
+        subject,
+        html,
+        organizationUnitId: payload.organizationUnitId,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to send first-organization email for unit ${payload.organizationUnitId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   // Errors propagate to the awaiting emitter (notifyOrganizationUnitInvited),

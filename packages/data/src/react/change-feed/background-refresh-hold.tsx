@@ -2,6 +2,7 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useEffect } from 'react';
+import type { ChangeArea } from './query-meta';
 
 /**
  * A hold is a pair of functions: calling it suspends background invalidation
@@ -29,6 +30,15 @@ export interface BackgroundRefreshHoldState {
    * returned unregister is called. Stable across poller recreations.
    */
   registerQueryClient: (queryClient: QueryClient) => () => void;
+  /**
+   * Calls `callback` when a feed answer reports any of `areas`, or on a feed
+   * reset. Held answers arrive only on release. Stable across poller
+   * recreation; returns the unregister.
+   */
+  registerAreaListener: (
+    areas: readonly ChangeArea[],
+    callback: () => void,
+  ) => () => void;
 }
 
 const BackgroundRefreshHoldContext =

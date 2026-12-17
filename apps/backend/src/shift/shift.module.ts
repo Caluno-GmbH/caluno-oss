@@ -24,16 +24,21 @@ import { ShiftInstanceRequiredFormsLoader } from './resolvers/shift-instance-req
 import { ShiftMutationResolver } from './resolvers/shift-mutation.resolver';
 import { ShiftQueryResolver } from './resolvers/shift-query.resolver';
 import { ShiftRequiredFormsLoader } from './resolvers/shift-required-forms.loader';
+import { VolunteerActivityQueryResolver } from './resolvers/volunteer-activity-query.resolver';
+import { ShiftSeatOfferLoader } from './seat-offer/shift-seat-offer.loader';
+import { ShiftSeatOfferService } from './seat-offer/shift-seat-offer.service';
+import { ShiftSeatOfferFieldResolver } from './seat-offer/shift-seat-offer-field.resolver';
+import { ShiftSeatOfferSchedulerService } from './seat-offer/shift-seat-offer-scheduler.service';
 import { ShiftCallOutService } from './services/shift-call-out.service';
 import { ShiftInviteReminderService } from './services/shift-invite-reminder.service';
 import { ShiftPauseApprovalSchedulerService } from './services/shift-pause-approval-scheduler.service';
 import { ShiftPauseApprovalSweepService } from './services/shift-pause-approval-sweep.service';
 import { ShiftUnderstaffedNotificationService } from './services/shift-understaffed-notification.service';
 import { ShiftUnderstaffedSchedulerService } from './services/shift-understaffed-scheduler.service';
+import { VolunteerActivityService } from './services/volunteer-activity.service';
 import { VolunteerDigestService } from './services/volunteer-digest.service';
 import { VolunteerDigestSchedulerService } from './services/volunteer-digest-scheduler.service';
 import { ShiftService } from './shift.service';
-
 @Module({
   imports: [
     DatabaseModule,
@@ -56,7 +61,13 @@ import { ShiftService } from './shift.service';
     ShiftPauseApprovalSchedulerService,
     VolunteerDigestService,
     VolunteerDigestSchedulerService,
+    ShiftSeatOfferService,
+    ShiftSeatOfferSchedulerService,
+    ShiftSeatOfferLoader,
+    ShiftSeatOfferFieldResolver,
     ShiftQueryResolver,
+    VolunteerActivityService,
+    VolunteerActivityQueryResolver,
     ShiftMapper,
     ShiftInstanceInviteMapper,
     ShiftInviteMapper,

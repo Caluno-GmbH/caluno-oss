@@ -1,4 +1,4 @@
-import { Args, Context, ID, Query, Resolver } from '@nestjs/graphql';
+import { Args, Context, ID, Int, Query, Resolver } from '@nestjs/graphql';
 import {
   AllowAnonymous,
   Session,
@@ -10,6 +10,7 @@ import type { AuthenticatedGraphQLContext } from '../../graphql/graphql.context'
 import { PaginationInput } from '../../graphql/pagination.input';
 import { OrgAccessService } from '../../shared/org-access.service';
 import { RequirementFormMapper } from '../mappers/requirement-form.mapper';
+import { MyOutstandingRequiredForm } from '../models/my-outstanding-required-form.model';
 import {
   RequirementForm,
   RequirementFormPaginatedResponse,
@@ -97,5 +98,31 @@ export class RequirementFormQueryResolver {
       organizationUnitId,
     );
     return this.requirementFormMapper.toArray(items);
+  }
+
+  @Query(() => [MyOutstandingRequiredForm])
+  async myOutstandingRequiredForms(
+    @Session() session: UserSession,
+  ): Promise<MyOutstandingRequiredForm[]> {
+    const rows =
+      await this.requiredFormService.findOutstandingRequiredFormsForUser(
+        session.user.id,
+      );
+    return rows.map((row) => ({
+      ...row,
+      form: this.requirementFormMapper.toModelOrThrow(row.form),
+    }));
+  }
+
+  /** Cheap variant of `myOutstandingRequiredForms` for the banner: no form tree. */
+  @Query(() => Int)
+  async myOutstandingRequiredFormsCount(
+    @Session() session: UserSession,
+  ): Promise<number> {
+    const rows =
+      await this.requiredFormService.findOutstandingRequiredFormsForUser(
+        session.user.id,
+      );
+    return rows.length;
   }
 }

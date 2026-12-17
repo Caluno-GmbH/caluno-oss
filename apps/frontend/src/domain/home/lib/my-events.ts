@@ -1,5 +1,6 @@
 import { EventInviteStatus } from '@repo/data';
-import { addDays, intervalsOverlap, startOfDay } from './date-helpers';
+import { addDays, startOfDay } from '@/lib/formatting/zoned';
+import { intervalsOverlap } from './date-helpers';
 
 export const PARTICIPATING_EVENT_STATUSES = [
   EventInviteStatus.Joined,

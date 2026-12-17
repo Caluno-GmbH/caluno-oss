@@ -16,9 +16,13 @@ import { VolunteeringVolunteerCompactRow } from './volunteering-volunteer-compac
 export type VolunteeringShiftCardVolunteer = {
   id: string;
   name: string;
+  email?: string | null;
   state: ShiftVolunteeringDisplayState;
   completedDuration?: string;
   action?: ReactNode;
+  statusLabel?: string;
+  /** Makes the name a button, e.g. to open the volunteer's profile. */
+  onSelect?: () => void;
 };
 
 export type VolunteeringShiftCardVolunteersProps = {
@@ -28,7 +32,12 @@ export type VolunteeringShiftCardVolunteersProps = {
   sectionLabel: string;
   emptyMessage?: string;
   className?: string;
+  /** Controlled open state; uncontrolled when omitted. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
+
+const SECTION_VALUE = 'volunteers';
 
 /** Collapsible invited list for shift calendar cards. */
 export function VolunteeringShiftCardVolunteers({
@@ -37,6 +46,8 @@ export function VolunteeringShiftCardVolunteers({
   sectionLabel,
   emptyMessage,
   className,
+  open,
+  onOpenChange,
 }: VolunteeringShiftCardVolunteersProps) {
   if (volunteers.length === 0) {
     return emptyMessage ? (
@@ -47,10 +58,18 @@ export function VolunteeringShiftCardVolunteers({
   }
 
   return (
-    <Accordion type="single" collapsible className={className}>
-      <AccordionItem value="volunteers" className="border-0">
+    <Accordion
+      type="single"
+      collapsible
+      className={className}
+      {...(open === undefined ? {} : { value: open ? SECTION_VALUE : '' })}
+      onValueChange={(value) => onOpenChange?.(value === SECTION_VALUE)}
+    >
+      <AccordionItem value={SECTION_VALUE} className="border-0">
         <AccordionTrigger className="flex-row-reverse items-center justify-end gap-1 py-1 text-base font-bold hover:no-underline">
-          {sectionLabel}
+          <span className="min-w-0 hyphens-auto break-words">
+            {sectionLabel}
+          </span>
         </AccordionTrigger>
         <AccordionContent className="pb-2">
           <div className="flex flex-col gap-2">
@@ -58,10 +77,13 @@ export function VolunteeringShiftCardVolunteers({
               <VolunteeringVolunteerCompactRow
                 key={volunteer.id}
                 name={volunteer.name}
+                email={volunteer.email}
                 state={volunteer.state}
                 phase={phase}
                 completedDuration={volunteer.completedDuration}
                 action={volunteer.action}
+                statusLabel={volunteer.statusLabel}
+                onNameClick={volunteer.onSelect}
               />
             ))}
           </div>

@@ -74,6 +74,10 @@ export function isNotFoundDataError(error: unknown): boolean {
   return readDataErrorOptions(error)?.code === 'NOT_FOUND';
 }
 
+export function isConflictDataError(error: unknown): boolean {
+  return readDataErrorOptions(error)?.code === 'CONFLICT';
+}
+
 export function isForbiddenDataError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   if (readDataErrorOptions(error)?.code === 'FORBIDDEN') return true;

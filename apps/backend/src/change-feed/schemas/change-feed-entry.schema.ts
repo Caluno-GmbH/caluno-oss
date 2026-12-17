@@ -21,8 +21,8 @@ const xid8 = customType<{ data: string }>({
 
 /**
  * Append-only log of writes to feed-driven domain tables. Rows are only ever
- * written by the `*_change_feed` triggers installed in the
- * `change_feed_triggers` migration; the app itself never inserts here.
+ * written by the `*_change_feed` triggers, each installed by the migration of
+ * the table it watches (core or EE stream); the app itself never inserts here.
  *
  * It deliberately has no `updatedAt` (a log row is immutable) and no cascade
  * from the rows it records (a deleted contract still happened).

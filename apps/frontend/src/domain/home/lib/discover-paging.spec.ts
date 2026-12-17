@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { addDays, startOfDay } from './date-helpers';
+import { addDays, startOfDay } from '@/lib/formatting/zoned';
 import {
   hasNextDiscoverDay,
   resolveDiscoverDayIndex,

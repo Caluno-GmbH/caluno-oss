@@ -1,14 +1,47 @@
-import { tz } from '@date-fns/tz';
 import {
   format as dateFnsFormat,
   formatDuration as dateFnsFormatDuration,
   intervalToDuration,
-  isSameDay,
+  isSameMonth,
+  isSameYear,
   parseISO,
 } from 'date-fns';
 import { intlLocaleTag, localeDateFns } from '@/i18n/locales';
+import { appTz, isSameDay } from './zoned';
 
-export const DEFAULT_TIMEZONE = 'Europe/Berlin';
+type PatternLocale = 'de' | 'en';
+
+/**
+ * Named date shapes. Each maps to a date-fns pattern per locale, so server
+ * and browser render identical strings (Intl output depends on the runtime's
+ * ICU data and differs between Node and browsers).
+ */
+const DATE_PRESETS = {
+  weekdayShort: { de: 'EEE', en: 'EEE' },
+  weekdayNarrow: { de: 'EEEEE', en: 'EEEEE' },
+  dayNumeric: { de: 'd', en: 'd' },
+  monthShort: { de: 'MMM', en: 'MMM' },
+  monthYear: { de: 'LLLL yyyy', en: 'LLLL yyyy' },
+  dayMonthShort: { de: 'd. MMM', en: 'd MMM' },
+  dayMonthLong: { de: 'd. MMMM', en: 'd MMMM' },
+  dayMonthNumeric: { de: 'd.M.', en: 'dd/MM' },
+  dayMonthYearShort: { de: 'PP', en: 'PP' },
+  dateLong: { de: 'PPP', en: 'PPP' },
+  weekdayDayMonthShort: { de: 'EEE, d. MMM', en: 'EEE d MMM' },
+  weekdayDayMonthYearShort: { de: 'EEE, d. MMM yyyy', en: 'EEE, d MMM yyyy' },
+  weekdayDayMonthLong: { de: 'EEE, d. MMMM', en: 'EEE d MMMM' },
+  weekdayLongDayMonthLong: { de: 'EEEE, d. MMMM', en: 'EEEE d MMMM' },
+  weekdayDayMonthNumeric: { de: 'EEE, dd.MM.', en: 'EEE dd/MM' },
+  dateTimeMedium: { de: 'P, p', en: 'PP, p' },
+} satisfies Record<string, Record<PatternLocale, string>>;
+
+export type DatePreset = keyof typeof DATE_PRESETS;
+
+export const DATE_PRESET_NAMES = Object.keys(DATE_PRESETS) as DatePreset[];
+
+/** Accepts an app locale (`de`) or an Intl tag (`en-GB`); anything else is German. */
+export const datePattern = (preset: DatePreset, locale: string): string =>
+  DATE_PRESETS[preset][locale.toLowerCase().startsWith('en') ? 'en' : 'de'];
 
 const DURATION_UNITS_DE = { hour: 'Std.', minute: 'Min.', sep: ' ' };
 const DURATION_UNITS: Record<string, typeof DURATION_UNITS_DE> = {
@@ -31,30 +64,19 @@ export const formats = (locale: string) => {
   const toDate = (value: string | Date): Date =>
     value instanceof Date ? value : parseISO(value);
 
-  const format = (date: Date, formatting: string) =>
-    dateFnsFormat(date, formatting, {
-      locale: localeDateFns(locale),
-      in: tz(DEFAULT_TIMEZONE),
-    });
+  const formatOptions = { locale: localeDateFns(locale), ...appTz };
+  const format = (date: string | Date, formatting: string) =>
+    dateFnsFormat(toDate(date), formatting, formatOptions);
 
-  const formatDate = (date: Date, options?: Intl.DateTimeFormatOptions) => {
-    if (options) {
-      return new Intl.DateTimeFormat(intlLocaleTag(locale), {
-        timeZone: DEFAULT_TIMEZONE,
-        ...options,
-      }).format(date);
-    }
-    return format(date, 'P');
-  };
-  const formatDateTime = (date: Date) => format(date, 'Pp');
+  const formatDate = (date: string | Date, preset?: DatePreset) =>
+    format(date, preset ? datePattern(preset, intlLocaleTag(locale)) : 'P');
+  const formatDateTime = (date: string | Date) => format(date, 'Pp');
 
   // Compact clock for an end time shown next to a start: time only on the same
   // calendar day, otherwise prefixed with the weekday ("Fri 02:00").
   const formatTimeRelativeToStart = (end: Date, start: Date) =>
-    isSameDay(end, start, { in: tz(DEFAULT_TIMEZONE) })
-      ? format(end, 'HH:mm')
-      : format(end, 'EEE HH:mm');
-  const formatTime = (date: Date) => format(date, 'p');
+    isSameDay(end, start) ? format(end, 'HH:mm') : format(end, 'EEE HH:mm');
+  const formatTime = (date: string | Date) => format(date, 'p');
 
   const formatRange = (
     from: string | Date,
@@ -63,39 +85,39 @@ export const formats = (locale: string) => {
     fromFormat = 'Pp',
     toFormat = 'Pp',
   ) => {
-    const fromDate = new Date(from);
+    const fromDate = toDate(from);
 
     if (to) {
-      const toDate = new Date(to);
+      const toDateValue = toDate(to);
 
-      if (isSameDay(to, from, { in: tz(DEFAULT_TIMEZONE) })) {
-        return `${formatDate(fromDate)} ${formatTime(fromDate)} - ${formatTime(toDate)}`;
+      if (isSameDay(toDateValue, fromDate)) {
+        return `${formatDate(fromDate)} ${formatTime(fromDate)} - ${formatTime(toDateValue)}`;
       }
 
-      return `${format(fromDate, fromFormat)} - ${format(toDate, toFormat)}`;
+      return `${format(fromDate, fromFormat)} - ${format(toDateValue, toFormat)}`;
     } else {
       return `${format(fromDate, fromFormat)} - ${noEndDateLabel}`;
     }
   };
 
   const formatDateRange = (from: string | Date, to: string | Date) => {
-    const fromDate = new Date(from);
-    const toDate = new Date(to);
+    const fromDate = toDate(from);
+    const toDateValue = toDate(to);
+    const end = format(toDateValue, 'PPP');
+    const de = !intlLocaleTag(locale).startsWith('en');
 
-    return new Intl.DateTimeFormat(intlLocaleTag(locale), {
-      timeZone: DEFAULT_TIMEZONE,
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).formatRange(fromDate, toDate);
+    if (isSameDay(fromDate, toDateValue)) return end;
+    if (isSameMonth(fromDate, toDateValue, appTz)) {
+      return `${format(fromDate, de ? 'd.' : 'd')}–${end}`;
+    }
+    if (isSameYear(fromDate, toDateValue, appTz)) {
+      return `${format(fromDate, datePattern('dayMonthLong', intlLocaleTag(locale)))} – ${end}`;
+    }
+    return `${format(fromDate, 'PPP')} – ${end}`;
   };
 
-  const formatTimeRange = (from: string | Date, to: string | Date) => {
-    const fromDate = new Date(from);
-    const toDate = new Date(to);
-
-    return `${formatTime(fromDate)} - ${formatTime(toDate)}`;
-  };
+  const formatTimeRange = (from: string | Date, to: string | Date) =>
+    `${formatTime(from)} - ${formatTime(to)}`;
 
   // Splits a worked period into a date line and a time-range line. When the
   // entry crosses midnight in Europe/Berlin, the end date is appended to the
@@ -113,9 +135,7 @@ export const formats = (locale: string) => {
     }
 
     const toDateValue = toDate(to);
-    const crossesDay = !isSameDay(fromDate, toDateValue, {
-      in: tz(DEFAULT_TIMEZONE),
-    });
+    const crossesDay = !isSameDay(fromDate, toDateValue);
     const endSuffix = crossesDay ? ` (${formatDate(toDateValue)})` : '';
 
     return {
@@ -125,13 +145,10 @@ export const formats = (locale: string) => {
   };
 
   const formatDuration = (from: Date | string, to?: Date | string | null) => {
-    const start = new Date(from);
-    const end = to ? new Date(to) : new Date();
+    const start = toDate(from);
+    const end = to ? toDate(to) : new Date();
 
-    const duration = intervalToDuration(
-      { start, end },
-      { in: tz(DEFAULT_TIMEZONE) },
-    );
+    const duration = intervalToDuration({ start, end }, appTz);
 
     return dateFnsFormatDuration(duration, {
       zero: false,
@@ -143,7 +160,7 @@ export const formats = (locale: string) => {
   const formatDurationByMinutes = (minutes: number): string => {
     const duration = intervalToDuration(
       { start: 0, end: minutes * 60 * 1000 },
-      { in: tz(DEFAULT_TIMEZONE) },
+      appTz,
     );
 
     return dateFnsFormatDuration(duration, {
@@ -170,8 +187,8 @@ export const formats = (locale: string) => {
     from: Date | string,
     to?: Date | string | null,
   ): string => {
-    const start = new Date(from);
-    const end = to ? new Date(to) : new Date();
+    const start = toDate(from);
+    const end = to ? toDate(to) : new Date();
     const totalMinutes = Math.round((end.getTime() - start.getTime()) / 60_000);
     return formatHoursMinutesShort(totalMinutes);
   };

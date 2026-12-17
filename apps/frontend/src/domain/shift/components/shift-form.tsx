@@ -1,7 +1,11 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useOrganizationUnit, useRequirementForms } from '@repo/data/react';
+import {
+  useOrganizationUnit,
+  useQueryClient,
+  useRequirementForms,
+} from '@repo/data/react';
 import {
   Card,
   DatePickerWithTimeRange,
@@ -19,6 +23,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useMemo, useState, useTransition } from 'react';
 import { FormProvider, type Resolver, useForm } from 'react-hook-form';
 import { FormSheet, useFormSheet } from '@/components/form-sheet';
+import { hasDirtyFields, idsChanged } from '@/components/form-sheet-close';
 import {
   RequiredFormsAddExisting,
   RequiredFormsDedupHint,
@@ -79,6 +84,7 @@ export const ShiftForm = ({
   reimbursementSlot,
 }: ShiftFormProps) => {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const t = useTranslations('Shift');
   const tUpload = useTranslations('Storage.upload');
   const tForms = useTranslations('Shift.detail.requiredForms');
@@ -188,6 +194,9 @@ export const ShiftForm = ({
         return;
       }
 
+      // Reimbursement markers (EE) are cached per shift/instance.
+      void queryClient.invalidateQueries({ queryKey: ['accounting'] });
+
       if (result.data?.focusWeek) {
         setPendingEventWeek(result.data.focusWeek);
       }
@@ -244,6 +253,10 @@ export const ShiftForm = ({
 
   return (
     <FormSheet
+      dirty={
+        hasDirtyFields(form.formState.dirtyFields) ||
+        idsChanged(initialRequiredFormIds, requiredFormIds)
+      }
       onSubmit={handleSubmit(onSubmit)}
       title={title}
       description={description}
@@ -289,8 +302,14 @@ export const ShiftForm = ({
           <DatePickerWithTimeRange
             value={{ start: startsAt ?? null, end: endsAt ?? null }}
             onChange={(start, end) => {
-              setValue('startsAt', start as Date, { shouldValidate: true });
-              setValue('endsAt', end as Date, { shouldValidate: true });
+              setValue('startsAt', start as Date, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+              setValue('endsAt', end as Date, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
             }}
             errors={[errors.startsAt?.message, errors.endsAt?.message]}
             disabled={pending}
@@ -312,10 +331,17 @@ export const ShiftForm = ({
             setValue(
               'recurrenceDays',
               days as ShiftFormValues['recurrenceDays'],
+              { shouldDirty: true },
             );
             if (days.length === 0) {
-              setValue('recurrenceEndMode', 'never', { shouldValidate: true });
-              setValue('recurrenceEndsAt', undefined, { shouldValidate: true });
+              setValue('recurrenceEndMode', 'never', {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+              setValue('recurrenceEndsAt', undefined, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
             }
           }}
           disabled={!!event || pending}
@@ -329,15 +355,22 @@ export const ShiftForm = ({
             error={errors.recurrenceEndsAt?.message}
             disabled={!!event || pending}
             onModeChange={(mode: RecurrenceEndMode) => {
-              setValue('recurrenceEndMode', mode, { shouldValidate: true });
+              setValue('recurrenceEndMode', mode, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
               if (mode === 'never') {
                 setValue('recurrenceEndsAt', undefined, {
+                  shouldDirty: true,
                   shouldValidate: true,
                 });
               }
             }}
             onDateChange={(date) => {
-              setValue('recurrenceEndsAt', date, { shouldValidate: true });
+              setValue('recurrenceEndsAt', date, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
             }}
           />
         )}
@@ -377,14 +410,26 @@ export const ShiftForm = ({
         organizationUnitId={orgUId}
         label={t('form.imageLabel')}
         description={tUpload('imageHint')}
+        focalPoint={{
+          placements: 'shiftImage',
+          value: watch('imageFocalPoint') ?? null,
+          onChange: (point) =>
+            setValue('imageFocalPoint', point, { shouldDirty: true }),
+        }}
         value={watch('imageFileId')}
         initialPreviewUrl={imagePreviewUrl}
         disabled={pending}
         onUploaded={(result) => {
-          setValue('imageFileId', result.fileId, { shouldValidate: true });
+          setValue('imageFileId', result.fileId, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
         }}
         onClear={() => {
-          setValue('imageFileId', null, { shouldValidate: true });
+          setValue('imageFileId', null, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
         }}
       />
 
@@ -403,7 +448,9 @@ export const ShiftForm = ({
           <Switch
             id="openShift"
             checked={watch('openShift')}
-            onCheckedChange={(checked) => setValue('openShift', checked)}
+            onCheckedChange={(checked) =>
+              setValue('openShift', checked, { shouldDirty: true })
+            }
             disabled={pending}
           />
         </Field>
@@ -423,7 +470,7 @@ export const ShiftForm = ({
             id="joinRequiresApproval"
             checked={watch('joinRequiresApproval')}
             onCheckedChange={(checked) =>
-              setValue('joinRequiresApproval', checked)
+              setValue('joinRequiresApproval', checked, { shouldDirty: true })
             }
             disabled={pending}
           />

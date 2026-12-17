@@ -2,6 +2,7 @@
 
 import { ShiftInviteStatus } from '@repo/data';
 import { Button, Card } from '@repo/ui';
+import { parseISO } from 'date-fns';
 import {
   CalendarDaysIcon,
   ChevronRightIcon,
@@ -12,9 +13,10 @@ import {
   QrCodeIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { shiftPublicPath } from '@/domain/shift/share';
 import { Link } from '@/i18n/navigation';
+import { useAppNow } from '@/lib/formatting/use-app-now';
 import { useFormatting } from '@/lib/formatting/use-formatting';
 import { ShiftRosterStatusLine } from './shift-roster-status-line';
 
@@ -34,6 +36,8 @@ export interface ShiftCardMyProps {
       event?: { id: string; title: string } | null;
     };
   };
+  /** Show the shift's date (used for the next shift on the home page, which has no day head). */
+  showDate?: boolean;
   /** Show the inline time range. Off when an external time rail already shows it. */
   showTime?: boolean;
   /** True when the user signed up but the org-unit membership request is still pending. */
@@ -48,12 +52,7 @@ function useTimer(
 ): { kind: TimerKind; label: string } {
   const { formatDuration } = useFormatting();
   const t = useTranslations('VolunteerHome');
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(interval);
-  }, []);
+  const now = useAppNow();
 
   const start = useMemo(() => new Date(startsAt), [startsAt]);
   const diff = start.getTime() - now.getTime();
@@ -85,11 +84,12 @@ function useTimer(
 
 export function ShiftCardMy({
   shiftInstance,
+  showDate = false,
   showTime = true,
   isPending = false,
 }: ShiftCardMyProps) {
   const t = useTranslations('VolunteerHome');
-  const { formatTimeRange } = useFormatting();
+  const { formatDate, formatTimeRange } = useFormatting();
   const timer = useTimer(
     shiftInstance.actualStartsAt,
     shiftInstance.isCheckedIn,
@@ -117,6 +117,14 @@ export function ShiftCardMy({
 
       <div className="flex gap-3 p-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          {showDate && (
+            <p className="text-sm font-semibold text-foreground">
+              {formatDate(
+                parseISO(shiftInstance.actualStartsAt),
+                'weekdayDayMonthShort',
+              )}
+            </p>
+          )}
           {showTime && (
             <p className="font-semibold text-foreground">
               {formatTimeRange(

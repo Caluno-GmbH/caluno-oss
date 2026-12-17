@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
  * Catches every `notFound()` under `/admin/[orgUId]` — missing resources,
  * invalid UUID segments, and EE-only page stubs when the EE tree is absent.
  * Real unknown-org access goes to `/unauthorized` via `requireOrgAccess`, so
- * this boundary must stay a generic page 404 (not "organisation not found").
+ * this boundary must stay a generic page 404 (not "organization not found").
  */
 export default async function AdminSegmentNotFound() {
   const t = await getTranslations('Error.pageNotFound');

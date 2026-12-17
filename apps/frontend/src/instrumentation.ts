@@ -1,14 +1,26 @@
 import * as Sentry from '@sentry/nextjs';
 import type { Instrumentation } from 'next';
 import {
+  installDuplicateNextErrorFilter,
+  markRequestErrorLogged,
+} from './lib/next-duplicate-error-log';
+import {
   buildRequestErrorLogFields,
+  formatRequestErrorMessage,
   isBenignRequestError,
+  isClientDisconnectError,
 } from './lib/request-error-log';
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     await import('./sentry.server.config');
     const { logger } = await import('./lib/logger');
+    if (process.env.NODE_ENV === 'production') {
+      // Keep dev terminals readable; in deployed envs every stdout line must
+      // be one JSON record for Loki (Next/Sentry output, stack traces).
+      const { installConsoleBridge } = await import('./lib/console-bridge');
+      installConsoleBridge(logger);
+    }
     const { GRAPHQL_API_URL } = await import('./lib/constants');
     const { installSsrGraphqlCookieForwarding } = await import(
       './lib/ssr-graphql-cookies'
@@ -27,6 +39,7 @@ export async function register() {
         }
       },
     });
+    installDuplicateNextErrorFilter();
     logger.info('caluno-frontend server started with structured logging');
   }
 
@@ -44,6 +57,9 @@ export async function register() {
  * - Client-aborted RSC streams (vercel/next.js#96704)
  * - Next redirect / notFound digests
  *
+ * Client-side disconnects (ECONNRESET "aborted" on the incoming socket) are
+ * logged at info to Loki only: expected on mobile, not a server failure.
+ *
  * GraphQL UNAUTHENTICATED is not skipped: successful login redirect is a
  * NEXT_REDIRECT digest; a bare UNAUTHENTICATED DataError means redirect
  * failed and should still alert.
@@ -57,13 +73,26 @@ export const onRequestError: Instrumentation.onRequestError = async (
     return;
   }
 
+  if (isClientDisconnectError(error)) {
+    if (process.env.NEXT_RUNTIME === 'nodejs') {
+      const { logger } = await import('./lib/logger');
+      logger.info(
+        buildRequestErrorLogFields(error, request, context),
+        'Request aborted by client',
+      );
+      markRequestErrorLogged(error);
+    }
+    return;
+  }
+
   // pino is Node-only; edge keeps Sentry-only reporting.
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const { logger } = await import('./lib/logger');
-    logger.error(
-      buildRequestErrorLogFields(error, request, context),
-      'request failed',
-    );
+    const fields = buildRequestErrorLogFields(error, request, context);
+    logger.error(fields, formatRequestErrorMessage(fields));
+    // Next prints the same error again right after this hook; see
+    // next-duplicate-error-log.ts.
+    markRequestErrorLogged(error);
   }
 
   Sentry.captureRequestError(error, request, context);

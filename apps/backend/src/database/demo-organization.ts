@@ -10,6 +10,7 @@ import {
   type Database,
   ensureMembershipWithRole,
   fixtureOrgUnitId,
+  QR_CHECK_IN_TIME_TRACKING,
 } from './fixture-helpers';
 import * as schema from './schema';
 
@@ -179,6 +180,7 @@ const reconcileExistingOrganization = async (
         id: rootUnitId,
         organizationId: existingOrg.id,
         parentId: null,
+        ...QR_CHECK_IN_TIME_TRACKING,
         typeId: rootTypeId,
         name: existingOrg.name,
         slug: orgSlug,
@@ -244,6 +246,7 @@ const reconcileExistingOrganization = async (
         id: pinnedId,
         organizationId: existingOrg.id,
         parentId: resolvedRoot.id,
+        ...QR_CHECK_IN_TIME_TRACKING,
         typeId: regionTypeId,
         name: region.name,
         slug: region.slug,
@@ -386,6 +389,7 @@ export const ensureDemoOrganization = async (
         id: rootUnitId,
         organizationId: organization.id,
         parentId: null,
+        ...QR_CHECK_IN_TIME_TRACKING,
         typeId: rootType.id,
         name: organization.name,
         slug: orgSlug,
@@ -416,6 +420,7 @@ export const ensureDemoOrganization = async (
           id: fixtureOrgUnitId(region.slug),
           organizationId: organization.id,
           parentId: rootUnit.id,
+          ...QR_CHECK_IN_TIME_TRACKING,
           typeId: regionType.id,
           name: region.name,
           slug: region.slug,

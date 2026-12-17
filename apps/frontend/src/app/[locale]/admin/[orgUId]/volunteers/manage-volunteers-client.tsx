@@ -44,6 +44,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { debounce, useQueryStates } from 'nuqs';
 import { useMemo } from 'react';
+import { AdminPageHeader } from '@/components/admin-page-header';
 import { ButtonClipboard } from '@/components/button-clipboard';
 import { DataTable } from '@/components/data-table/data-table';
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header';
@@ -171,8 +172,6 @@ function ApprovedTab({ orgUId }: { orgUId: string }) {
               userId: membership.user.id,
               volunteerName: membership.user.name,
               volunteerStatus: MembershipRequestStatus.Accepted,
-              volunteerEmail: membership.user.email,
-              volunteerCheckInId: membership.user.checkInId,
               canRemoveMembership: 'true',
             });
           return (
@@ -663,21 +662,20 @@ export default function ManageVolunteersClient({ orgUId }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="page-title">{t('page.title')}</h1>
-          <p className="text-muted-foreground mt-1">{t('page.subtitle')}</p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <VolunteerRequiredFormsPopover orgUId={orgUId} />
-          <ButtonClipboard
-            text={t('page.copyInviteLink')}
-            copyText={orgUnitUrl}
-            toastMessage={t('page.inviteLinkCopied')}
-          />
-        </div>
-      </div>
+      <AdminPageHeader
+        title={t('page.title')}
+        subtitle={t('page.subtitle')}
+        actions={
+          <>
+            <VolunteerRequiredFormsPopover orgUId={orgUId} />
+            <ButtonClipboard
+              text={t('page.copyInviteLink')}
+              copyText={orgUnitUrl}
+              toastMessage={t('page.inviteLinkCopied')}
+            />
+          </>
+        }
+      />
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>

@@ -12,8 +12,9 @@
  * Kept free of React and of the generated GraphQL types so the rule is
  * unit-testable.
  */
-import { DEFAULT_TIMEZONE } from '@/lib/formatting/formats';
+
 import { zonedDayKey } from '@/lib/formatting/relative-day';
+import { DEFAULT_TIMEZONE } from '@/lib/formatting/zoned';
 
 export type DirectCheckOutEntry = {
   id: string;

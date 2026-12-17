@@ -15,9 +15,9 @@ import { shiftInstances } from './shift-instance.schema';
 /**
  * One row per "shifts that need people" row actually shown in a Sunday
  * volunteer digest send — not the full eligible candidate pool before the
- * per-organisation 10-row cap. `position` is 1-based within its
- * organisation's own sub-list (the needs-volunteers section is grouped and
- * capped per organisation, since gap is only comparable within one org's
+ * per-organization 10-row cap. `position` is 1-based within its
+ * organization's own sub-list (the needs-volunteers section is grouped and
+ * capped per organization, since gap is only comparable within one org's
  * own minimum-setting convention).
  */
 export const volunteerDigestShiftLogs = snakeCase.table(

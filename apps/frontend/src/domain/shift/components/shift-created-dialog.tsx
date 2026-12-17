@@ -23,31 +23,43 @@ import {
   Repeat2,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { copyToClipboard } from '@/lib/clipboard';
 import { useFormatting } from '@/lib/formatting/use-formatting';
 import { shiftShareUrl } from '../share';
 import {
-  clearSuccessDialogCreatedShift,
+  consumeSuccessDialogCreatedShift,
   formatShiftOrgUnitLabel,
-  getSuccessDialogCreatedShift,
   resolveShiftCreatedRecurrenceBadge,
+  subscribeSuccessDialogCreatedShift,
 } from '../success-dialog';
 
 export function ShiftCreatedDialog() {
   const t = useTranslations('Shift.successDialog');
   const tCommon = useTranslations('Common');
-  const { shiftId, instanceId } = getSuccessDialogCreatedShift() ?? {};
+  const [created, setCreated] = useState<{
+    shiftId: string;
+    instanceId?: string;
+  } | null>(null);
+  const { shiftId, instanceId } = created ?? {};
   const { data: shift, isLoading } = useShift(shiftId);
   const { formatDate, formatTimeRange } = useFormatting();
 
-  const [isDialogOpen, setIsDialogOpen] = useState(true);
+  // The pending shift is consumed from sessionStorage and held in state only,
+  // so it never outlives this mounted page. Subscribing covers creating
+  // another shift while this page stays mounted (the dialog was closed).
+  useEffect(() => {
+    const consume = () => {
+      const next = consumeSuccessDialogCreatedShift();
+      if (next) setCreated(next);
+    };
+    consume();
+    return subscribeSuccessDialogCreatedShift(consume);
+  }, []);
 
   const handleOpenChange = (value: boolean) => {
     if (value) return;
-
-    clearSuccessDialogCreatedShift();
-    setIsDialogOpen(value);
+    setCreated(null);
   };
 
   if (!shiftId || isLoading || !shift) {
@@ -71,7 +83,7 @@ export function ShiftCreatedDialog() {
       : recurrenceBadge.days.map((day) => t(`weekDayShort.${day}`)).join(' ');
 
   return (
-    <Dialog open={isDialogOpen} onOpenChange={handleOpenChange}>
+    <Dialog open onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg pt-16">
         <DialogHeader className="items-center text-center">
           <div className="flex size-20 items-center justify-center rounded-full bg-primary/10">

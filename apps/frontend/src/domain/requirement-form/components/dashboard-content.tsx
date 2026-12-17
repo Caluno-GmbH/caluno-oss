@@ -6,6 +6,7 @@ import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { AdminPageHeader } from '@/components/admin-page-header';
 import { useQueryParamTab } from '@/hooks/use-query-param-tab';
 import { deleteBlock, deleteForm } from '../actions';
 import { BlockCard } from './block-card';
@@ -76,9 +77,10 @@ export function DashboardContent({
 
   return (
     <Tabs value={tab} onValueChange={handleTabChange} suppressHydrationWarning>
-      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:items-center">
-        <div className="hidden lg:block" />
-        <div className="flex justify-center">
+      <AdminPageHeader
+        title={t('title')}
+        subtitle={t('subtitle')}
+        tabs={
           <TabsList className="h-12!">
             <TabsTrigger value="forms" className="rounded-xl px-9 text-base">
               {t('formsTab')}
@@ -87,9 +89,9 @@ export function DashboardContent({
               {t('blocksTab')}
             </TabsTrigger>
           </TabsList>
-        </div>
-        <div className="flex lg:justify-end">
-          {tab === 'forms' ? (
+        }
+        actions={
+          tab === 'forms' ? (
             <Button
               size="lg"
               className="w-full lg:w-auto"
@@ -100,9 +102,9 @@ export function DashboardContent({
             </Button>
           ) : (
             <CreateBlockButton size="lg" className="w-full lg:w-auto" />
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       <TabsContent value="forms" className="mt-8">
         {forms.length === 0 ? (

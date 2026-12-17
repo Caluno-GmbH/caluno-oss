@@ -29,8 +29,8 @@ function findLog(records: RecordedLog[], event: string) {
 }
 
 describe('runLockedSchedulerTick', () => {
-  it('runs under the lock and logs started + finished with the summary', async () => {
-    const run = mock(async () => SUMMARY);
+  it('runs under the lock and logs finished with the summary', async () => {
+    const run: () => Promise<typeof SUMMARY> = mock(async () => SUMMARY);
     const lockKeys: number[] = [];
     const { logger, records } = captureLogger();
 
@@ -49,15 +49,48 @@ describe('runLockedSchedulerTick', () => {
 
     expect(lockKeys).toEqual([42]);
     expect(run).toHaveBeenCalledTimes(1);
-    expect(findLog(records, 'example_tick.started')).toBeDefined();
+    expect(findLog(records, 'example_tick.started')).toBeUndefined();
     const finished = findLog(records, 'example_tick.finished');
     expect(finished?.level).toBe('log');
     expect(finished?.fields).toMatchObject(SUMMARY);
     expect(typeof finished?.fields.duration_ms).toBe('number');
   });
 
-  it('skips when the lock is held', async () => {
-    const run = mock(async () => SUMMARY);
+  it('logs nothing when the tick processed nothing', async () => {
+    const { logger, records } = captureLogger();
+
+    await runLockedSchedulerTick({
+      logger,
+      advisoryLock: {
+        tryWithLock: (_key, work) => work(),
+      } as unknown as AdvisoryLockService,
+      lockKey: 42,
+      event: 'example_tick',
+      run: async () => ({ candidates: 0, failed: 0 }),
+    });
+
+    expect(records).toEqual([]);
+  });
+
+  it('honours a custom hasActivity', async () => {
+    const { logger, records } = captureLogger();
+
+    await runLockedSchedulerTick({
+      logger,
+      advisoryLock: {
+        tryWithLock: (_key, work) => work(),
+      } as unknown as AdvisoryLockService,
+      lockKey: 42,
+      event: 'example_tick',
+      run: async () => ({ candidates: 3, swept: 0 }),
+      hasActivity: (s) => s.swept > 0,
+    });
+
+    expect(records).toEqual([]);
+  });
+
+  it('skips silently when the lock is held', async () => {
+    const run: () => Promise<typeof SUMMARY> = mock(async () => SUMMARY);
     const { logger, records } = captureLogger();
 
     await runLockedSchedulerTick({
@@ -71,8 +104,7 @@ describe('runLockedSchedulerTick', () => {
     });
 
     expect(run).not.toHaveBeenCalled();
-    expect(findLog(records, 'example_tick.skipped_locked')).toBeDefined();
-    expect(findLog(records, 'example_tick.finished')).toBeUndefined();
+    expect(records).toEqual([]);
   });
 
   it('logs failures and does not rethrow', async () => {
@@ -87,7 +119,7 @@ describe('runLockedSchedulerTick', () => {
         } as unknown as AdvisoryLockService,
         lockKey: 42,
         event: 'example_tick',
-        run: () => Promise.reject(boom),
+        run: () => Promise.reject(boom) as Promise<typeof SUMMARY>,
       }),
     ).resolves.toBeUndefined();
 
@@ -96,5 +128,20 @@ describe('runLockedSchedulerTick', () => {
     expect(failed?.fields.err).toBe(boom);
     expect(typeof failed?.fields.duration_ms).toBe('number');
     expect(findLog(records, 'example_tick.finished')).toBeUndefined();
+  });
+
+  it('rejects summaries without a numeric field at compile time', () => {
+    const noop = {
+      logger: { log: () => undefined, error: () => undefined },
+      advisoryLock: {} as AdvisoryLockService,
+      lockKey: 1,
+      event: 'example_tick',
+    };
+
+    const rejected = () =>
+      // @ts-expect-error summary has no numeric field
+      runLockedSchedulerTick({ ...noop, run: async () => ({ label: 'x' }) });
+
+    expect(rejected).toBeDefined();
   });
 });

@@ -1,6 +1,14 @@
 'use client';
 
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Button,
   cn,
   Sheet,
@@ -16,6 +24,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { wait } from '@/lib/wait';
+import { shouldConfirmClose } from './form-sheet-close';
 
 type Props = React.PropsWithChildren & {
   title: string;
@@ -28,6 +37,9 @@ type Props = React.PropsWithChildren & {
   submitDisabled?: boolean;
   /** Stretch body to fill space between header and footer (for flex-growing content like transfer lists). */
   fillContent?: boolean;
+  /** Unsaved input: closing without saving asks first. */
+  dirty?: boolean;
+  wide?: boolean;
 };
 
 export const useFormSheet = (openedByNavigation = true) => {
@@ -76,21 +88,39 @@ export const FormSheet = ({
   pending = false,
   submitDisabled = false,
   fillContent = false,
+  dirty = false,
+  wide = false,
   children,
 }: Props) => {
   const isMobile = useIsMobile();
   const t = useTranslations('Common');
+  const [confirmClose, setConfirmClose] = useState(false);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (shouldConfirmClose({ nextOpen, dirty, pending })) {
+      setConfirmClose(true);
+      return;
+    }
+    onOpenChange(nextOpen);
+  };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side={isMobile ? 'bottom' : 'right'}
         className={cn(
-          'flex h-full w-full flex-col gap-0 overflow-hidden md:max-w-xl',
-          isMobile && 'max-h-[calc(100vh-1.5rem)] rounded-t-2xl',
+          'flex w-full flex-col gap-0 overflow-hidden',
+          wide ? 'md:max-w-4xl' : 'md:max-w-xl',
+          isMobile
+            ? 'top-6 rounded-t-2xl pb-[env(safe-area-inset-bottom)]'
+            : 'h-full',
         )}
       >
-        <form onSubmit={onSubmit} className="flex h-full min-h-0 flex-col">
+        <form
+          onSubmit={onSubmit}
+          method="post"
+          className="flex h-full min-h-0 flex-col"
+        >
           <SheetHeader className="shrink-0 px-6 pt-6">
             <SheetTitle className="text-2xl font-bold">{title}</SheetTitle>
             {description && <SheetDescription>{description}</SheetDescription>}
@@ -125,11 +155,30 @@ export const FormSheet = ({
               className="flex-1"
               disabled={pending || submitDisabled}
             >
-              {pending ? t('saving') : t('saveChanges')}
+              {pending ? t('saving') : isMobile ? t('save') : t('saveChanges')}
             </Button>
           </SheetFooter>
         </form>
       </SheetContent>
+      <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('unsavedChangesTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('unsavedChangesDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('unsavedChangesStay')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => onOpenChange(false)}
+            >
+              {t('unsavedChangesLeave')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Sheet>
   );
 };

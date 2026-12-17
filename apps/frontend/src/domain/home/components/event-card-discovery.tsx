@@ -6,6 +6,7 @@ import { CalendarDaysIcon, ChevronRightIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
+import { toObjectPosition } from '@/lib/focal-point';
 import { useFormatting } from '@/lib/formatting/use-formatting';
 import { getInitials } from '@/lib/get-initials';
 
@@ -40,6 +41,9 @@ export function EventCardDiscovery({ event }: EventCardDiscoveryProps) {
               unoptimized
               sizes="(min-width: 1024px) 50vw, 100vw"
               className="object-cover"
+              style={{
+                objectPosition: toObjectPosition(event.coverFocalPoint),
+              }}
             />
             <div
               className="absolute inset-0"

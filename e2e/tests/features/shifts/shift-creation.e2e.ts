@@ -1,6 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { buildShifts } from '../../../fixtures/shift';
+import {
+  buildRecurrenceAssignments,
+  buildShifts,
+} from '../../../fixtures/shift';
 import { OrgPage } from '../../../pages/org/OrgPage';
 import { ShiftsPage } from '../../../pages/shifts/ShiftsPage';
 import { signUpVerifyAndLogin } from '../../../utils/auth';
@@ -157,6 +160,56 @@ test.describe('Shift creation', () => {
         JSON.stringify({ orgUId, shifts: created }, null, 2),
       );
     });
+  });
+
+  // Recurrence coverage. Open assignments land on the "Assignment created"
+  // dialog; invite-only assignments redirect to /shifts/<id>/invite. Scope
+  // stops at that confirmation — generated instances are checked elsewhere.
+  const recurrenceAssignments = buildRecurrenceAssignments(runId);
+
+  test.describe('recurrence options — open assignments', () => {
+    for (const assignment of recurrenceAssignments.open) {
+      test(`creates an open assignment with "${assignment.recurrence}" recurrence`, async () => {
+        await shifts.createShift(assignment);
+        await shifts.expectCreatedShift(assignment);
+        await shifts.closeCreatedConfirmation();
+      });
+    }
+  });
+
+  // Regression: the confirmation dialog must reappear for every creation while
+  // the shifts page stays mounted (no reload between the two assignments).
+  test.describe('consecutive creation', () => {
+    test('shows the "Assignment created" dialog again for a second assignment', async () => {
+      const [first, second] = buildShifts(`${runId}-seq`).map((shift, i) => ({
+        ...shift,
+        name: `E2E Consecutive ${i + 1} ${runId}`,
+        recurrence: 'Does not repeat' as const,
+        openShift: true,
+      }));
+
+      await shifts.createShift(first);
+      await shifts.expectCreatedShift(first);
+      await shifts.closeCreatedConfirmation();
+
+      // No page reload: reopen the create form from the same mounted page.
+      await shifts.openCreateForm();
+      await shifts.createShift(second);
+      await shifts.expectCreatedShift(second);
+      await expect(shifts.formDialog).not.toContainText(first.name);
+    });
+  });
+
+  test.describe('recurrence options — invite-only assignments', () => {
+    for (const assignment of recurrenceAssignments.inviteOnly) {
+      test(`creates an invite-only assignment with "${assignment.recurrence}" recurrence`, async () => {
+        const id = await shifts.createShift(assignment);
+        expect(id, 'created invite-only assignment should have an id').not.toBe(
+          '',
+        );
+        await shifts.expectRedirectedToInvite(id);
+      });
+    }
   });
 });
 

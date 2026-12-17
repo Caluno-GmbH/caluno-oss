@@ -14,6 +14,7 @@ import {
   Field,
   FieldError,
   FieldLabel,
+  PersonName,
   Textarea,
 } from '@repo/ui';
 import { useTranslations } from 'next-intl';
@@ -27,11 +28,11 @@ import {
 } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { FormSheet, useFormSheet } from '@/components/form-sheet';
+import { hasDirtyFields } from '@/components/form-sheet-close';
 import { useRouter } from '@/i18n/navigation';
 import { useFormatting } from '@/lib/formatting/use-formatting';
 import { clientTimeEntrySchema, type TimeEntryFormValues } from '../schemas';
 import type { TimeEntryShiftInstance } from '../shift-instance-options';
-
 import {
   type PickerValue,
   ShiftPicker,
@@ -42,7 +43,7 @@ import {
  * can search. Volunteers without a name fall back to their email, preserving the
  * display the plain Select had.
  */
-type VolunteerOption = { value: string; label: string };
+type VolunteerOption = { value: string; label: string; email: string };
 
 interface TimeEntryFormProps {
   organizationUnitId: string;
@@ -135,6 +136,7 @@ export const TimeEntryForm = ({
       volunteers.map((volunteer) => ({
         value: volunteer.id,
         label: volunteer.name || volunteer.email,
+        email: volunteer.email,
       })),
     [volunteers],
   );
@@ -173,8 +175,10 @@ export const TimeEntryForm = ({
 
   const handleInstanceSelect = useCallback(
     (value: PickerValue, instance?: TimeEntryShiftInstance) => {
-      setValue('shiftId', value.shiftId);
-      setValue('shiftInstanceId', value.shiftInstanceId ?? '');
+      setValue('shiftId', value.shiftId, { shouldDirty: true });
+      setValue('shiftInstanceId', value.shiftInstanceId ?? '', {
+        shouldDirty: true,
+      });
       setSelectedInstance(instance);
     },
     [setValue],
@@ -214,6 +218,7 @@ export const TimeEntryForm = ({
 
   return (
     <FormSheet
+      dirty={hasDirtyFields(form.formState.dirtyFields)}
       onSubmit={handleSubmit(onSubmit)}
       title={title}
       description={description}
@@ -231,10 +236,10 @@ export const TimeEntryForm = ({
             id="not-tied-to-shift"
             checked={!watch('hasShift')}
             onCheckedChange={(checked) => {
-              setValue('hasShift', !checked);
+              setValue('hasShift', !checked, { shouldDirty: true });
               if (checked) {
-                setValue('shiftId', '');
-                setValue('shiftInstanceId', '');
+                setValue('shiftId', '', { shouldDirty: true });
+                setValue('shiftInstanceId', '', { shouldDirty: true });
                 setSelectedInstance(undefined);
               }
             }}
@@ -273,6 +278,7 @@ export const TimeEntryForm = ({
           value={selectedVolunteer}
           onValueChange={(option: VolunteerOption | null) =>
             setValue('volunteerId', option?.value ?? '', {
+              shouldDirty: true,
               shouldValidate: true,
             })
           }
@@ -289,7 +295,7 @@ export const TimeEntryForm = ({
             <ComboboxList>
               {(option: VolunteerOption) => (
                 <ComboboxItem key={option.value} value={option}>
-                  {option.label}
+                  <PersonName name={option.label} email={option.email} />
                 </ComboboxItem>
               )}
             </ComboboxList>
@@ -311,8 +317,14 @@ export const TimeEntryForm = ({
             end: endedAt ? new Date(endedAt) : null,
           }}
           onChange={(start, end) => {
-            setValue('startedAt', start as Date, { shouldValidate: true });
-            setValue('endedAt', end as Date, { shouldValidate: true });
+            setValue('startedAt', start as Date, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
+            setValue('endedAt', end as Date, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
           }}
           errors={[errors.startedAt?.message, errors.endedAt?.message]}
           disabled={pending}

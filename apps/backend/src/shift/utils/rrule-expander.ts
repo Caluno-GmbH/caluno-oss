@@ -1,5 +1,6 @@
 import * as rruleLib from 'rrule';
 import { DAY_VALUE_TO_RRULE, type RecurrenceDay } from '../enums';
+import { fromAppWallClock, toAppWallClock } from './app-time';
 
 const { RRule, rrulestr } = rruleLib;
 
@@ -10,18 +11,6 @@ export interface ShiftInstanceData {
   actualStartsAt: Date;
   actualEndsAt: Date;
   occurrenceIndex: number;
-}
-
-function getLocalTimezone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
-function preserveLocalTime(baseDate: Date, occurrenceUtc: Date): Date {
-  const baseOffset = baseDate.getTimezoneOffset();
-  const occurrenceOffset = occurrenceUtc.getTimezoneOffset();
-  const offsetDiff = (occurrenceOffset - baseOffset) * 60000;
-
-  return new Date(occurrenceUtc.getTime() + offsetDiff);
 }
 
 export function expandShift(
@@ -39,18 +28,27 @@ export function expandShift(
     ];
   }
 
-  const timezone = getLocalTimezone();
-  const rrule = rrulestr(rruleString, {
-    dtstart,
-    tzid: timezone,
+  // Recurrence is calendar logic in the app timezone (Europe/Berlin), never
+  // the host's: the server runs in UTC. So expand in "floating" Berlin wall
+  // clock time (UTC fields = Berlin digits, where there is no DST), then map
+  // each occurrence back to its real instant. That keeps 09:00 Berlin at
+  // 09:00 Berlin across clock changes and applies BYDAY/UNTIL to Berlin days.
+  const parsed = rrulestr(rruleString, { dtstart }).origOptions;
+  const floatingStart = toAppWallClock(dtstart);
+  const floatingUntil = parsed.until ? toAppWallClock(parsed.until) : undefined;
+  const rrule = new RRule({
+    ...parsed,
+    dtstart: floatingStart,
+    until: floatingUntil,
+    tzid: null,
   });
 
-  const until = rrule.options.until;
   const maxDate = new Date();
-  maxDate.setMonth(maxDate.getMonth() + EXPANSION_MONTHS);
-
-  const expansionEnd = until && until < maxDate ? until : maxDate;
-  const occurrences = rrule.between(dtstart, expansionEnd, true);
+  maxDate.setUTCMonth(maxDate.getUTCMonth() + EXPANSION_MONTHS);
+  const floatingMax = toAppWallClock(maxDate);
+  const expansionEnd =
+    floatingUntil && floatingUntil < floatingMax ? floatingUntil : floatingMax;
+  const occurrences = rrule.between(floatingStart, expansionEnd, true);
 
   if (occurrences.length > MAX_INSTANCES) {
     throw new Error(
@@ -59,10 +57,12 @@ export function expandShift(
   }
 
   return occurrences.map((date, index) => {
-    const adjustedStart = preserveLocalTime(dtstart, date);
+    const actualStartsAt = fromAppWallClock(date);
     return {
-      actualStartsAt: adjustedStart,
-      actualEndsAt: new Date(adjustedStart.getTime() + durationMinutes * 60000),
+      actualStartsAt,
+      actualEndsAt: new Date(
+        actualStartsAt.getTime() + durationMinutes * 60000,
+      ),
       occurrenceIndex: index,
     };
   });
@@ -74,7 +74,7 @@ export function generateRrule(
   until?: Date,
   count?: number,
 ): string {
-  const tzid = getLocalTimezone();
+  const tzid = 'Europe/Berlin';
   const freqMap = {
     DAILY: RRule.DAILY,
     WEEKLY: RRule.WEEKLY,

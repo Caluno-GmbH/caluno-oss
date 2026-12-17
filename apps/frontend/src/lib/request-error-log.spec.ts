@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { DataError } from '@repo/data';
 import {
+  buildErrorChain,
   buildRequestErrorLogFields,
+  formatErrorChain,
+  formatRequestErrorMessage,
   isBenignClientAbortError,
   isBenignRequestError,
+  isClientDisconnectError,
   isNextControlFlowError,
   sanitizeRequestPath,
 } from './request-error-log';
@@ -112,11 +116,129 @@ describe('buildRequestErrorLogFields', () => {
 
     expect(fields).toEqual({
       err: error,
+      errorChain: [{ name: 'Error', message: 'boom' }],
+      rootCause: 'Error: boom',
       method: 'GET',
       path: '/de/shifts',
       routePath: '/[locale]/(public)/shifts/[shiftId]',
       routeType: 'render',
       routerKind: 'App Router',
     });
+  });
+});
+
+describe('buildErrorChain', () => {
+  it('flattens DataError -> fetch failed -> AggregateError into one chain', () => {
+    const connect = Object.assign(new Error('connect ETIMEDOUT'), {
+      code: 'ETIMEDOUT',
+    });
+    const aggregate = Object.assign(new AggregateError([connect], ''), {
+      code: 'ETIMEDOUT',
+    });
+    const fetchFailed = new TypeError('fetch failed', { cause: aggregate });
+    const error = new DataError('An unexpected error occurred', {
+      cause: fetchFailed,
+    });
+
+    const chain = buildErrorChain(error);
+
+    expect(chain.map((c) => c.name)).toEqual([
+      'DataError',
+      'TypeError',
+      'AggregateError',
+      'Error',
+    ]);
+    expect(formatErrorChain(chain)).toBe(
+      'DataError: An unexpected error occurred <- TypeError: fetch failed <- AggregateError [ETIMEDOUT] <- Error: connect ETIMEDOUT [ETIMEDOUT]',
+    );
+  });
+
+  it('survives cyclic causes', () => {
+    const a = new Error('a');
+    const b = new Error('b', { cause: a });
+    (a as { cause?: unknown }).cause = b;
+    expect(buildErrorChain(a)).toHaveLength(2);
+  });
+});
+
+describe('isClientDisconnectError', () => {
+  const incomingAbort = () =>
+    Object.assign(new Error('aborted'), {
+      code: 'ECONNRESET',
+      stack:
+        'Error: aborted\n    at abortIncoming (node:internal/http/server:942:17)\n    at socketOnClose (node:internal/http/server:935:3)',
+    });
+
+  it('matches Node incoming-request aborts', () => {
+    expect(isClientDisconnectError(incomingAbort())).toBe(true);
+  });
+
+  it('does not match outgoing ECONNRESET (e.g. backend fetch)', () => {
+    expect(
+      isClientDisconnectError(
+        Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+      ),
+    ).toBe(false);
+    expect(
+      isClientDisconnectError(
+        Object.assign(new Error('aborted'), {
+          code: 'ECONNRESET',
+          stack:
+            'Error: aborted\n    at TLSSocket.onSocketClose (node:_http_client:1)',
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('does not match other errors', () => {
+    expect(isClientDisconnectError(new Error('aborted'))).toBe(false);
+    expect(isClientDisconnectError(null)).toBe(false);
+  });
+});
+
+describe('formatRequestErrorMessage', () => {
+  it('summarises method, route pattern, route type and root cause', () => {
+    const error = new Error('fetch failed', {
+      cause: Object.assign(new Error('connect ETIMEDOUT'), {
+        code: 'ETIMEDOUT',
+      }),
+    });
+    const fields = buildRequestErrorLogFields(
+      error,
+      { path: '/admin/org-123/shifts?token=secret', method: 'GET' },
+      {
+        routerKind: 'App Router',
+        routePath: '/admin/[orgUId]/shifts',
+        routeType: 'render',
+      },
+    );
+    const message = formatRequestErrorMessage(fields);
+    expect(message).toBe(
+      'Request Error: GET /admin/[orgUId]/shifts (render) -> Error: connect ETIMEDOUT [ETIMEDOUT]',
+    );
+    expect(message).not.toContain('org-123');
+    expect(message).not.toContain('secret');
+  });
+
+  it('omits missing parts and keeps the stable prefix', () => {
+    expect(
+      formatRequestErrorMessage({
+        method: 'POST',
+        routePath: '',
+        routeType: '',
+        rootCause: '',
+      }),
+    ).toBe('Request Error: POST');
+  });
+
+  it('truncates very long root causes', () => {
+    const message = formatRequestErrorMessage({
+      method: 'GET',
+      routePath: '/x',
+      routeType: 'route',
+      rootCause: 'a'.repeat(500),
+    });
+    expect(message.length).toBeLessThan(260);
+    expect(message.endsWith('a…')).toBe(true);
   });
 });

@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { sql } from 'drizzle-orm';
 import type { Database } from '../database/database.module';
 import { DATABASE_CONNECTION } from '../database/database-connection';
 import { NotFoundGraphQLError } from '../graphql/errors';
 import type { OrganizationEntity } from './schemas/organization.schema';
 import type { OrganizationUnitEntity } from './schemas/organization-unit.schema';
+import type { OrganizationUnitTypeEntity } from './schemas/organization-unit-type.schema';
 
 @Injectable()
 export class OrganizationUnitDataService {
@@ -22,6 +24,22 @@ export class OrganizationUnitDataService {
   async findByIds(ids: string[]): Promise<OrganizationUnitEntity[]> {
     if (ids.length === 0) return [];
     return this.db.query.organizationUnits.findMany({
+      where: { id: { in: ids } },
+    });
+  }
+
+  /** Many organizations by id in one query (DataLoader batch). */
+  async findOrganizationsByIds(ids: string[]): Promise<OrganizationEntity[]> {
+    if (ids.length === 0) return [];
+    return this.db.query.organizations.findMany({
+      where: { id: { in: ids } },
+    });
+  }
+
+  /** Many unit types by id in one query (DataLoader batch). */
+  async findTypesByIds(ids: string[]): Promise<OrganizationUnitTypeEntity[]> {
+    if (ids.length === 0) return [];
+    return this.db.query.organizationUnitTypes.findMany({
       where: { id: { in: ids } },
     });
   }
@@ -88,27 +106,33 @@ export class OrganizationUnitDataService {
     return result;
   }
 
+  /**
+   * The unit and every ancestor, nearest first, in one recursive query.
+   * The path array stops a corrupt parent cycle: a cycle should be
+   * impossible through the API (updates cannot re-parent units), but corrupt
+   * or legacy rows must not hang every permission check that depends on this
+   * chain.
+   */
   async listInclusiveAncestorUnitIds(
     organizationUnitId: string,
   ): Promise<string[]> {
-    const chain: string[] = [];
-    const visited = new Set<string>();
-    let currentId: string | null = organizationUnitId;
+    // Callers pass '' when the request carries no org-unit header.
+    if (!organizationUnitId) return [];
 
-    // A cycle should be impossible through the API (updates cannot re-parent
-    // units), but walk defensively so corrupt/legacy rows cannot hang every
-    // permission check that depends on this chain.
-    while (currentId && !visited.has(currentId)) {
-      visited.add(currentId);
-      const unit = await this.db.query.organizationUnits.findFirst({
-        where: { id: currentId },
-        columns: { id: true, parentId: true },
-      });
-      if (!unit) break;
-      chain.push(unit.id);
-      currentId = unit.parentId;
-    }
+    const result = (await this.db.execute(sql`
+      WITH RECURSIVE chain AS (
+        SELECT id, parent_id, ARRAY[id] AS path, 1 AS depth
+        FROM organization_units
+        WHERE id = ${organizationUnitId}
+        UNION ALL
+        SELECT u.id, u.parent_id, chain.path || u.id, chain.depth + 1
+        FROM organization_units u
+        JOIN chain ON u.id = chain.parent_id
+        WHERE NOT (u.id = ANY (chain.path))
+      )
+      SELECT id FROM chain ORDER BY depth
+    `)) as unknown as { rows: Array<{ id: string }> };
 
-    return chain;
+    return result.rows.map((row) => row.id);
   }
 }

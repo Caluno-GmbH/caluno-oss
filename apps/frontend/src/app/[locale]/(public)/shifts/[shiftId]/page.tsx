@@ -1,4 +1,4 @@
-import { JoinStatus } from '@repo/data';
+import { isNotFoundDataError, JoinStatus } from '@repo/data';
 import type { Metadata } from 'next';
 import { unstable_rethrow } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -10,7 +10,8 @@ import { redirect } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/routing';
 import { isAuthenticated } from '@/lib/auth-server';
 import { getDataClient } from '@/lib/data-client';
-import { requireFound, requireFoundOrNull } from '@/lib/require-found';
+import { requireFound } from '@/lib/require-found';
+import { buildRedirectTarget, buildSignInHref } from '@/lib/sign-in-redirect';
 
 const findShift = cache(async (locale: string, shiftId: string) => {
   const data = await getDataClient({ locale: resolveLocale(locale) });
@@ -26,7 +27,12 @@ export async function generateMetadata({
   params,
 }: ShiftPageProps): Promise<Metadata> {
   const { shiftId, locale } = await params;
-  const shift = await requireFoundOrNull(() => findShift(locale, shiftId));
+  // Do not 404 from metadata: the page decides between a login redirect
+  // (logged out, members-only) and notFound() (logged in, not visible).
+  const shift = await findShift(locale, shiftId).catch((error) => {
+    unstable_rethrow(error);
+    return null;
+  });
   if (!shift) return { title: 'Shift — Caluno' };
   return { title: `${shift.title} — Caluno` };
 }
@@ -42,11 +48,23 @@ export default async function ShiftPage({
     typeof search.instanceId === 'string' ? search.instanceId : undefined;
 
   const data = await getDataClient({ locale: resolveLocale(locale) });
+  const authenticated = await isAuthenticated();
 
-  const shift = await requireFound(() => findShift(locale, shiftId));
+  const shift = await requireFound(() =>
+    findShift(locale, shiftId).catch((error) => {
+      if (!authenticated && isNotFoundDataError(error)) {
+        redirect({
+          href: buildSignInHref(
+            buildRedirectTarget(`/shifts/${shiftId}`, search),
+          ),
+          locale,
+        });
+      }
+      throw error;
+    }),
+  );
 
   const t = await getTranslations('ShiftDetail');
-  const authenticated = await isAuthenticated();
 
   const selectedInstance = instanceId
     ? await data.shift.findPublicInstance(instanceId).catch((error) => {
@@ -78,6 +96,9 @@ export default async function ShiftPage({
   }
 
   const coverImageUrl = shift.imageUrl ?? shift.event?.coverImageUrl ?? null;
+  const coverFocalPoint = shift.imageUrl
+    ? shift.imageFocalPoint
+    : shift.event?.coverFocalPoint;
 
   return (
     <div className="relative flex min-h-screen flex-col">
@@ -97,6 +118,7 @@ export default async function ShiftPage({
       <DetailHero
         title={shift.title}
         coverImageUrl={coverImageUrl}
+        coverFocalPoint={coverFocalPoint}
         coverImageAlt={t('coverImageAlt', { title: shift.title })}
         badge={
           shift.event

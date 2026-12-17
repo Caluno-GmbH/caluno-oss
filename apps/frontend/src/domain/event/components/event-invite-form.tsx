@@ -9,6 +9,7 @@ import { useState, useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormSheet, useFormSheet } from '@/components/form-sheet';
+import { hasDirtyFields } from '@/components/form-sheet-close';
 import { TransferList } from '@/domain/shift/components/transfer-list';
 import {
   lockedInviteMemberIds,
@@ -56,7 +57,9 @@ export const EventInviteForm = ({
 
   const lockedIds = lockedInviteMemberIds(invitedMembers);
 
-  const { handleSubmit, watch, setValue } = useForm<{ memberIds: string[] }>({
+  const { handleSubmit, watch, setValue, formState } = useForm<{
+    memberIds: string[];
+  }>({
     resolver: zodResolver(serverEventInviteFormSchema),
     defaultValues: {
       // Show every invite (including inactive) in Invited; save filters them out.
@@ -119,6 +122,7 @@ export const EventInviteForm = ({
 
   return (
     <FormSheet
+      dirty={hasDirtyFields(formState.dirtyFields)}
       onSubmit={handleSubmit(onSubmit)}
       title={title}
       description={description}
@@ -127,13 +131,16 @@ export const EventInviteForm = ({
       onOpenChange={setOpen}
       formError={serverError}
       fillContent
+      wide
     >
       <div className="flex min-h-full flex-col gap-4">
         <TransferList
           available={availableMembers}
           invited={invitedForList}
           lockedIds={lockedIds}
-          onInvitedChange={(ids) => setValue('memberIds', ids)}
+          onInvitedChange={(ids) =>
+            setValue('memberIds', ids, { shouldDirty: true })
+          }
         />
         <p className="shrink-0 text-sm text-muted-foreground">
           {t('helperText')}

@@ -1,4 +1,5 @@
 import z from 'zod';
+import { focalPointSchema } from '@/lib/focal-point';
 
 interface EventSchemaMessages {
   titleRequired: string;
@@ -13,8 +14,8 @@ function createEventFormBase(t: EventSchemaMessages) {
     startsAt: z.date(t.startRequired),
     endsAt: z.date(t.endRequired),
     location: z.string().trim().optional(),
-    logoFileId: z.uuid().nullish(),
     coverFileId: z.uuid().nullish(),
+    coverFocalPoint: focalPointSchema.nullish(),
   };
 }
 

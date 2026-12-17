@@ -76,6 +76,47 @@ describe('pickInitialInstance', () => {
   it('returns null when nothing runs today', () => {
     expect(pickInitialInstance([soupTomorrow], NOW)).toBeNull();
   });
+
+  it('prefers the instance the volunteer is planned into over a running one', () => {
+    expect(pickInitialInstance(ALL, NOW, ['i-soup-today'])).toEqual({
+      shiftId: 'soup',
+      shiftInstanceId: 'i-soup-today',
+      selectedInstance: soupToday,
+    });
+  });
+
+  it('picks by time among several planned instances', () => {
+    expect(
+      pickInitialInstance(ALL, NOW, ['i-soup-today', 'i-garden-today']),
+    ).toEqual({
+      shiftId: 'garden',
+      shiftInstanceId: 'i-garden-today',
+      selectedInstance: gardenToday,
+    });
+  });
+
+  it('keeps a planned instance up to two hours after it ended', () => {
+    // garden ended at 13:00; at 14:30 it still wins over soup at 18:00.
+    expect(
+      pickInitialInstance(ALL, sep(1, 14, 30), ['i-garden-today'])
+        ?.shiftInstanceId,
+    ).toBe('i-garden-today');
+  });
+
+  it('drops a planned instance that ended more than two hours ago', () => {
+    // At 17:00 garden ended 4h ago, so the evening soup shift wins.
+    expect(
+      pickInitialInstance(ALL, sep(1, 17), ['i-garden-today'])?.shiftInstanceId,
+    ).toBe('i-soup-today');
+  });
+
+  it('ignores planned instances that are not today', () => {
+    expect(pickInitialInstance(ALL, NOW, ['i-soup-tomorrow'])).toEqual({
+      shiftId: 'garden',
+      shiftInstanceId: 'i-garden-today',
+      selectedInstance: gardenToday,
+    });
+  });
 });
 
 describe('applyDate', () => {

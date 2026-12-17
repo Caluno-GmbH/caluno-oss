@@ -16,6 +16,7 @@ import {
   Button,
   cn,
   Input,
+  PersonName,
   type ShiftVolunteeringDisplayState,
   VolunteeringMemberRow,
 } from '@repo/ui';
@@ -128,11 +129,14 @@ export function TransferList({
 
   return (
     <div
-      className={cn('flex flex-1 items-center gap-4', className)}
+      className={cn(
+        'flex flex-none flex-col gap-4 sm:flex-1 sm:flex-row sm:items-center',
+        className,
+      )}
       style={{ minHeight: TRANSFER_LIST_MIN_HEIGHT }}
     >
       {/* Available panel */}
-      <div className="flex flex-col gap-2 flex-1 h-full min-w-0">
+      <div className="flex min-w-0 flex-col gap-2 sm:h-full sm:flex-1">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium">
             {t('transferList.available')}
@@ -148,7 +152,7 @@ export function TransferList({
               className="border-0 shadow-none p-0 h-auto focus-visible:ring-0 px-3 py-2.5 rounded-b-none"
             />
           </div>
-          <div className="overflow-y-auto flex-1 p-1">
+          <div className="max-h-64 flex-1 overflow-y-auto p-1 sm:max-h-none">
             {filteredAvailable.map((member) => (
               <div
                 key={member.id}
@@ -164,11 +168,11 @@ export function TransferList({
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm truncate" title={member.name}>
-                    {member.name}
+                  <p className="text-sm">
+                    <PersonName name={member.name} />
                   </p>
                   <p
-                    className="text-xs text-muted-foreground truncate"
+                    className="text-xs text-muted-foreground break-all"
                     title={member.email}
                   >
                     {member.email}
@@ -194,10 +198,10 @@ export function TransferList({
         </div>
       </div>
 
-      <ArrowLeftRight className="size-5 text-muted-foreground shrink-0" />
+      <ArrowLeftRight className="size-5 shrink-0 rotate-90 self-center text-muted-foreground sm:rotate-0" />
 
       {/* Invited panel */}
-      <div className="flex flex-col gap-2 flex-1 h-full min-w-0">
+      <div className="flex min-w-0 flex-col gap-2 sm:h-full sm:flex-1">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium">
             {t('transferList.invited')}
@@ -213,7 +217,7 @@ export function TransferList({
               className="border-0 shadow-none p-0 h-auto focus-visible:ring-0 px-3 py-2.5 rounded-b-none"
             />
           </div>
-          <div className="overflow-y-auto flex-1 p-1">
+          <div className="max-h-64 flex-1 overflow-y-auto p-1 sm:max-h-none">
             {filteredInvited.map((member) => {
               const locked = lockedIdSet.has(member.id);
               return (

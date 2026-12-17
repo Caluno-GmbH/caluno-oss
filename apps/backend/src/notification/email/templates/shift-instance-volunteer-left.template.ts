@@ -107,6 +107,7 @@ export async function shiftInstanceVolunteerLeftTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceVolunteerLeftTemplate',
+    t,
     subject: t('shiftInstanceVolunteerLeft.subject', {
       volunteerName,
       shiftTitle: data.shiftTitle,

@@ -45,11 +45,10 @@ export function OrgShiftsList({ shifts }: OrgShiftsListProps) {
                 nextInstance
                   ? [
                       recurrence,
-                      formatDate(new Date(nextInstance.actualStartsAt), {
-                        weekday: 'short',
-                        day: 'numeric',
-                        month: 'short',
-                      }),
+                      formatDate(
+                        new Date(nextInstance.actualStartsAt),
+                        'weekdayDayMonthShort',
+                      ),
                       formatTimeRange(
                         nextInstance.actualStartsAt,
                         nextInstance.actualEndsAt,

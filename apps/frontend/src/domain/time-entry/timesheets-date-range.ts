@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz';
-import { DEFAULT_TIMEZONE } from '@/lib/formatting/formats';
+import { DEFAULT_TIMEZONE } from '@/lib/formatting/zoned';
 
 /**
  * Converts calendar-day Date values (UTC-midnight, as produced by parseAsIsoDate)

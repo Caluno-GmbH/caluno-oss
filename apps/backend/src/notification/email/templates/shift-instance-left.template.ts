@@ -87,6 +87,7 @@ export async function shiftInstanceLeftTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceLeftTemplate',
+    t,
     subject: t('shiftInstanceLeft.subject', {
       shiftTitle: data.shiftTitle,
     }),

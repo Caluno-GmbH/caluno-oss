@@ -576,9 +576,7 @@ export function FieldRenderer({
                 className="w-full justify-start text-left font-normal"
               >
                 <CalendarIcon className="mr-2 size-4" />
-                {dateValue
-                  ? formatDate(dateValue, { dateStyle: 'long' })
-                  : t('pickDate')}
+                {dateValue ? formatDate(dateValue, 'dateLong') : t('pickDate')}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">

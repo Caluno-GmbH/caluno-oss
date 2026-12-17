@@ -1,29 +1,33 @@
 'use client';
 
-import { MembershipRequestStatus } from '@repo/data';
+import { MembershipRequestStatus, PermissionKey } from '@repo/data';
 import {
   useAdminUserProfile,
   useFormSubmissionsForVolunteer,
+  useHasPermission,
   useMemberships,
   useOrganizationUnit,
   useOrgUId,
   useUser,
 } from '@repo/data/react';
 import {
+  Accordion,
   Avatar,
   AvatarFallback,
   AvatarImage,
   Badge,
+  cn,
   Separator,
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
   Skeleton,
+  useIsMobile,
 } from '@repo/ui';
 import { ExternalLink, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { IdVerificationToggle } from '@/domain/memberships/components/id-verification-toggle';
 import { RemoveMembershipButton } from '@/domain/memberships/components/remove-membership-button';
 import type { VolunteerAllowanceState } from '@/domain/shift/allowance-display';
@@ -31,6 +35,8 @@ import { AllowanceBadge } from '@/domain/shift/components/allowance-badge';
 import { EeClientSlot } from '@/edition/enterprise-client-slot';
 import { useSheet } from '@/hooks/use-sheet';
 import { Link } from '@/i18n/navigation';
+import { SheetSection } from './sheet-section';
+import { VolunteerActivitySection } from './volunteer-activity-section';
 
 function statusVariant(
   status: MembershipRequestStatus,
@@ -47,6 +53,26 @@ function InfoRow({ label, value }: { label: string; value: string }) {
       <span className="break-all">{value}</span>
     </div>
   );
+}
+
+const CLOSED_SECTIONS_KEY = 'volunteer-sheet-closed-sections';
+const ALL_SECTIONS = ['userInfo', 'reimbursement', 'activity', 'forms'];
+
+// Persists the closed sections, so a section added later starts open.
+function useOpenSections() {
+  const [closed, setClosed] = useState<string[]>([]);
+  useEffect(() => {
+    const stored = localStorage.getItem(CLOSED_SECTIONS_KEY);
+    if (stored) setClosed(JSON.parse(stored));
+  }, []);
+  return [
+    ALL_SECTIONS.filter((section) => !closed.includes(section)),
+    (open: string[]) => {
+      const next = ALL_SECTIONS.filter((section) => !open.includes(section));
+      setClosed(next);
+      localStorage.setItem(CLOSED_SECTIONS_KEY, JSON.stringify(next));
+    },
+  ] as const;
 }
 
 function statusLabel(
@@ -69,8 +95,6 @@ function VolunteerSheetContent({
   userId,
   name,
   status,
-  email,
-  checkInId,
   canRemoveMembership,
   shiftInstanceId,
   onRemoved,
@@ -78,8 +102,6 @@ function VolunteerSheetContent({
   userId: string;
   name: string;
   status: MembershipRequestStatus;
-  email: string;
-  checkInId: string;
   canRemoveMembership: boolean;
   /** When opened from a shift instance, the allowance state is measured against it. */
   shiftInstanceId?: string;
@@ -101,6 +123,8 @@ function VolunteerSheetContent({
   const { data: memberships } = useMemberships(orgUId);
   const { data: orgUnit } = useOrganizationUnit(orgUId);
   const membership = memberships?.find((item) => item.user.id === userId);
+  const canViewActivity = useHasPermission(PermissionKey.VolunteerView);
+  const [openSections, setOpenSections] = useOpenSections();
 
   const street = userProfile?.street ?? null;
   const zip = userProfile?.zip ?? null;
@@ -143,67 +167,78 @@ function VolunteerSheetContent({
           )}
         </div>
 
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">
-            {t('userInfo')}
-          </p>
-          {profilePending ? (
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-48" />
-              <Skeleton className="h-4 w-36" />
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {/* Prefer the fetched user, as the check-in id below already
-                does: a caller that only knows the volunteer's id and name can
-                open this sheet without carrying their address around. */}
-              <InfoRow label={t('emailLabel')} value={user?.email ?? email} />
-              {street && <InfoRow label={t('streetLabel')} value={street} />}
-              {zip && <InfoRow label={t('zipLabel')} value={zip} />}
-              {city && <InfoRow label={t('cityLabel')} value={city} />}
-              {birthday && (
-                <InfoRow label={t('birthdayLabel')} value={birthday} />
-              )}
-              <InfoRow
-                label={t('qrIdLabel')}
-                value={user?.checkInId ?? checkInId}
-              />
-            </div>
-          )}
-        </div>
+        <Accordion
+          type="multiple"
+          value={openSections}
+          onValueChange={setOpenSections}
+          className="-mt-2"
+        >
+          <SheetSection value="userInfo" title={t('userInfo')}>
+            {userPending || profilePending ? (
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-4 w-36" />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {/* Email and QR ID come from the fetched user, never the URL. */}
+                <InfoRow label={t('emailLabel')} value={user?.email ?? ''} />
+                {street && <InfoRow label={t('streetLabel')} value={street} />}
+                {zip && <InfoRow label={t('zipLabel')} value={zip} />}
+                {city && <InfoRow label={t('cityLabel')} value={city} />}
+                {birthday && (
+                  <InfoRow label={t('birthdayLabel')} value={birthday} />
+                )}
+                <InfoRow label={t('qrIdLabel')} value={user?.checkInId ?? ''} />
+              </div>
+            )}
+          </SheetSection>
 
-        <Separator />
+          <EeClientSlot
+            ee="volunteer-yearly-reimbursement"
+            volunteerId={userId}
+          />
 
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">
-            {t('submittedForms')}
-          </p>
-          {submissionsPending ? (
-            <div className="space-y-2">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-            </div>
-          ) : !submissions || submissions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t('noSubmissions')}
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {submissions.map((submission) => (
-                <Link
-                  key={submission.id}
-                  href={`/admin/${orgUId}/volunteers/form-submission/${submission.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-accent transition-colors"
-                >
-                  <span>{submission.form?.name ?? t('formFallback')}</span>
-                  <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0 ml-2" />
-                </Link>
-              ))}
-            </div>
+          {canViewActivity && (
+            <SheetSection value="activity" title={t('activity.title')}>
+              <VolunteerActivitySection userId={userId} />
+            </SheetSection>
           )}
-        </div>
+
+          <SheetSection value="forms" title={t('submittedForms')}>
+            {submissionsPending ? (
+              <div className="space-y-2">
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            ) : !submissions || submissions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t('noSubmissions')}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {submissions.map((submission) => (
+                  <Link
+                    key={submission.id}
+                    href={`/admin/${orgUId}/volunteers/form-submission/${submission.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-accent transition-colors"
+                  >
+                    <span>{submission.form?.name ?? t('formFallback')}</span>
+                    <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0 ml-2" />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </SheetSection>
+        </Accordion>
+
+        <EeClientSlot
+          ee="volunteer-document-checks"
+          membershipId={membership?.id}
+          volunteerName={user?.name ?? name}
+        />
 
         {membership && canRemoveMembership && (
           <>
@@ -222,16 +257,20 @@ function VolunteerSheetContent({
 }
 
 export function VolunteerSheet() {
+  const isMobile = useIsMobile();
   const t = useTranslations('Volunteer.sheet');
   const { isOpen, close, getParam } = useSheet(
     'volunteer-profile',
     'userId',
     'volunteerName',
     'volunteerStatus',
+    // No longer set by any caller; still cleared on close so links saved
+    // before VOLI-1856 drop the email and QR ID from the URL.
     'volunteerEmail',
     'volunteerCheckInId',
     'canRemoveMembership',
     'shiftInstanceId',
+    'section',
   );
 
   const userId = getParam('userId') ?? '';
@@ -239,14 +278,19 @@ export function VolunteerSheet() {
   const status =
     (getParam('volunteerStatus') as MembershipRequestStatus) ??
     MembershipRequestStatus.Pending;
-  const email = getParam('volunteerEmail') ?? '';
-  const checkInId = getParam('volunteerCheckInId') ?? '';
   const canRemoveMembership = getParam('canRemoveMembership') === 'true';
   const shiftInstanceId = getParam('shiftInstanceId') ?? undefined;
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && close()}>
-      <SheetContent className="flex flex-col w-full sm:max-w-md overflow-y-auto">
+      <SheetContent
+        side={isMobile ? 'bottom' : 'right'}
+        className={cn(
+          'flex flex-col w-full md:max-w-xl overflow-y-auto',
+          isMobile &&
+            'h-full max-h-[calc(100vh-1.5rem)] rounded-t-2xl pb-[env(safe-area-inset-bottom)]',
+        )}
+      >
         <SheetHeader className="px-6 pt-6">
           <SheetTitle>{name || t('titleFallback')}</SheetTitle>
         </SheetHeader>
@@ -257,8 +301,6 @@ export function VolunteerSheet() {
               userId={userId}
               name={name}
               status={status}
-              email={email}
-              checkInId={checkInId}
               canRemoveMembership={canRemoveMembership}
               shiftInstanceId={shiftInstanceId}
               onRemoved={close}

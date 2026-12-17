@@ -2,6 +2,7 @@
 
 import {
   type CheckInContextData,
+  useCheckInPlannedShiftInstanceIds,
   useCheckInShiftInstances,
 } from '@repo/data/react';
 import { Button, Card, CardContent } from '@repo/ui';
@@ -10,8 +11,9 @@ import { ArrowLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useRouter } from '@/i18n/navigation';
+import { useAppNow } from '@/lib/formatting/use-app-now';
 import { resolveAgreementTrigger } from '../../check-in-agreement';
-import { shouldShowIdVerification } from '../../check-in-readiness';
+import { canCheckIn, shouldShowIdVerification } from '../../check-in-readiness';
 import {
   applyDate,
   applyOrgUnit,
@@ -22,7 +24,6 @@ import {
   toCheckInInstance,
 } from '../../check-in-selection';
 import { pendingVolunteerProfileHref } from '../../routes';
-import { AddToShiftOverCapacityDialog } from './add-to-shift-over-capacity-dialog';
 import { CheckInAgreementCard } from './check-in-agreement-card';
 import { CheckInReadinessCard } from './check-in-readiness-card';
 import { CheckInVolunteerIdentity } from './check-in-volunteer-identity';
@@ -52,11 +53,13 @@ export function ManualCheckInPage({
   initialOrgUnitId,
 }: ManualCheckInPageProps) {
   const t = useTranslations('CheckIn');
+  const tCommon = useTranslations('Common');
   const router = useRouter();
+  const now = useAppNow();
 
   const [selection, setSelection] = useState<CheckInSelection>(() => ({
     orgUnitId: initialOrgUnitId,
-    date: new Date(),
+    date: now,
     shiftId: null,
     shiftInstanceId: null,
     selectedInstance: null,
@@ -69,7 +72,7 @@ export function ManualCheckInPage({
 
   // The visible month drives the fetch; it also feeds the calendar dots and
   // the day list, so one range query serves every consumer on the page.
-  const [visibleMonth, setVisibleMonth] = useState(() => new Date());
+  const [visibleMonth, setVisibleMonth] = useState(() => now);
 
   const { data: rawInstances, isPlaceholderData: instancesStale } =
     useCheckInShiftInstances(
@@ -83,11 +86,22 @@ export function ManualCheckInPage({
     [rawInstances],
   );
 
-  // Preselect the instance nearest to now, once, after the first load —
-  // unless the user already chose without-assignment.
-  if (!didPreselect && rawInstances && !withoutShift) {
+  const { data: plannedInstanceIds, isError: plannedInstanceIdsFailed } =
+    useCheckInPlannedShiftInstanceIds(selection.orgUnitId, checkInId);
+  const isPlannedLookupSettled =
+    plannedInstanceIds !== undefined || plannedInstanceIdsFailed;
+
+  // Preselect once, after the first load: the instance the volunteer is
+  // planned into today, else the one nearest to now — unless the user
+  // already chose without-assignment.
+  if (
+    !didPreselect &&
+    rawInstances &&
+    isPlannedLookupSettled &&
+    !withoutShift
+  ) {
     setDidPreselect(true);
-    const initial = pickInitialInstance(instances, new Date());
+    const initial = pickInitialInstance(instances, now, plannedInstanceIds);
     if (initial) {
       setSelection((current) => ({ ...current, ...initial }));
     }
@@ -141,9 +155,7 @@ export function ManualCheckInPage({
   const actions = useCheckInReadinessActions({
     checkInId,
     orgUnitId: selection.orgUnitId,
-    shiftInstanceId: selection.shiftInstanceId,
     membershipRequestId: membershipRequest?.id ?? null,
-    shiftHasAvailableSeat: readiness?.shiftHasAvailableSeat ?? false,
   });
 
   const unitName =
@@ -155,10 +167,10 @@ export function ManualCheckInPage({
 
   const [showUnverifiedConfirm, setShowUnverifiedConfirm] = useState(false);
 
-  const agreementTrigger =
-    readinessState === 'ready'
-      ? resolveAgreementTrigger(readiness?.agreement)
-      : null;
+  const isCheckInAllowed = canCheckIn(readinessState);
+  const agreementTrigger = isCheckInAllowed
+    ? resolveAgreementTrigger(readiness?.agreement)
+    : null;
 
   // Holds back the green ready banner when a side-check (agreement/ID) is still open.
   const hasOutstandingReadyCheck = !!agreementTrigger || showIdVerification;
@@ -180,6 +192,7 @@ export function ManualCheckInPage({
             variant="ghost"
             size="icon"
             onClick={() => router.back()}
+            aria-label={tCommon('back')}
           >
             <ArrowLeft />
           </Button>
@@ -204,7 +217,14 @@ export function ManualCheckInPage({
           startTimeError={startTimeError}
         />
 
-        <CheckInVolunteerIdentity volunteer={volunteer} />
+        <CheckInVolunteerIdentity
+          volunteer={volunteer}
+          isPlanned={
+            !withoutShift &&
+            !!selection.shiftInstanceId &&
+            (readiness?.isParticipating ?? false)
+          }
+        />
 
         {showShiftlessWarning && <CheckInWithoutShiftWarningCard />}
 
@@ -226,14 +246,13 @@ export function ManualCheckInPage({
                 }
               }
               missingFormCount={missingFormCount}
+              shiftInviteStatus={readiness?.shiftInviteStatus ?? null}
               profileHref={profileHref}
               onInviteToOrg={actions.inviteToOrg}
               isInviteToOrgPending={actions.isInviteToOrgPending}
               isInviteToOrgSent={actions.isInviteToOrgSent}
               onAcceptMembership={actions.acceptMembership}
               isAcceptMembershipPending={actions.isAcceptMembershipPending}
-              onAddToShift={actions.requestAddToShift}
-              isAddToShiftPending={actions.isAddToShiftPending}
             />
           )}
 
@@ -250,16 +269,14 @@ export function ManualCheckInPage({
           />
         )}
 
-        {readinessState === 'ready' &&
-          agreementTrigger &&
-          readiness?.agreement && (
-            <CheckInAgreementCard
-              agreement={readiness.agreement}
-              orgUId={selection.orgUnitId}
-            />
-          )}
+        {isCheckInAllowed && agreementTrigger && readiness?.agreement && (
+          <CheckInAgreementCard
+            agreement={readiness.agreement}
+            orgUId={selection.orgUnitId}
+          />
+        )}
 
-        {readinessState === 'ready' &&
+        {isCheckInAllowed &&
           (agreementTrigger ? (
             <Button
               type="button"
@@ -269,14 +286,15 @@ export function ManualCheckInPage({
               disabled={isSubmitPending || !volunteer}
               onClick={() => setShowUnverifiedConfirm(true)}
             >
-              {t('unverifiedCheckInButton')}
+              {t('checkInAnywayButton')}
             </Button>
           ) : (
             <Button
               type="button"
               size="lg"
               variant={
-                showIdVerification && readiness?.membershipId
+                readinessState === 'notSignedUp' ||
+                (showIdVerification && readiness?.membershipId)
                   ? 'outline'
                   : 'default'
               }
@@ -284,7 +302,9 @@ export function ManualCheckInPage({
               disabled={isSubmitPending || !volunteer}
               onClick={submit}
             >
-              {t('checkInButton')}
+              {readinessState === 'notSignedUp'
+                ? t('checkInAnywayButton')
+                : t('checkInButton')}
             </Button>
           ))}
 
@@ -297,14 +317,6 @@ export function ManualCheckInPage({
           }}
           isPending={isSubmitPending}
         />
-
-        {volunteer && (
-          <AddToShiftOverCapacityDialog
-            {...actions.overCapacityConfirm}
-            volunteerName={volunteer.name}
-            isPending={actions.isAddToShiftPending}
-          />
-        )}
 
         <OrgUnitSheet
           open={openSheet === 'orgUnit'}

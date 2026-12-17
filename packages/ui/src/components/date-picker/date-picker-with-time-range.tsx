@@ -23,6 +23,7 @@ export type DatePickerWithTimeRangeMessages = {
   endMustBeLaterThanStart?: string;
   continuesIntoNextDay?: string;
   shorterThan24Hours?: string;
+  datePlaceholder?: string;
 };
 
 export type Props = {
@@ -163,7 +164,9 @@ export const DatePickerWithTimeRange = ({
               disabled={disabled}
             >
               <CalendarIcon className="mr-2 size-4" />
-              {calendarDate ? format(calendarDate, 'dd.MM.yyyy') : 'Date'}
+              {calendarDate
+                ? format(calendarDate, 'dd.MM.yyyy')
+                : (messages.datePlaceholder ?? 'Date')}
             </Button>
           </PopoverTrigger>
 

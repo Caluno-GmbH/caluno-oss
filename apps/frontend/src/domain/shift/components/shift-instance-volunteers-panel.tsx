@@ -43,6 +43,7 @@ import { shiftInvitePath } from '../routes';
 import { AllowanceBadge } from './allowance-badge';
 import { CheckedOutStatusTooltip } from './checked-out-status-tooltip';
 import { SendCallOutDialog } from './send-call-out-dialog';
+import { useInviteStateLabel } from './use-invite-state-label';
 
 type InstanceInvite = {
   status: ShiftInviteStatus;
@@ -83,7 +84,6 @@ export function ShiftInstanceVolunteersPanel({
 }: ShiftInstanceVolunteersPanelProps) {
   const { formatDate, formatTime } = useFormatting();
   const t = useTranslations('Shift');
-  const tTimeEntryStatus = useTranslations('TimeEntry.status');
   const tVolunteer = useTranslations('Volunteer.action');
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -112,34 +112,7 @@ export function ShiftInstanceVolunteersPanel({
   const allowanceStateByVolunteerId =
     allowanceStates ?? new Map<string, VolunteerAllowanceState>();
 
-  const stateLabel = (state: ShiftVolunteeringDisplayState) => {
-    switch (state) {
-      case 'invited':
-        return t('inviteStatus.invited');
-      case 'accepted':
-        return t('inviteStatus.accepted');
-      case 'signed_up':
-        return t('inviteStatus.signedUp');
-      case 'declined':
-        return t('inviteStatus.declined');
-      case 'cancelled':
-        return t('inviteStatus.cancelled');
-      case 'rejected':
-        return t('inviteStatus.rejected');
-      case 'requested':
-        return t('inviteStatus.pendingApproval');
-      case 'waitlisted':
-        return t('inviteStatus.waitlisted');
-      case 'checked_in':
-        return t('inviteStatus.checkedIn');
-      case 'checked_out':
-        return t('inviteStatus.checkedOut');
-      case 'auto_checked_out':
-        return tTimeEntryStatus('autoClosed');
-      default:
-        return state;
-    }
-  };
+  const stateLabel = useInviteStateLabel();
 
   const chipOptionLabel = (target: ShiftInviteStatus) => {
     switch (target) {
@@ -193,6 +166,7 @@ export function ShiftInstanceVolunteersPanel({
     return {
       id: invite.user.id,
       name: invite.user.name,
+      email: invite.user.email,
       image: invite.user.image,
       state,
       statusLabel: stateLabel(state),
@@ -228,10 +202,7 @@ export function ShiftInstanceVolunteersPanel({
               Remind: remindActive
                 ? t('inviteStatus.actionRemind')
                 : t('inviteStatus.actionRemindedOn', {
-                    when: `${formatDate(new Date(invite.remindedAt as string), {
-                      month: 'numeric',
-                      day: 'numeric',
-                    })}, ${formatTime(new Date(invite.remindedAt as string))}`,
+                    when: `${formatDate(new Date(invite.remindedAt as string), 'dayMonthNumeric')}, ${formatTime(new Date(invite.remindedAt as string))}`,
                   }),
             }
           : {}),
@@ -287,8 +258,6 @@ export function ShiftInstanceVolunteersPanel({
       userId: invite.user.id,
       volunteerName: invite.user.name,
       volunteerStatus: MembershipRequestStatus.Accepted,
-      volunteerEmail: invite.user.email ?? '',
-      volunteerCheckInId: invite.user.checkInId,
     });
   };
 

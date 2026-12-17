@@ -33,6 +33,8 @@ interface DeleteShiftInstanceDialogProps {
   trigger: ReactNode;
   /** When true the delete triggers are disabled (e.g. the instance has ended). */
   disableDelete?: boolean;
+  /** Refresh the current page after deleting instead of going to the list. */
+  stayOnPage?: boolean;
 }
 
 export function DeleteShiftInstanceDialog({
@@ -42,6 +44,7 @@ export function DeleteShiftInstanceDialog({
   instanceDate,
   trigger,
   disableDelete,
+  stayOnPage = false,
 }: DeleteShiftInstanceDialogProps) {
   const t = useTranslations('Shift');
   const tCommon = useTranslations('Common');
@@ -70,7 +73,11 @@ export function DeleteShiftInstanceDialog({
       }
       toast.success(t('instanceDetail.deleteDialog.success'));
       setOpen(false);
-      router.push(shiftsListPath(orgUId));
+      if (stayOnPage) {
+        router.refresh();
+      } else {
+        router.push(shiftsListPath(orgUId));
+      }
     });
   };
 

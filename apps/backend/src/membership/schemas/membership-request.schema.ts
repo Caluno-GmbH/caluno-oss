@@ -45,6 +45,7 @@ export const membershipRequests = snakeCase.table(
     }),
     reviewedAt: timestamp('reviewed_at'),
     rejectionReason: text('rejection_reason'),
+    dismissedAt: timestamp('dismissed_at'),
     status: membershipRequestStatusEnum('status')
       .$type<MembershipRequestStatus>()
       .notNull()

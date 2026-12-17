@@ -33,6 +33,7 @@ import {
   fixtureOrgId,
   fixtureWallClockToUtc,
   getDateInFixtureTimezone,
+  QR_CHECK_IN_TIME_TRACKING,
 } from './fixture-helpers';
 import { relations } from './relations';
 import * as schema from './schema';
@@ -119,6 +120,8 @@ const SHOWCASE_UNLIMITED_SHIFT_ID = '3239699e-42b2-456a-b5ff-88de69da23fd';
 const OVERVIEW_UNDERSTAFFED_SHIFT_ID = '2671d466-09b2-460e-a4dd-2e5827a49d5d';
 const OVERVIEW_APPROVAL_SHIFT_ID = 'c63e7b28-95cf-4705-a129-28d8abb92166';
 const OVERVIEW_EVENT_ID = '3785b18b-c2cf-4dd2-8371-a2d9cff07835';
+// Recurring series that started in the past - invite links to past occurrences (VOLI-1647).
+const PAST_SERIES_SHIFT_ID = '3ea18817-fad0-490a-9541-fad001421098';
 
 const EVENT_COVER_IMAGE_URL =
   'https://images.unsplash.com/photo-1593113646773-028c64a8f1b8?auto=format&fit=crop&w=1200&q=80';
@@ -261,7 +264,7 @@ const ensureTestingOrganization = async (
       .insert(schema.organizationUnitTypes)
       .values({
         organizationId: organization.id,
-        name: 'organisation unit',
+        name: 'organization unit',
         description: `organization unit for ${organization.name}`,
         icon: 'building-2',
       })
@@ -276,6 +279,7 @@ const ensureTestingOrganization = async (
       .values({
         organizationId: organization.id,
         parentId: null,
+        ...QR_CHECK_IN_TIME_TRACKING,
         typeId: rootType.id,
         name: organization.name,
         slug: ORG_SLUG,
@@ -1584,6 +1588,29 @@ async function seedFixtures() {
     inviteUserIds: [members[8]?.id, members[9]?.id].filter((id): id is string =>
       Boolean(id),
     ),
+  });
+
+  // A Mon/Tue/Wed series that started three weeks ago, so it always has
+  // past occurrences to link to (VOLI-1647 e2e).
+  const pastSeriesAnchor = addDaysInFixtureTimezone(
+    showcaseToday.year,
+    showcaseToday.month,
+    showcaseToday.day,
+    -21,
+  );
+  await ensureShiftWithInvites(db, org.rootUnitId, admin.id, {
+    id: PAST_SERIES_SHIFT_ID,
+    title: 'Reading Circle',
+    startsAt: fixtureWallClockToUtc(
+      pastSeriesAnchor.year,
+      pastSeriesAnchor.month,
+      pastSeriesAnchor.day,
+      9,
+    ),
+    rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE;WKST=MO',
+    durationMinutes: DEFAULT_SHIFT_DURATION_MINUTES,
+    visibility: ShiftVisibility.ALL_MEMBERS,
+    inviteUserIds: [],
   });
 
   // Demo account follows the Volunteer Fair (so the event page shows the

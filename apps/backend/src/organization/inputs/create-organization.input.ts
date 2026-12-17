@@ -1,4 +1,4 @@
-import { Field, InputType } from '@nestjs/graphql';
+import { Field, InputType, Int } from '@nestjs/graphql';
 import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString } from 'class-validator';
 
@@ -39,4 +39,11 @@ export class CreateOrganizationInput {
 
   @Field(() => String, { nullable: true })
   parentId?: string | null;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Rough number of volunteers given during onboarding. Not stored; only passed on to the onboarding notification.',
+  })
+  estimatedVolunteerCount?: number | null;
 }

@@ -2,11 +2,7 @@ import type { TimeEntryStatus } from '@repo/data';
 import type { TableToolbarActiveFilter } from '@repo/ui';
 
 export type TimesheetFilterField =
-  | 'status'
-  | 'shift'
-  | 'volunteer'
-  | 'date'
-  | 'location';
+  'status' | 'shift' | 'volunteer' | 'date' | 'location';
 
 export interface TimesheetFilterValues {
   statuses: TimeEntryStatus[];

@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { ChangeArea } from '../change-feed/query-meta';
 import { useSdk } from './use-graphql-client';
 import { useMutation } from './use-mutation';
 
@@ -18,6 +19,7 @@ export function useMemberships(orgUId: string) {
     queryFn: () => repository.findAllByOrganizationUnitId(),
     staleTime: 5 * 60 * 1000,
     placeholderData: keepPreviousData,
+    meta: { changeAreas: [ChangeArea.Memberships] },
   });
 }
 

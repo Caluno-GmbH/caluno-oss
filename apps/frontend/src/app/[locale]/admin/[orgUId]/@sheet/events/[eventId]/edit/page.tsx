@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { updateEvent } from '@/domain/event/actions';
 import { EventForm } from '@/domain/event/components/event-form';
 import { getDataClient } from '@/lib/data-client';
+import { pickFocalPoint } from '@/lib/focal-point';
 import { requireFound } from '@/lib/require-found';
 
 interface EditEventPageProps {
@@ -22,13 +23,13 @@ export default async function EditEventPage({ params }: EditEventPageProps) {
       orgUId={orgUId}
       mutate={updateEvent.bind(null, orgUId, event.id)}
       initialValues={{
+        coverFocalPoint: pickFocalPoint(event.coverFocalPoint),
         title: event.title,
         startsAt: new Date(event.startsAt),
         endsAt: new Date(event.endsAt),
         location: event.location ?? undefined,
       }}
       initialRequiredFormIds={event.requiredForms.map((ref) => ref.form.id)}
-      logoPreviewUrl={event.logoUrl}
       coverPreviewUrl={event.coverUrl}
     />
   );

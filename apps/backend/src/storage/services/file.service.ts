@@ -4,28 +4,29 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { AuthService } from '../../auth/auth.service';
 import { PERMISSIONS } from '../../auth/constants';
 import type { Database } from '../../database/database.module';
 import { DATABASE_CONNECTION } from '../../database/database-connection';
 import * as schema from '../../database/schema';
+import { NotFoundGraphQLError } from '../../graphql/errors';
 import {
   POSTHOG_EVENT,
   POSTHOG_SURFACE,
 } from '../../shared/observability/posthog.events';
 import { PostHogService } from '../../shared/observability/posthog.service';
-import { downscaleImage } from '../constants/image-resize';
 import {
-  IMAGE_MIME_TYPES,
   isMimeTypeAllowed,
   PURPOSE_VALIDATION_RULES,
   sanitizeFilename,
 } from '../constants/purpose-validation';
 import { FilePurpose, FileStatus, FileVisibility } from '../enums';
 import type { FileEntity } from '../schemas/file.schema';
+import { downscaleImage } from '../utils/image-resize';
 import { FileDownloadPolicyRegistry } from './file-download-policy.registry';
 import { S3StorageService } from './s3-storage.service';
 
@@ -49,6 +50,8 @@ export interface PresignUploadResult {
 
 @Injectable()
 export class FileService {
+  private readonly logger = new Logger(FileService.name);
+
   constructor(
     @Inject(DATABASE_CONNECTION)
     private readonly db: Database,
@@ -265,28 +268,10 @@ export class FileService {
       throw new BadRequestException('Uploaded object MIME type is invalid');
     }
 
-    let byteSize = object.contentLength;
     const contentType = object.contentType ?? file.mimeType;
-    if (rule.allowedMimeTypes === IMAGE_MIME_TYPES) {
-      const original = await this.s3StorageService.getObjectBytes(
-        file.storageKey,
-      );
-      let resized: Buffer | null;
-      try {
-        resized = await downscaleImage(original, contentType);
-      } catch {
-        await this.markFailed(file);
-        throw new BadRequestException('Uploaded image could not be processed');
-      }
-      if (resized) {
-        await this.s3StorageService.putObject(
-          file.storageKey,
-          resized,
-          contentType,
-        );
-        byteSize = resized.length;
-      }
-    }
+    const resizedByteSize = rule.isImage
+      ? await this.downscaleStoredImage(file, contentType)
+      : null;
 
     const publicUrl =
       file.visibility === FileVisibility.PUBLIC
@@ -297,8 +282,8 @@ export class FileService {
       .update(schema.files)
       .set({
         status: FileStatus.UPLOADED,
-        byteSize,
-        mimeType: object.contentType ?? file.mimeType,
+        byteSize: resizedByteSize ?? object.contentLength,
+        mimeType: contentType,
         publicUrl,
         uploadedAt: new Date(),
       })
@@ -391,7 +376,52 @@ export class FileService {
     purpose: FilePurpose,
   ): Promise<FileEntity> {
     const file = await this.findByIdOrThrow(fileId);
+    this.assertUploadedForPurpose(file, purpose);
+    return file;
+  }
 
+  /**
+   * Asserts every file was uploaded in one of the organization's units for the
+   * given purpose. A missing file and a file from another organization both
+   * answer NotFound before purpose or status is looked at, so the errors never
+   * reveal anything about another tenant's files.
+   */
+  async assertUploadedFilesInOrganization(
+    fileIds: readonly string[],
+    purpose: FilePurpose,
+    organizationId: string,
+  ): Promise<FileEntity[]> {
+    const ids = [...new Set(fileIds)];
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const rows = await this.db
+      .select({ file: schema.files })
+      .from(schema.files)
+      .innerJoin(
+        schema.organizationUnits,
+        eq(schema.files.organizationUnitId, schema.organizationUnits.id),
+      )
+      .where(
+        and(
+          inArray(schema.files.id, ids),
+          eq(schema.organizationUnits.organizationId, organizationId),
+        ),
+      );
+    const filesById = new Map(rows.map(({ file }) => [file.id, file]));
+
+    return ids.map((id) => {
+      const file = filesById.get(id);
+      if (!file) {
+        throw new NotFoundGraphQLError('File not found');
+      }
+      this.assertUploadedForPurpose(file, purpose);
+      return file;
+    });
+  }
+
+  private assertUploadedForPurpose(file: FileEntity, purpose: FilePurpose) {
     if (file.purpose !== purpose) {
       throw new BadRequestException('File purpose does not match');
     }
@@ -399,8 +429,6 @@ export class FileService {
     if (file.status !== FileStatus.UPLOADED) {
       throw new BadRequestException('File upload is not complete');
     }
-
-    return file;
   }
 
   async assertUploadedFileOwnedByUser(
@@ -528,6 +556,45 @@ export class FileService {
   }
 
   /**
+   * Downscales an uploaded image in place (download, resize, overwrite).
+   * Returns the new byte size, or null when the image already fits. An image
+   * that can't be decoded is rejected: the upload is marked failed and its
+   * object removed. S3 errors propagate untouched so the client can retry.
+   */
+  private async downscaleStoredImage(
+    file: Pick<FileEntity, 'id' | 'storageKey'>,
+    contentType: string,
+  ): Promise<number | null> {
+    const original = await this.s3StorageService.getObjectBytes(
+      file.storageKey,
+    );
+
+    let resized: Buffer | null;
+    try {
+      resized = await downscaleImage(original, contentType);
+    } catch (error) {
+      this.logger.warn(
+        `Rejecting upload ${file.id}: image could not be processed (${
+          error instanceof Error ? error.message : String(error)
+        })`,
+      );
+      await this.markFailed(file);
+      throw new BadRequestException('Uploaded image could not be processed');
+    }
+
+    if (!resized) {
+      return null;
+    }
+
+    await this.s3StorageService.putObject(
+      file.storageKey,
+      resized,
+      contentType,
+    );
+    return resized.length;
+  }
+
+  /**
    * Marks the upload failed and removes the rejected object so it doesn't
    * linger in the bucket (public purposes are readable by URL). Deletion is
    * best-effort: the row is already FAILED, so a leftover object is only
@@ -543,8 +610,12 @@ export class FileService {
 
     try {
       await this.s3StorageService.deleteObject(file.storageKey);
-    } catch {
-      // ignore
+    } catch (error) {
+      this.logger.warn(
+        `Could not delete rejected object for file ${file.id} (${
+          error instanceof Error ? error.message : String(error)
+        })`,
+      );
     }
   }
 }

@@ -1,6 +1,15 @@
-import { API_URL } from './constants';
+import { SERVER_API_URL } from './server-api-url';
 
 const SESSION_TIMEOUT_MS = 5000;
+/** One retry: a single slow get-session (cold DB, CI load) must not take down a protected page. */
+const SESSION_RETRY_DELAY_MS = 250;
+/**
+ * In development the backend restarts under the frontend. Keep asking while
+ * it is unreachable (~15 s) so a reload during startup lands on the page
+ * instead of an error.
+ */
+const DEV_UNREACHABLE_RETRIES = 10;
+const DEV_UNREACHABLE_DELAY_MS = 1500;
 
 // biome-ignore lint/suspicious/noExplicitAny: get-session's body is untyped, as before
 type Session = any;
@@ -18,9 +27,35 @@ export type SessionLookup =
 export async function lookupSession(
   cookieHeader: string,
 ): Promise<SessionLookup> {
+  const first = await lookupSessionOnce(cookieHeader);
+  // 429 is not retried: it would only add load to a rate limiter that is already pushing back.
+  if (first.state !== 'unknown' || first.reason === 'status 429') {
+    return first;
+  }
+  await new Promise((resolve) => setTimeout(resolve, SESSION_RETRY_DELAY_MS));
+  let lookup = await lookupSessionOnce(cookieHeader);
+  if (process.env.NODE_ENV !== 'development') {
+    return lookup;
+  }
+  for (
+    let attempt = 0;
+    attempt < DEV_UNREACHABLE_RETRIES &&
+    lookup.state === 'unknown' &&
+    lookup.reason !== 'status 429';
+    attempt++
+  ) {
+    await new Promise((resolve) =>
+      setTimeout(resolve, DEV_UNREACHABLE_DELAY_MS),
+    );
+    lookup = await lookupSessionOnce(cookieHeader);
+  }
+  return lookup;
+}
+
+async function lookupSessionOnce(cookieHeader: string): Promise<SessionLookup> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/api/auth/get-session`, {
+    response = await fetch(`${SERVER_API_URL}/api/auth/get-session`, {
       headers: {
         cookie: cookieHeader,
       },

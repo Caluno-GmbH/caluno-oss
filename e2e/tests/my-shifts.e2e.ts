@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { type BrowserContext, expect, test } from '@playwright/test';
 import { BASE_URL } from '../pages/AuthPage';
 import { LoginPage } from '../pages/LoginPage';
 
@@ -12,6 +13,7 @@ import { LoginPage } from '../pages/LoginPage';
 // baseline for other manual checks.
 const MEMBER_EMAIL = 'demo+testing_member02@caluno.org';
 const MEMBER_PASSWORD = 'abcd1234';
+const MEMBER_AUTH_FILE = '.auth/my-shifts-member.json';
 
 type Page = import('@playwright/test').Page;
 type Locator = import('@playwright/test').Locator;
@@ -181,21 +183,37 @@ async function expandMyShiftsUntil(page: Page, locator: Locator) {
 }
 
 test.describe('my-shifts conflict clustering + day strip', () => {
-  test.beforeEach(async ({ page }) => {
+  // Log in once per run, not per test: staging runs the auth service with
+  // rate limiting on (better-auth only enables it in production mode, so
+  // local runs never see it) and a UI login in every beforeEach trips
+  // "Too many requests". The saved state is applied to each test's context.
+  test.beforeAll(async ({ browser }) => {
+    mkdirSync('.auth', { recursive: true });
+    const context = await browser.newContext();
+    const page = await context.newPage();
     const login = new LoginPage(page);
     await login.goto();
     await login.login(MEMBER_EMAIL, MEMBER_PASSWORD);
     // Not `login.expectLoggedIn()` — that also asserts a "Home" heading which
     // doesn't exist on the real volunteer home page (only fresh org-less
     // signups land on a page with that heading), just the redirect off /login.
-    // `waitUntil: 'commit'` + 30s (matching expectLoggedIn's budget), not the
-    // default 'load' + 15s: the post-login redirect lands on the home page,
-    // which fires 8 parallel GraphQL calls server-side plus a redundant
-    // router.refresh() double-fetch — the slowest page to reach after login,
-    // and staging's `load` event is already known to spike (see
-    // navigationTimeout in playwright.config.ts).
+    // `waitUntil: 'commit'` + 30s (matching expectLoggedIn's budget): the
+    // post-login home page fires 8 parallel GraphQL calls server-side and
+    // staging's `load` event is already known to spike (see navigationTimeout
+    // in playwright.config.ts).
     await page.waitForURL(/\/en\/?$/, { timeout: 30_000, waitUntil: 'commit' });
+    await context.storageState({ path: MEMBER_AUTH_FILE });
+    await context.close();
+  });
 
+  test.beforeEach(async ({ page }) => {
+    // Applied here rather than via `test.use({ storageState })`: that is read
+    // when the test context is created, which can happen before beforeAll has
+    // written the file (ENOENT).
+    const state = JSON.parse(readFileSync(MEMBER_AUTH_FILE, 'utf8')) as {
+      cookies: Parameters<BrowserContext['addCookies']>[0];
+    };
+    await page.context().addCookies(state.cookies);
     await page.goto(`${BASE_URL}/en/my-shifts`, { waitUntil: 'load' });
     // DetailPageHeader's title renders as a styled <span>, not a heading role.
     await expect(
@@ -284,11 +302,10 @@ test.describe('my-shifts conflict clustering + day strip', () => {
   test('"Go to top" scrolls back to the closest-upcoming day after scrolling away', async ({
     page,
   }) => {
-    // beforeEach scrolled down to the overlap fixture — restore the page's
-    // resting position first. my-shifts uses initialScroll="top", and the
-    // strip's "Go to top" is scrollY=0 (Load past stays reachable), not the
-    // closest-upcoming day discover uses.
-    await page.getByRole('button', { name: 'Go to top' }).click();
+    // my-shifts uses initialScroll="top", and the strip's "Go to top" is
+    // scrollY=0 (Load past stays reachable), not the closest-upcoming day
+    // discover uses. The page rests at the top after beforeEach (the overlap
+    // fixture can be less than a screen away), so that is the landing position.
     await page.waitForTimeout(1000);
     const landingHeadingText = await page.evaluate(() => {
       const header = document.querySelector('.sticky');

@@ -2,12 +2,14 @@ interface VerifyEmailPathOptions {
   email?: string;
   redirectTo?: string;
   codeSent?: boolean;
+  basePath?: string;
 }
 
 export function getVerifyEmailPath({
   email,
   redirectTo,
   codeSent = false,
+  basePath = '/verify-email',
 }: VerifyEmailPathOptions = {}) {
   const params = new URLSearchParams();
 
@@ -24,5 +26,5 @@ export function getVerifyEmailPath({
   }
 
   const query = params.toString();
-  return query ? `/verify-email?${query}` : '/verify-email';
+  return query ? `${basePath}?${query}` : basePath;
 }

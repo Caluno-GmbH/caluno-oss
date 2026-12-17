@@ -17,7 +17,11 @@ import { getTranslations } from 'next-intl/server';
 import { UserCard } from '@/components/user-card';
 import { CheckInUnavailableCard } from '@/domain/shift/components/check-in-unavailable-card';
 import { resolveDirectCheckOutEntryId } from '@/domain/shift/direct-check-out';
-import { checkInPath, checkOutPath } from '@/domain/shift/routes';
+import {
+  checkInPath,
+  checkOutPath,
+  scannedVolunteerProfileHref,
+} from '@/domain/shift/routes';
 import { Link, redirect } from '@/i18n/navigation';
 import { getDataClient } from '@/lib/data-client';
 import { getFormatting } from '@/lib/formatting/formatting-server';
@@ -49,6 +53,16 @@ export default async function VolunteeringDecidePage({
   // The check-in page resolves its own org unit from the caller's
   // check-in:manage units; `orgUId` is forwarded only as a preference.
   const checkInHref = checkInPath(checkInId, orgUIdParam);
+
+  // Simplified time tracking in every unit of the caller: nobody is checked
+  // in, the scan opens the volunteer's profile (open entries from before the
+  // switch can still be checked out below).
+  const canCheckIn = context.checkInOrganizationUnitIds.length > 0;
+  if (!canCheckIn && context.openTimeEntries.length === 0) {
+    const profileHref = scannedVolunteerProfileHref(context);
+    if (profileHref) redirect({ href: profileHref, locale });
+    return <CheckInUnavailableCard reason="checkInOff" />;
+  }
 
   // Nothing to check out -> straight to check-in.
   if (context.openTimeEntries.length === 0) {
@@ -114,19 +128,21 @@ export default async function VolunteeringDecidePage({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('checkInSectionTitle')}</CardTitle>
-          <CardDescription>{t('checkInSectionDescription')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button asChild size="lg" className="w-full">
-            <Link href={checkInHref}>
-              <LogIn /> {t('checkInButton')}
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
+      {canCheckIn ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('checkInSectionTitle')}</CardTitle>
+            <CardDescription>{t('checkInSectionDescription')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild size="lg" className="w-full">
+              <Link href={checkInHref}>
+                <LogIn /> {t('checkInButton')}
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   );
 }

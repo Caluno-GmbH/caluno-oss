@@ -33,7 +33,6 @@ describe('ChangeFeedPruneSchedulerService', () => {
 
     expect(lockKeys).toEqual([ADVISORY_LOCK_KEYS.changeFeedPruneTick]);
     expect(pruneExpired).toHaveBeenCalledTimes(1);
-    expect(findLog(records, 'change_feed_prune_tick.started')).toBeDefined();
     const finished = findLog(records, 'change_feed_prune_tick.finished');
     expect(finished?.level).toBe('log');
     expect(finished?.fields).toMatchObject({ deleted: 3 });
@@ -47,10 +46,7 @@ describe('ChangeFeedPruneSchedulerService', () => {
     await service.handleTick();
 
     expect(pruneExpired).not.toHaveBeenCalled();
-    expect(
-      findLog(records, 'change_feed_prune_tick.skipped_locked'),
-    ).toBeDefined();
-    expect(findLog(records, 'change_feed_prune_tick.finished')).toBeUndefined();
+    expect(records).toEqual([]);
   });
 
   it('logs and swallows prune errors', async () => {

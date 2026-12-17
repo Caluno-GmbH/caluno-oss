@@ -1,0 +1,80 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7d7dc5ff-d983-4c01-8683-e4fb0e7ec029",
+  "prevIds": [
+    "5fa63e5d-c7eb-43b3-ac6b-dd7d4bcc2ee2"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "email_delivery_status"
+      ],
+      "writes": [
+        "s|enum|public.email_delivery_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "email_outbox",
+        "provider_status_at"
+      ],
+      "writes": [
+        "s|col|public.email_outbox.provider_status_at",
+        "n|col|public.email_outbox.provider_status_at",
+        "e|col|public.email_outbox.provider_status_at"
+      ],
+      "reads": [
+        "n|tbl|public.email_outbox",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_outbox",
+        "name": "provider_status_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"email_delivery_status\"]",
+      "set": {
+        "values": [
+          "PENDING",
+          "SENDING",
+          "SENT",
+          "FAILED",
+          "CANCELLED",
+          "BLOCKLISTED",
+          "DEFERRED",
+          "DELIVERED",
+          "DROPPED",
+          "MAILBOX_NOT_FOUND",
+          "SPAM"
+        ]
+      }
+    }
+  ]
+}

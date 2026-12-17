@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'bun:test';
-import { OrganizationUnitAutomationKind, Weekday } from '@repo/data';
+import {
+  OrganizationUnitAutomationKind,
+  PlannedAttendanceMode,
+  Weekday,
+} from '@repo/data';
 import {
   type AutomationDraft,
   automationsTurningOn,
   cloneShiftSettingsDraft,
   isShiftSettingsDirty,
   markAutomationSaved,
-  markIdVerificationSaved,
+  markUnitSettingsSaved,
   planShiftSettingsSave,
   type ShiftSettingsDraft,
   withAutomationPatch,
   withIdVerificationEnabled,
+  withTimeTrackingMethods,
 } from './shift-settings-draft';
 
 function automation(
@@ -31,6 +36,8 @@ function settings(
 ): ShiftSettingsDraft {
   return {
     idVerificationEnabled: false,
+    plannedAttendanceMode: PlannedAttendanceMode.Off,
+    checkInTimeTrackingEnabled: true,
     automations: [
       automation({
         kind: OrganizationUnitAutomationKind.UrgentCall,
@@ -60,6 +67,8 @@ describe('planShiftSettingsSave', () => {
     ).toEqual({
       automations: [],
       idVerificationEnabled: null,
+      plannedAttendanceMode: null,
+      checkInTimeTrackingEnabled: null,
     });
     expect(isShiftSettingsDirty(saved, cloneShiftSettingsDraft(saved))).toBe(
       false,
@@ -113,6 +122,8 @@ describe('planShiftSettingsSave', () => {
         },
       ],
       idVerificationEnabled: null,
+      plannedAttendanceMode: null,
+      checkInTimeTrackingEnabled: null,
     });
   });
 
@@ -122,6 +133,8 @@ describe('planShiftSettingsSave', () => {
     expect(planShiftSettingsSave(saved, draft)).toEqual({
       automations: [],
       idVerificationEnabled: true,
+      plannedAttendanceMode: null,
+      checkInTimeTrackingEnabled: null,
     });
   });
 
@@ -152,14 +165,70 @@ describe('planShiftSettingsSave', () => {
         },
       ],
       idVerificationEnabled: null,
+      plannedAttendanceMode: null,
+      checkInTimeTrackingEnabled: null,
     });
   });
 
   it('keeps an id verification change pending until it is marked saved', () => {
     const saved = settings();
     const draft = withIdVerificationEnabled(saved, true);
-    const afterSave = markIdVerificationSaved(saved, true);
+    const afterSave = markUnitSettingsSaved(saved, {
+      idVerificationEnabled: true,
+    });
     expect(isShiftSettingsDirty(afterSave, draft)).toBe(false);
+  });
+});
+
+describe('time tracking methods', () => {
+  it('plans a mode change and clears it once saved', () => {
+    const saved = settings();
+    const draft = withTimeTrackingMethods(saved, {
+      plannedAttendanceMode: PlannedAttendanceMode.Auto,
+    });
+    expect(planShiftSettingsSave(saved, draft)).toEqual({
+      automations: [],
+      idVerificationEnabled: null,
+      plannedAttendanceMode: PlannedAttendanceMode.Auto,
+      checkInTimeTrackingEnabled: null,
+    });
+    expect(isShiftSettingsDirty(saved, draft)).toBe(true);
+    const afterSave = markUnitSettingsSaved(saved, {
+      plannedAttendanceMode: PlannedAttendanceMode.Auto,
+    });
+    expect(isShiftSettingsDirty(afterSave, draft)).toBe(false);
+  });
+
+  it('allows both methods and switching QR off once planning is on', () => {
+    const both = withTimeTrackingMethods(settings(), {
+      plannedAttendanceMode: PlannedAttendanceMode.Auto,
+    });
+    const planningOnly = withTimeTrackingMethods(both, {
+      checkInTimeTrackingEnabled: false,
+    });
+    expect(planningOnly.checkInTimeTrackingEnabled).toBe(false);
+    expect(planningOnly.plannedAttendanceMode).toBe(PlannedAttendanceMode.Auto);
+    expect(planShiftSettingsSave(settings(), planningOnly)).toMatchObject({
+      plannedAttendanceMode: PlannedAttendanceMode.Auto,
+      checkInTimeTrackingEnabled: false,
+    });
+  });
+
+  it('ignores a change that would switch off the last method', () => {
+    const qrOnly = settings();
+    expect(
+      withTimeTrackingMethods(qrOnly, { checkInTimeTrackingEnabled: false }),
+    ).toBe(qrOnly);
+
+    const planningOnly = settings({
+      checkInTimeTrackingEnabled: false,
+      plannedAttendanceMode: PlannedAttendanceMode.Auto,
+    });
+    expect(
+      withTimeTrackingMethods(planningOnly, {
+        plannedAttendanceMode: PlannedAttendanceMode.Off,
+      }),
+    ).toBe(planningOnly);
   });
 });
 

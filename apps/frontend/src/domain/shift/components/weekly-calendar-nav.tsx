@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@repo/ui';
-import { addDays } from 'date-fns';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
@@ -11,6 +10,7 @@ import {
 } from '@/domain/shift/lib/shift-instances';
 import { useRouter } from '@/i18n/navigation';
 import { useFormatting } from '@/lib/formatting/use-formatting';
+import { addDays } from '@/lib/formatting/zoned';
 
 type WeeklyCalendarNavProps = {
   weekStart: Date;
@@ -33,7 +33,8 @@ export function WeeklyCalendarNav({
     (direction: 'prev' | 'next') => {
       const params = new URLSearchParams(query ?? {});
       params.set('week', getAdjacentWeekParam(weekStart, direction));
-      router.push(`${pathname}?${params.toString()}`);
+      // Stay on the calendar while paging through weeks.
+      router.push(`${pathname}?${params.toString()}`, { scroll: false });
     },
     [weekStart, router, pathname, query],
   );
@@ -53,12 +54,8 @@ export function WeeklyCalendarNav({
         <span className="font-bold">
           {t('calendar.week', { week: getWeekNumber(weekStart) })}
         </span>{' '}
-        {formatDate(weekStart, { month: 'short', day: 'numeric' })} –{' '}
-        {formatDate(addDays(weekStart, 6), {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        })}
+        {formatDate(weekStart, 'dayMonthShort')} –{' '}
+        {formatDate(addDays(weekStart, 6), 'dayMonthYearShort')}
       </span>
 
       <Button

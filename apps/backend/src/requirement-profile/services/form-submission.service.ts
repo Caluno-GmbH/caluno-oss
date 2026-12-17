@@ -45,15 +45,21 @@ export class FormSubmissionService {
   ) {}
 
   /**
-   * Loads a submission by id and proves its form belongs to the header
-   * unit's organization. A foreign id looks like a missing one.
+   * Loads a submission by id from the header unit's subtree (the unit or one
+   * of its descendants). A sibling, ancestor or foreign id looks missing.
+   * Descendants are included because an admin can open a form their applicant
+   * filled in for an assignment in a sub-unit of the unit they review.
    */
   async findById(
     organizationUnitId: string,
     id: string,
   ): Promise<FormSubmissionEntity | undefined> {
+    const unitIds =
+      await this.organizationUnitDataService.listInclusiveDescendantUnitIds(
+        organizationUnitId,
+      );
     const submission = await this.db.query.formSubmissions.findFirst({
-      where: { id, organizationUnitId },
+      where: { id, organizationUnitId: { in: unitIds } },
       with: {
         values: true,
       },
@@ -169,7 +175,7 @@ export class FormSubmissionService {
         `Membership request ${membershipRequestId} has no user`,
       );
     }
-    return this.findByUserAndOrgUnit(request.userId, orgUnitId);
+    return this.findByUserInUnitSubtree(request.userId, orgUnitId);
   }
 
   async findByUserForAdmin(
@@ -189,15 +195,42 @@ export class FormSubmissionService {
         'User not found',
       );
     }
-    return this.findByUserAndOrgUnit(userId, orgUnitId);
+    return this.findByUserInUnitSubtree(userId, orgUnitId);
+  }
+
+  /**
+   * Submissions a reviewer may see: the header unit and its descendants. A
+   * pending applicant can submit a required form for a second assignment in a
+   * sub-unit while their request sits on the parent, so the request would
+   * otherwise look form-less to the admin deciding it.
+   */
+  private async findByUserInUnitSubtree(
+    userId: string,
+    orgUnitId: string,
+  ): Promise<FormSubmissionEntity[]> {
+    const unitIds =
+      await this.organizationUnitDataService.listInclusiveDescendantUnitIds(
+        orgUnitId,
+      );
+    return this.findByUserAndOrgUnits(userId, unitIds);
   }
 
   async findByUserAndOrgUnit(
     userId: string,
     orgUnitId: string,
   ): Promise<FormSubmissionEntity[]> {
+    return this.findByUserAndOrgUnits(userId, [orgUnitId]);
+  }
+
+  private async findByUserAndOrgUnits(
+    userId: string,
+    orgUnitIds: string[],
+  ): Promise<FormSubmissionEntity[]> {
+    if (orgUnitIds.length === 0) {
+      return [];
+    }
     return this.db.query.formSubmissions.findMany({
-      where: { userId, organizationUnitId: orgUnitId },
+      where: { userId, organizationUnitId: { in: orgUnitIds } },
       orderBy: { submittedAt: 'asc' },
     });
   }

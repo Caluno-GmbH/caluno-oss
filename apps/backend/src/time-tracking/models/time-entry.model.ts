@@ -4,6 +4,7 @@ import { OrganizationUnit } from '../../organization/models/organization-unit.mo
 import { ReimbursementTypeKey } from '../../shared/reimbursement-type-key';
 import { ShiftInstance } from '../../shift/models/shift-instance.model';
 import { User } from '../../user/models/user.model';
+import { TimeEntrySource } from '../enums/time-entry-source.enum';
 import { TimeEntryStatus } from '../enums/time-entry-status.enum';
 
 @ObjectType()
@@ -19,6 +20,13 @@ export class TimeEntry {
 
   @Field(() => TimeEntryStatus)
   status!: TimeEntryStatus;
+
+  @Field(() => TimeEntrySource, {
+    nullable: true,
+    description:
+      'Where the entry came from; null for entries created before it was recorded.',
+  })
+  source?: TimeEntrySource | null;
 
   @Field(() => String, { nullable: true })
   notes?: string | null;

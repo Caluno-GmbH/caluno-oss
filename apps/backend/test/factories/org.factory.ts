@@ -1,4 +1,5 @@
 import { type Database } from '../../src/database/database.module';
+import { QR_CHECK_IN_TIME_TRACKING } from '../../src/database/fixture-helpers';
 import * as schema from '../../src/database/schema';
 import { slugify } from '../../src/utils/slug.util';
 
@@ -42,6 +43,9 @@ export const createUnit = async (
       slug: slugify(args.name),
       parentId: args.parentId ?? null,
       deletedAt: args.deletedAt ?? null,
+      // Test units keep QR check-in so the check-in specs exercise it;
+      // time-tracking-method.integration.spec covers the defaults.
+      ...QR_CHECK_IN_TIME_TRACKING,
     })
     .returning();
   if (!unit) throw new Error('Failed to create organization unit');
@@ -59,4 +63,19 @@ export const addMembership = async (
     .returning();
   if (!membership) throw new Error('Failed to create membership');
   return membership;
+};
+
+/** An unrelated organization with a single root unit, for tenant-scope tests. */
+export const createOrganizationWithRootUnit = async (db: Database) => {
+  const suffix = crypto.randomUUID();
+  const { organization, type } = await createOrganizationWithType(
+    db,
+    `Other Org ${suffix}`,
+  );
+  const unit = await createUnit(db, {
+    organizationId: organization.id,
+    typeId: type.id,
+    name: `Other Unit ${suffix}`,
+  });
+  return { organization, type, unit };
 };

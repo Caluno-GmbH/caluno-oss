@@ -42,6 +42,7 @@ export async function organizationUnitInvitedTemplate(
 
   return renderEmail({
     templateName: 'organizationUnitInvitedTemplate',
+    t,
     subject: t('organizationUnitInvited.subject', {
       organizationUnitName: data.organizationUnitName,
     }),

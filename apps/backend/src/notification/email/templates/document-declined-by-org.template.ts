@@ -22,7 +22,7 @@ export interface DocumentDeclinedByOrgTemplateData {
 }
 
 /**
- * The organisation declined a document the volunteer had already signed. The
+ * The organization declined a document the volunteer had already signed. The
  * document is dead; the volunteer would otherwise have no way to learn that.
  */
 export async function documentDeclinedByOrgTemplate(
@@ -54,6 +54,7 @@ export async function documentDeclinedByOrgTemplate(
 
   return renderEmail({
     templateName: 'documentDeclinedByOrgTemplate',
+    t,
     subject: t('documentDeclinedByOrg.subject', {
       documentName: data.documentName,
       organizationName: data.organizationName,

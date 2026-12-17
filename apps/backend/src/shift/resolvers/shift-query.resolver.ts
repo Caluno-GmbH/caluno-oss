@@ -17,6 +17,7 @@ import { UserMapper } from '../../user/mappers/user.mapper';
 import { User } from '../../user/models/user.model';
 import {
   ShiftFillFilter,
+  ShiftInstanceSortField,
   ShiftInviteStatus,
   ShiftSortField,
   ShiftVisibility,
@@ -44,8 +45,14 @@ export class ShiftQueryResolver {
 
   @AllowAnonymous()
   @Query(() => Shift)
-  async shift(@Args('id') id: string): Promise<Shift> {
-    const shift = await this.shiftService.findById(id);
+  async shift(
+    @Args('id') id: string,
+    @Session() session: UserSession,
+  ): Promise<Shift> {
+    const shift = await this.shiftService.findVisibleById(
+      id,
+      session?.user?.id ?? null,
+    );
     return this.shiftMapper.toModelOrThrow(shift);
   }
 
@@ -66,9 +73,12 @@ export class ShiftQueryResolver {
   @Query(() => [ShiftInstance])
   async publicShiftInstances(
     @Args('shiftId', { type: () => ID }) shiftId: string,
+    @Session() session: UserSession,
   ): Promise<ShiftInstance[]> {
-    const instances =
-      await this.shiftService.findPublicInstancesByShiftId(shiftId);
+    const instances = await this.shiftService.findPublicInstancesByShiftId(
+      shiftId,
+      session?.user?.id ?? null,
+    );
     return this.shiftInstanceMapper.toArray(instances);
   }
 
@@ -76,8 +86,12 @@ export class ShiftQueryResolver {
   @Query(() => ShiftInstance)
   async publicShiftInstance(
     @Args('id', { type: () => ID }) id: string,
+    @Session() session: UserSession,
   ): Promise<ShiftInstance> {
-    const instance = await this.shiftService.findPublicInstance(id);
+    const instance = await this.shiftService.findPublicInstance(
+      id,
+      session?.user?.id ?? null,
+    );
     return this.shiftInstanceMapper.toModelOrThrow(instance);
   }
 
@@ -85,9 +99,12 @@ export class ShiftQueryResolver {
   @Query(() => [Shift])
   async publicShiftsByOrganizationUnit(
     @Args('organizationUnitId', { type: () => ID }) organizationUnitId: string,
+    @Session() session: UserSession,
   ): Promise<Shift[]> {
-    const shifts =
-      await this.shiftService.findIndividualShiftsByOrgUnit(organizationUnitId);
+    const shifts = await this.shiftService.findIndividualShiftsByOrgUnit(
+      organizationUnitId,
+      session?.user?.id ?? null,
+    );
     return this.shiftMapper.toArray(shifts);
   }
 
@@ -135,6 +152,51 @@ export class ShiftQueryResolver {
     return new ShiftPaginatedResponse({
       items: this.shiftMapper.toArray(shifts),
       total: total,
+      limit: pagination.limit,
+      offset: pagination.offset,
+    });
+  }
+
+  @Permissions(PERMISSIONS.SHIFT_VIEW)
+  @Query(() => ShiftInstancePaginatedResponse)
+  async shiftInstanceList(
+    @Args() pagination: PaginationInput,
+    @Args('sort', {
+      type: () => ShiftInstanceSortField,
+      defaultValue: ShiftInstanceSortField.DATE,
+    })
+    sort: ShiftInstanceSortField,
+    @Args('order', { type: () => SortOrder, defaultValue: SortOrder.ASC })
+    order: SortOrder,
+    @Args('search', { type: () => String, nullable: true })
+    search: string | null | undefined,
+    @Args('dateFrom', { type: () => Date, nullable: true })
+    dateFrom: Date | null | undefined,
+    @Args('dateTo', { type: () => Date, nullable: true })
+    dateTo: Date | null | undefined,
+    @Args('location', { type: () => String, nullable: true })
+    location: string | null | undefined,
+    @Args('visibility', { type: () => ShiftVisibility, nullable: true })
+    visibility: ShiftVisibility | null | undefined,
+    @Args('fill', { type: () => ShiftFillFilter, nullable: true })
+    fill: ShiftFillFilter | null | undefined,
+    @Context() context: AuthenticatedGraphQLContext,
+  ): Promise<ShiftInstancePaginatedResponse> {
+    const { instances, total } = await this.shiftService.findInstanceList(
+      context.organizationUnitId,
+      pagination,
+      sort,
+      order,
+      search ?? null,
+      dateFrom ?? null,
+      dateTo ?? null,
+      location ?? null,
+      visibility ?? null,
+      fill ?? null,
+    );
+    return new ShiftInstancePaginatedResponse({
+      items: this.shiftInstanceMapper.toArray(instances),
+      total,
       limit: pagination.limit,
       offset: pagination.offset,
     });
@@ -220,6 +282,8 @@ export class ShiftQueryResolver {
     @Args() pagination: DateRangePaginationInput,
     @Args('eventId', { type: () => ID, nullable: true })
     eventId: string | null | undefined,
+    @Args('shiftId', { type: () => ID, nullable: true })
+    shiftId: string | null | undefined,
     @Context() context: AuthenticatedGraphQLContext,
   ): Promise<ShiftInstance[]> {
     const instances = await this.shiftService.findInstancesForOrgUnitInRange(
@@ -227,6 +291,7 @@ export class ShiftQueryResolver {
       pagination.startsAfter,
       pagination.endsBefore,
       eventId,
+      shiftId,
     );
     return this.shiftInstanceMapper.toArray(instances);
   }

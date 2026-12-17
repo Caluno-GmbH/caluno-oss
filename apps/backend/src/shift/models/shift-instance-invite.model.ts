@@ -24,4 +24,10 @@ export class ShiftInstanceInvite {
 
   @Field(() => Date, { nullable: true })
   remindedAt?: Date | null;
+
+  @Field(() => Date, { nullable: true })
+  statusChangedAt?: Date | null;
+
+  @Field(() => Date, { nullable: true })
+  seatOfferedAt?: Date | null;
 }

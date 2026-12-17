@@ -5,9 +5,12 @@ import {
   type Locale,
 } from '@repo/data';
 import { resolveLocale } from '@/i18n/routing';
-import { GRAPHQL_API_URL } from './constants';
 import { handleServerDataClientError } from './data-client-errors';
 import { resolveSessionExpiredRedirect } from './data-error-redirect';
+import { SERVER_GRAPHQL_API_URL } from './server-api-url';
+
+/** Client config minus the logger, which the server wrapper supplies. */
+export type ServerDataClientConfig = Omit<DataClientConfig, 'logger'>;
 
 export interface GetDataClientOptions {
   orgUId?: string;
@@ -21,7 +24,7 @@ export interface GetDataClientOptions {
 }
 
 interface GetDataClientDependencies {
-  createDataClient: (config: DataClientConfig) => DataClient;
+  createDataClient: (config: ServerDataClientConfig) => DataClient;
   getLocale: () => Promise<string>;
   getHeaders: () => Promise<{ get(name: string): string | null }>;
   redirect: (options: { href: string; locale: Locale }) => never;
@@ -61,7 +64,7 @@ export function createGetDataClient({
     }
 
     return createDataClient({
-      url: GRAPHQL_API_URL,
+      url: SERVER_GRAPHQL_API_URL,
       headers: clientHeaders,
       onError: (error) => {
         // Fallback only — callers should guard auth before hitting protected GQL.

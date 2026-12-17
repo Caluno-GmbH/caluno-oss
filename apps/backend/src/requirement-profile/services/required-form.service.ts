@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNull } from 'drizzle-orm';
 import type { Database } from '../../database/database.module';
 import { DATABASE_CONNECTION } from '../../database/database-connection';
 import type { RequirementFormEntity } from '../../database/schema';
@@ -13,6 +13,31 @@ import { RequiredFormTargetRegistry } from '../targets';
 export type RequiredFormTarget = {
   targetType: RequiredFormTargetType;
   targetId: string;
+};
+
+/** Registration states in which a volunteer holds (or waits for) a spot. */
+const ACTIVE_SHIFT_REGISTRATION_STATUSES = [
+  ShiftInviteStatus.JOINED,
+  ShiftInviteStatus.WAITLIST_JOINED,
+  ShiftInviteStatus.AWAITING_ADMIN_APPROVAL,
+];
+
+const ACTIVE_EVENT_REGISTRATION_STATUSES = [
+  EventInviteStatus.JOINED,
+  EventInviteStatus.WAITLIST_JOINED,
+  EventInviteStatus.AWAITING_ADMIN_APPROVAL,
+];
+
+export type OutstandingRequiredForm = {
+  form: RequirementFormEntity;
+  order: number;
+  /** Where the form is attached; the submission is sent to this target. */
+  targetType: RequiredFormTargetType;
+  targetId: string;
+  organizationId: string;
+  organizationName: string;
+  organizationUnitId: string;
+  organizationUnitName: string;
 };
 
 export type RequiredFormStatus = {
@@ -146,6 +171,376 @@ export class RequiredFormService {
     }
 
     return [...byForm.values()];
+  }
+
+  /**
+   * Forms the user still has to submit: those attached to their org units
+   * plus those attached to events, shifts and shift instances they are
+   * registered for (joined, waitlisted or awaiting approval). Submissions are stored per org
+   * unit, so a form is listed once per org unit; org-unit attachments win over
+   * shift ones.
+   */
+  async findOutstandingRequiredFormsForUser(
+    userId: string,
+  ): Promise<OutstandingRequiredForm[]> {
+    const [orgUnitRows, eventRows, shiftRows, shiftInstanceRows] =
+      await Promise.all([
+        this.findOutstandingOrgUnitRows(userId),
+        this.findOutstandingEventRows(userId),
+        this.findOutstandingShiftRows(userId),
+        this.findOutstandingShiftInstanceRows(userId),
+      ]);
+
+    const seen = new Set<string>();
+    return [
+      ...orgUnitRows,
+      ...eventRows,
+      ...shiftRows,
+      ...shiftInstanceRows,
+    ].filter((row) => {
+      const key = `${row.organizationUnitId}:${row.form.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  private async findOutstandingOrgUnitRows(
+    userId: string,
+  ): Promise<OutstandingRequiredForm[]> {
+    const rows = await this.db
+      .select({
+        form: schema.requirementForms,
+        order: schema.organizationUnitRequiredForms.order,
+        organizationId: schema.organizations.id,
+        organizationName: schema.organizations.name,
+        organizationUnitId: schema.organizationUnits.id,
+        organizationUnitName: schema.organizationUnits.name,
+      })
+      .from(schema.memberships)
+      .innerJoin(
+        schema.organizationUnits,
+        and(
+          eq(
+            schema.organizationUnits.id,
+            schema.memberships.organizationUnitId,
+          ),
+          isNull(schema.organizationUnits.deletedAt),
+        ),
+      )
+      .innerJoin(
+        schema.organizations,
+        and(
+          eq(schema.organizations.id, schema.organizationUnits.organizationId),
+          isNull(schema.organizations.deletedAt),
+        ),
+      )
+      .innerJoin(
+        schema.organizationUnitRequiredForms,
+        eq(
+          schema.organizationUnitRequiredForms.organizationUnitId,
+          schema.organizationUnits.id,
+        ),
+      )
+      .innerJoin(
+        schema.requirementForms,
+        eq(
+          schema.requirementForms.id,
+          schema.organizationUnitRequiredForms.formId,
+        ),
+      )
+      .leftJoin(
+        schema.formSubmissions,
+        and(
+          eq(schema.formSubmissions.userId, schema.memberships.userId),
+          eq(
+            schema.formSubmissions.formId,
+            schema.organizationUnitRequiredForms.formId,
+          ),
+          eq(
+            schema.formSubmissions.organizationUnitId,
+            schema.organizationUnits.id,
+          ),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.memberships.userId, userId),
+          isNull(schema.formSubmissions.id),
+        ),
+      )
+      .orderBy(
+        asc(schema.organizationUnits.name),
+        asc(schema.organizationUnits.id),
+        asc(schema.organizationUnitRequiredForms.order),
+        asc(schema.requirementForms.name),
+      );
+
+    return rows.map((row) => ({
+      ...row,
+      targetType: RequiredFormTargetType.ORGANIZATION_UNIT,
+      targetId: row.organizationUnitId,
+    }));
+  }
+
+  private async findOutstandingEventRows(
+    userId: string,
+  ): Promise<OutstandingRequiredForm[]> {
+    const rows = await this.db
+      .select({
+        form: schema.requirementForms,
+        order: schema.eventRequiredForms.order,
+        eventId: schema.events.id,
+        organizationId: schema.organizations.id,
+        organizationName: schema.organizations.name,
+        organizationUnitId: schema.organizationUnits.id,
+        organizationUnitName: schema.organizationUnits.name,
+      })
+      .from(schema.eventInvites)
+      .innerJoin(
+        schema.events,
+        and(
+          eq(schema.events.id, schema.eventInvites.eventId),
+          eq(schema.events.isDeleted, false),
+          gt(schema.events.endsAt, new Date()),
+        ),
+      )
+      .innerJoin(
+        schema.eventRequiredForms,
+        eq(schema.eventRequiredForms.eventId, schema.events.id),
+      )
+      .innerJoin(
+        schema.requirementForms,
+        eq(schema.requirementForms.id, schema.eventRequiredForms.formId),
+      )
+      .innerJoin(
+        schema.organizationUnits,
+        and(
+          eq(schema.organizationUnits.id, schema.events.organizationUnitId),
+          isNull(schema.organizationUnits.deletedAt),
+        ),
+      )
+      .innerJoin(
+        schema.organizations,
+        and(
+          eq(schema.organizations.id, schema.organizationUnits.organizationId),
+          isNull(schema.organizations.deletedAt),
+        ),
+      )
+      .leftJoin(
+        schema.formSubmissions,
+        and(
+          eq(schema.formSubmissions.userId, schema.eventInvites.userId),
+          eq(schema.formSubmissions.formId, schema.eventRequiredForms.formId),
+          eq(
+            schema.formSubmissions.organizationUnitId,
+            schema.organizationUnits.id,
+          ),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.eventInvites.userId, userId),
+          inArray(
+            schema.eventInvites.status,
+            ACTIVE_EVENT_REGISTRATION_STATUSES,
+          ),
+          isNull(schema.formSubmissions.id),
+        ),
+      )
+      .orderBy(
+        asc(schema.organizationUnits.name),
+        asc(schema.organizationUnits.id),
+        asc(schema.eventRequiredForms.order),
+        asc(schema.requirementForms.name),
+      );
+
+    return rows.map(({ eventId, ...row }) => ({
+      ...row,
+      targetType: RequiredFormTargetType.EVENT,
+      targetId: eventId,
+    }));
+  }
+
+  private async findOutstandingShiftRows(
+    userId: string,
+  ): Promise<OutstandingRequiredForm[]> {
+    const rows = await this.db
+      .select({
+        form: schema.requirementForms,
+        order: schema.shiftRequiredForms.order,
+        shiftId: schema.shifts.id,
+        organizationId: schema.organizations.id,
+        organizationName: schema.organizations.name,
+        organizationUnitId: schema.organizationUnits.id,
+        organizationUnitName: schema.organizationUnits.name,
+      })
+      .from(schema.shiftInstanceInvites)
+      .innerJoin(
+        schema.shiftInstances,
+        and(
+          eq(schema.shiftInstances.id, schema.shiftInstanceInvites.instanceId),
+          eq(schema.shiftInstances.isCancelled, false),
+          gt(schema.shiftInstances.actualEndsAt, new Date()),
+        ),
+      )
+      .innerJoin(
+        schema.shifts,
+        and(
+          eq(schema.shifts.id, schema.shiftInstances.masterId),
+          eq(schema.shifts.isDeleted, false),
+        ),
+      )
+      .innerJoin(
+        schema.shiftRequiredForms,
+        eq(schema.shiftRequiredForms.shiftId, schema.shifts.id),
+      )
+      .innerJoin(
+        schema.requirementForms,
+        eq(schema.requirementForms.id, schema.shiftRequiredForms.formId),
+      )
+      .innerJoin(
+        schema.organizationUnits,
+        and(
+          eq(schema.organizationUnits.id, schema.shifts.organizationUnitId),
+          isNull(schema.organizationUnits.deletedAt),
+        ),
+      )
+      .innerJoin(
+        schema.organizations,
+        and(
+          eq(schema.organizations.id, schema.organizationUnits.organizationId),
+          isNull(schema.organizations.deletedAt),
+        ),
+      )
+      .leftJoin(
+        schema.formSubmissions,
+        and(
+          eq(schema.formSubmissions.userId, schema.shiftInstanceInvites.userId),
+          eq(schema.formSubmissions.formId, schema.shiftRequiredForms.formId),
+          eq(
+            schema.formSubmissions.organizationUnitId,
+            schema.organizationUnits.id,
+          ),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.shiftInstanceInvites.userId, userId),
+          inArray(
+            schema.shiftInstanceInvites.status,
+            ACTIVE_SHIFT_REGISTRATION_STATUSES,
+          ),
+          isNull(schema.formSubmissions.id),
+        ),
+      )
+      .orderBy(
+        asc(schema.organizationUnits.name),
+        asc(schema.organizationUnits.id),
+        asc(schema.shiftRequiredForms.order),
+        asc(schema.requirementForms.name),
+      );
+
+    return rows.map(({ shiftId, ...row }) => ({
+      ...row,
+      targetType: RequiredFormTargetType.SHIFT,
+      targetId: shiftId,
+    }));
+  }
+
+  private async findOutstandingShiftInstanceRows(
+    userId: string,
+  ): Promise<OutstandingRequiredForm[]> {
+    const rows = await this.db
+      .select({
+        form: schema.requirementForms,
+        order: schema.shiftInstanceRequiredForms.order,
+        shiftInstanceId: schema.shiftInstances.id,
+        organizationId: schema.organizations.id,
+        organizationName: schema.organizations.name,
+        organizationUnitId: schema.organizationUnits.id,
+        organizationUnitName: schema.organizationUnits.name,
+      })
+      .from(schema.shiftInstanceInvites)
+      .innerJoin(
+        schema.shiftInstances,
+        and(
+          eq(schema.shiftInstances.id, schema.shiftInstanceInvites.instanceId),
+          eq(schema.shiftInstances.isCancelled, false),
+          gt(schema.shiftInstances.actualEndsAt, new Date()),
+        ),
+      )
+      .innerJoin(
+        schema.shifts,
+        and(
+          eq(schema.shifts.id, schema.shiftInstances.masterId),
+          eq(schema.shifts.isDeleted, false),
+        ),
+      )
+      .innerJoin(
+        schema.shiftInstanceRequiredForms,
+        eq(
+          schema.shiftInstanceRequiredForms.shiftInstanceId,
+          schema.shiftInstances.id,
+        ),
+      )
+      .innerJoin(
+        schema.requirementForms,
+        eq(
+          schema.requirementForms.id,
+          schema.shiftInstanceRequiredForms.formId,
+        ),
+      )
+      .innerJoin(
+        schema.organizationUnits,
+        and(
+          eq(schema.organizationUnits.id, schema.shifts.organizationUnitId),
+          isNull(schema.organizationUnits.deletedAt),
+        ),
+      )
+      .innerJoin(
+        schema.organizations,
+        and(
+          eq(schema.organizations.id, schema.organizationUnits.organizationId),
+          isNull(schema.organizations.deletedAt),
+        ),
+      )
+      .leftJoin(
+        schema.formSubmissions,
+        and(
+          eq(schema.formSubmissions.userId, schema.shiftInstanceInvites.userId),
+          eq(
+            schema.formSubmissions.formId,
+            schema.shiftInstanceRequiredForms.formId,
+          ),
+          eq(
+            schema.formSubmissions.organizationUnitId,
+            schema.organizationUnits.id,
+          ),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.shiftInstanceInvites.userId, userId),
+          inArray(
+            schema.shiftInstanceInvites.status,
+            ACTIVE_SHIFT_REGISTRATION_STATUSES,
+          ),
+          isNull(schema.formSubmissions.id),
+        ),
+      )
+      .orderBy(
+        asc(schema.organizationUnits.name),
+        asc(schema.organizationUnits.id),
+        asc(schema.shiftInstanceRequiredForms.order),
+        asc(schema.requirementForms.name),
+      );
+
+    return rows.map(({ shiftInstanceId, ...row }) => ({
+      ...row,
+      targetType: RequiredFormTargetType.SHIFT_INSTANCE,
+      targetId: shiftInstanceId,
+    }));
   }
 
   async countRequiredFormsByEventIds(

@@ -14,11 +14,6 @@ export class OrganizationRepository extends BaseRepository {
     return data.organization;
   }
 
-  async findBySlug(slug: string) {
-    const data = await this.sdk.GetOrganizationBySlug({ slug });
-    return data.organizationBySlug;
-  }
-
   async findRootUnit(organizationId: string) {
     const data = await this.sdk.GetOrganizationRoot({ id: organizationId });
     return data.organization?.root ?? null;

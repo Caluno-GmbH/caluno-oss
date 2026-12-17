@@ -7,6 +7,7 @@ import {
   emailTheme,
   escapeHtml,
   heading,
+  infoBox,
   note,
   paragraph,
   renderEmail,
@@ -14,6 +15,8 @@ import {
 } from './shared';
 
 export interface EventRemovedTemplateData {
+  /** Set for recipients who had a seat; the email then carries a calendar cancellation. */
+  calendarCancellation?: boolean;
   organizationUnitName: string;
   eventTitle: string;
   eventLocation?: string | null;
@@ -81,12 +84,14 @@ export async function eventRemovedTemplate(
       padding: '0 0 16px',
     })}
     ${detailTable(buildDetailRows(data, context))}
+    ${data.calendarCancellation ? infoBox(t('calendarCancellation.title'), t('calendarCancellation.body')) : ''}
     ${divider('0 0 16px')}
     ${note(t('eventRemoved.note'))}
   `);
 
   return renderEmail({
     templateName: 'eventRemovedTemplate',
+    t,
     subject: t('eventRemoved.subject', {
       eventTitle: data.eventTitle,
       organizationName: data.organizationUnitName,

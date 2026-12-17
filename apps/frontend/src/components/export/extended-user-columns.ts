@@ -3,10 +3,7 @@ import type { ExportColumnOption } from './export-column-option';
 export const EXTENDED_USER_GROUP = 'extendedUserInfo';
 
 export type ExtendedUserFieldKey =
-  | 'dateOfBirth'
-  | 'gender'
-  | 'phone'
-  | 'address';
+  'dateOfBirth' | 'gender' | 'phone' | 'address';
 
 const EXTENDED_USER_FIELDS: Array<
   Omit<ExportColumnOption, 'label' | 'description'> & {

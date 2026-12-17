@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 // `*.e2e.ts` suffix keeps these specs out of the repo's `bun test` discovery.
 export default defineConfig({
+  reporter: [['list'], ['html', { open: 'never' }]],
   testDir: './tests',
   testMatch: '**/*.e2e.ts',
   timeout: 240_000,

@@ -1,0 +1,2 @@
+ALTER TABLE "organization_units" ADD COLUMN "check_in_time_tracking_enabled" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "organization_units" ADD CONSTRAINT "chk_organization_units_time_tracking_method" CHECK ("check_in_time_tracking_enabled" OR "planned_attendance_mode" <> 'OFF');

@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import {
   afterAll,
+  afterEach,
   beforeAll,
   describe,
   expect,
@@ -50,6 +51,7 @@ import {
 import {
   applyBunAuthMocks,
   getAuthMockUserId,
+  setAuthMockAnonymous,
   setAuthMockUserId,
 } from './helpers/auth-mocks';
 import {
@@ -304,6 +306,7 @@ describe('ShiftService.findInstancesForOrgUnitInRange', () => {
 
   it('invites members to all non-cancelled instances of a shift', async () => {
     const user = await createUser(db);
+    await addMembership(db, user.id, organizationUnitId);
     const { id: shiftId } = await createShift(db, {
       organizationUnitId,
       visibility: ShiftVisibility.INVITED_MEMBERS,
@@ -388,6 +391,7 @@ describe('ShiftService.findInstancesForOrgUnitInRange', () => {
       lastname: 'Past Future Invite User',
       email: `shift-past-future-invite-${crypto.randomUUID()}@example.com`,
     });
+    await addMembership(db, userId, organizationUnitId);
 
     const createShiftData = await graphqlRequestRequiringData<{
       createShift: { id: string };
@@ -504,6 +508,7 @@ describe('ShiftService.findInstancesForOrgUnitInRange', () => {
       lastname: 'Remove Future User',
       email: `shift-remove-future-${crypto.randomUUID()}@example.com`,
     });
+    await addMembership(db, userId, organizationUnitId);
 
     const createShiftData = await graphqlRequestRequiringData<{
       createShift: { id: string };
@@ -1425,7 +1430,6 @@ describe('Volunteer home fields and check-in', () => {
           input: {
             title: 'Test Event',
             location: null,
-            logoFileId: null,
             coverFileId: null,
             startsAt: '2026-06-18T08:00:00.000Z',
             endsAt: '2026-06-18T10:00:00.000Z',
@@ -4302,6 +4306,8 @@ describe('ShiftInstance.invites (VOLI-842)', () => {
   it('cancelling an ACCEPTED invite-only instance frees the spot and allows re-accept', async () => {
     const volunteer = await createUser(db);
     const other = await createUser(db);
+    await addMembership(db, volunteer.id, organizationUnitId);
+    await addMembership(db, other.id, organizationUnitId);
     const { id: shiftId } = await createShift(db, {
       organizationUnitId,
       visibility: ShiftVisibility.INVITED_MEMBERS,
@@ -6242,5 +6248,818 @@ describe('ShiftInstance.timeEntries (VOLI-1360)', () => {
         ShiftInstanceFieldResolver.prototype.timeEntries,
       ),
     ).toEqual([PERMISSIONS.SHIFT_VIEW]);
+  });
+});
+
+describe('Past shift instances via invite link (VOLI-1647)', () => {
+  let app: INestApplication;
+  let db: Database;
+  let organizationUnitId: string;
+  let shiftService: ShiftService;
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  beforeAll(async () => {
+    const context = await getGraphqlTestContext();
+    app = context.app;
+    db = context.db;
+    organizationUnitId = context.organizationUnitId;
+    shiftService = app.get(ShiftService);
+  });
+
+  const createPastInstance = async () => {
+    const { id: shiftId } = await createShift(db, { organizationUnitId });
+    const instance = await createShiftInstance(db, shiftId, {
+      actualStartsAt: new Date(Date.now() - 3 * DAY_MS),
+      actualEndsAt: new Date(Date.now() - 3 * DAY_MS + 2 * 60 * 60 * 1000),
+    });
+    return { shiftId, instance };
+  };
+
+  it('returns a past instance from publicShiftInstance', async () => {
+    const { instance } = await createPastInstance();
+
+    const found = await shiftService.findPublicInstance(instance.id, null);
+
+    expect(found.id).toBe(instance.id);
+  });
+
+  it('still hides a cancelled past instance from publicShiftInstance', async () => {
+    const { instance } = await createPastInstance();
+    await db
+      .update(schema.shiftInstances)
+      .set({ isCancelled: true })
+      .where(eq(schema.shiftInstances.id, instance.id));
+
+    await expect(
+      shiftService.findPublicInstance(instance.id, null),
+    ).rejects.toBeInstanceOf(NotFoundGraphQLError);
+  });
+
+  it('rejects joinShiftInstance for a past instance without writing an invite', async () => {
+    const { instance } = await createPastInstance();
+    const user = await createUser(db);
+    await addMembership(db, user.id, organizationUnitId);
+
+    await expect(
+      shiftService.joinShiftInstance(user.id, instance.id),
+    ).rejects.toBeInstanceOf(ConflictGraphQLError);
+
+    const invite = await db.query.shiftInstanceInvites.findFirst({
+      where: { instanceId: instance.id, userId: user.id },
+    });
+    expect(invite).toBeUndefined();
+  });
+
+  it('rejects requestJoinShiftInstance for a past instance without a membership request', async () => {
+    const { instance } = await createPastInstance();
+    const user = await createUser(db);
+
+    await expect(
+      shiftService.requestJoinShiftInstance(user.id, instance.id),
+    ).rejects.toBeInstanceOf(ConflictGraphQLError);
+
+    const request = await db.query.membershipRequests.findFirst({
+      where: { userId: user.id },
+    });
+    expect(request).toBeUndefined();
+  });
+
+  it('hides a past instance of a deleted shift from publicShiftInstance', async () => {
+    const { shiftId, instance } = await createPastInstance();
+    await db
+      .update(schema.shifts)
+      .set({ isDeleted: true })
+      .where(eq(schema.shifts.id, shiftId));
+
+    await expect(
+      shiftService.findPublicInstance(instance.id, null),
+    ).rejects.toBeInstanceOf(NotFoundGraphQLError);
+  });
+
+  it('still lets a member join an upcoming instance', async () => {
+    const { id: shiftId } = await createShift(db, { organizationUnitId });
+    const instance = await createShiftInstance(db, shiftId, {
+      actualStartsAt: new Date(Date.now() + 3 * DAY_MS),
+      actualEndsAt: new Date(Date.now() + 3 * DAY_MS + 2 * 60 * 60 * 1000),
+    });
+    const user = await createUser(db);
+    await addMembership(db, user.id, organizationUnitId);
+
+    await shiftService.joinShiftInstance(user.id, instance.id);
+
+    const invite = await db.query.shiftInstanceInvites.findFirst({
+      where: { instanceId: instance.id, userId: user.id },
+    });
+    expect(invite?.status).toBe(ShiftInviteStatus.JOINED);
+  });
+});
+
+describe('Anonymous shift reads respect visibility and deletion', () => {
+  let app: INestApplication;
+  let db: Database;
+  let organizationUnitId: string;
+  let shiftService: ShiftService;
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  beforeAll(async () => {
+    const context = await getGraphqlTestContext();
+    app = context.app;
+    db = context.db;
+    organizationUnitId = context.organizationUnitId;
+    shiftService = app.get(ShiftService);
+  });
+
+  const createUpcomingShift = async (visibility: ShiftVisibility) => {
+    const shift = await createShift(db, { organizationUnitId, visibility });
+    const instance = await createShiftInstance(db, shift.id, {
+      actualStartsAt: new Date(Date.now() + 3 * DAY_MS),
+      actualEndsAt: new Date(Date.now() + 3 * DAY_MS + 2 * 60 * 60 * 1000),
+    });
+    return { shift, instance };
+  };
+
+  it('hides a members-only shift from anonymous callers on every public path', async () => {
+    const { shift, instance } = await createUpcomingShift(
+      ShiftVisibility.INVITED_MEMBERS,
+    );
+
+    await expect(
+      shiftService.findVisibleById(shift.id, null),
+    ).rejects.toBeInstanceOf(NotFoundGraphQLError);
+    await expect(
+      shiftService.findPublicInstance(instance.id, null),
+    ).rejects.toBeInstanceOf(NotFoundGraphQLError);
+    expect(
+      await shiftService.findPublicInstancesByShiftId(shift.id, null),
+    ).toEqual([]);
+    const listed = await shiftService.findIndividualShiftsByOrgUnit(
+      organizationUnitId,
+      null,
+    );
+    expect(listed.map((row) => row.id)).not.toContain(shift.id);
+  });
+
+  it('hides a members-only shift from a signed-in non-member', async () => {
+    const { shift, instance } = await createUpcomingShift(
+      ShiftVisibility.INVITED_MEMBERS,
+    );
+    const outsider = await createUser(db);
+
+    await expect(
+      shiftService.findVisibleById(shift.id, outsider.id),
+    ).rejects.toBeInstanceOf(NotFoundGraphQLError);
+    await expect(
+      shiftService.findPublicInstance(instance.id, outsider.id),
+    ).rejects.toBeInstanceOf(NotFoundGraphQLError);
+  });
+
+  it('still returns a members-only shift to a member of the unit', async () => {
+    const { shift, instance } = await createUpcomingShift(
+      ShiftVisibility.INVITED_MEMBERS,
+    );
+    const member = await createUser(db);
+    await addMembership(db, member.id, organizationUnitId);
+
+    expect((await shiftService.findVisibleById(shift.id, member.id)).id).toBe(
+      shift.id,
+    );
+    expect(
+      (await shiftService.findPublicInstance(instance.id, member.id)).id,
+    ).toBe(instance.id);
+    const instances = await shiftService.findPublicInstancesByShiftId(
+      shift.id,
+      member.id,
+    );
+    expect(instances.map((row) => row.id)).toContain(instance.id);
+    const listed = await shiftService.findIndividualShiftsByOrgUnit(
+      organizationUnitId,
+      member.id,
+    );
+    expect(listed.map((row) => row.id)).toContain(shift.id);
+  });
+
+  it('still returns an open shift to anonymous callers', async () => {
+    const { shift, instance } = await createUpcomingShift(
+      ShiftVisibility.ALL_MEMBERS,
+    );
+
+    expect((await shiftService.findVisibleById(shift.id, null)).id).toBe(
+      shift.id,
+    );
+    const instances = await shiftService.findPublicInstancesByShiftId(
+      shift.id,
+      null,
+    );
+    expect(instances.map((row) => row.id)).toContain(instance.id);
+  });
+
+  it('does not return members-only instances through the Shift.instances batch', async () => {
+    const { shift, instance } = await createUpcomingShift(
+      ShiftVisibility.INVITED_MEMBERS,
+    );
+    const member = await createUser(db);
+    await addMembership(db, member.id, organizationUnitId);
+
+    expect(
+      await shiftService.findPublicInstancesByShiftIds([shift.id], null),
+    ).toEqual([]);
+    expect(
+      (
+        await shiftService.findPublicInstancesByShiftIds([shift.id], member.id)
+      ).map((row) => row.id),
+    ).toContain(instance.id);
+  });
+
+  it('does not return instances of a deleted shift', async () => {
+    const { shift } = await createUpcomingShift(ShiftVisibility.ALL_MEMBERS);
+    await db
+      .update(schema.shifts)
+      .set({ isDeleted: true })
+      .where(eq(schema.shifts.id, shift.id));
+
+    expect(
+      await shiftService.findPublicInstancesByShiftId(shift.id, null),
+    ).toEqual([]);
+    expect(
+      await shiftService.findPublicInstancesByShiftIds([shift.id], null),
+    ).toEqual([]);
+  });
+});
+
+describe('Public shift queries (VOLI-1668)', () => {
+  let app: INestApplication;
+  let db: Database;
+  let organizationUnitId: string;
+  let testUserId: string;
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  beforeAll(async () => {
+    const context = await getGraphqlTestContext();
+    app = context.app;
+    db = context.db;
+    testUserId = context.testUserId;
+    const { organization, type } = await createOrganizationWithType(
+      db,
+      `Public Shift Queries Org ${crypto.randomUUID()}`,
+    );
+    const unit = await createUnit(db, {
+      organizationId: organization.id,
+      typeId: type.id,
+      name: `Public Shift Queries Unit ${crypto.randomUUID()}`,
+    });
+    organizationUnitId = unit.id;
+  });
+
+  afterEach(() => {
+    setAuthMockUserId(testUserId);
+  });
+
+  const createUpcomingShift = async (visibility: ShiftVisibility) => {
+    const shift = await createShift(db, { organizationUnitId, visibility });
+    const instance = await createShiftInstance(db, shift.id, {
+      actualStartsAt: new Date(Date.now() + 3 * DAY_MS),
+      actualEndsAt: new Date(Date.now() + 3 * DAY_MS + 2 * 60 * 60 * 1000),
+    });
+    return { shift, instance };
+  };
+
+  const shiftQuery = (id: string) =>
+    graphqlRequest<{
+      shift: { id: string; instances: Array<{ id: string }> };
+    }>(app, {
+      query: `query Shift($id: String!) {
+        shift(id: $id) { id instances { id } }
+      }`,
+      variables: { id },
+    });
+
+  const instanceQuery = (id: string) =>
+    graphqlRequest<{ publicShiftInstance: { id: string } }>(app, {
+      query: `query Instance($id: ID!) { publicShiftInstance(id: $id) { id } }`,
+      variables: { id },
+    });
+
+  const instancesQuery = (shiftId: string) =>
+    graphqlRequest<{ publicShiftInstances: Array<{ id: string }> }>(app, {
+      query: `query Instances($shiftId: ID!) {
+        publicShiftInstances(shiftId: $shiftId) { id }
+      }`,
+      variables: { shiftId },
+    });
+
+  const shiftsByUnitQuery = (unitId: string) =>
+    graphqlRequest<{
+      publicShiftsByOrganizationUnit: Array<{ id: string }>;
+    }>(app, {
+      query: `query Shifts($organizationUnitId: ID!) {
+        publicShiftsByOrganizationUnit(organizationUnitId: $organizationUnitId) { id }
+      }`,
+      variables: { organizationUnitId: unitId },
+    });
+
+  const expectHidden = async (shiftId: string, instanceId: string) => {
+    const shift = await shiftQuery(shiftId);
+    expect(shift.errors?.[0]?.message ?? '').toContain('not found');
+
+    const instance = await instanceQuery(instanceId);
+    expect(instance.errors?.[0]?.message ?? '').toContain('not found');
+
+    const instances = await instancesQuery(shiftId);
+    expect(instances.errors).toBeUndefined();
+    expect(instances.data?.publicShiftInstances).toEqual([]);
+
+    const shifts = await shiftsByUnitQuery(organizationUnitId);
+    expect(shifts.errors).toBeUndefined();
+    expect(
+      (shifts.data?.publicShiftsByOrganizationUnit ?? []).map(
+        (row: { id: string }) => row.id,
+      ),
+    ).not.toContain(shiftId);
+  };
+
+  it('hides a members-only shift from anonymous callers on every public query', async () => {
+    const { shift, instance } = await createUpcomingShift(
+      ShiftVisibility.INVITED_MEMBERS,
+    );
+
+    setAuthMockAnonymous(true);
+    await expectHidden(shift.id, instance.id);
+  });
+
+  it('hides a members-only shift from a signed-in non-member', async () => {
+    const { shift, instance } = await createUpcomingShift(
+      ShiftVisibility.INVITED_MEMBERS,
+    );
+    const outsider = await createUser(db);
+
+    setAuthMockUserId(outsider.id);
+    await expectHidden(shift.id, instance.id);
+  });
+
+  it('does not let an invite alone grant read access to a members-only shift', async () => {
+    const { shift, instance } = await createUpcomingShift(
+      ShiftVisibility.INVITED_MEMBERS,
+    );
+    const invitedNonMember = await createUser(db);
+    await db.insert(schema.shiftInstanceInvites).values({
+      instanceId: instance.id,
+      userId: invitedNonMember.id,
+      status: ShiftInviteStatus.ADMIN_INVITED,
+    });
+
+    setAuthMockUserId(invitedNonMember.id);
+    await expectHidden(shift.id, instance.id);
+  });
+
+  it('returns a members-only shift to a member of the unit or an ancestor', async () => {
+    const { shift, instance } = await createUpcomingShift(
+      ShiftVisibility.INVITED_MEMBERS,
+    );
+    const member = await createUser(db);
+    await addMembership(db, member.id, organizationUnitId);
+
+    setAuthMockUserId(member.id);
+
+    const shiftResult = await shiftQuery(shift.id);
+    expect(shiftResult.errors).toBeUndefined();
+    expect(shiftResult.data?.shift.id).toBe(shift.id);
+    expect(shiftResult.data?.shift.instances.map((row) => row.id)).toContain(
+      instance.id,
+    );
+
+    const instanceResult = await instanceQuery(instance.id);
+    expect(instanceResult.errors).toBeUndefined();
+    expect(instanceResult.data?.publicShiftInstance.id).toBe(instance.id);
+
+    const instances = await instancesQuery(shift.id);
+    expect(
+      (instances.data?.publicShiftInstances ?? []).map(
+        (row: { id: string }) => row.id,
+      ),
+    ).toContain(instance.id);
+
+    const shifts = await shiftsByUnitQuery(organizationUnitId);
+    expect(
+      (shifts.data?.publicShiftsByOrganizationUnit ?? []).map(
+        (row: { id: string }) => row.id,
+      ),
+    ).toContain(shift.id);
+  });
+
+  it('still returns an open shift to anonymous callers', async () => {
+    const { shift, instance } = await createUpcomingShift(
+      ShiftVisibility.ALL_MEMBERS,
+    );
+
+    setAuthMockAnonymous(true);
+
+    const shiftResult = await shiftQuery(shift.id);
+    expect(shiftResult.errors).toBeUndefined();
+    expect(shiftResult.data?.shift.id).toBe(shift.id);
+    expect(shiftResult.data?.shift.instances.map((row) => row.id)).toContain(
+      instance.id,
+    );
+
+    const instances = await instancesQuery(shift.id);
+    expect(
+      (instances.data?.publicShiftInstances ?? []).map(
+        (row: { id: string }) => row.id,
+      ),
+    ).toContain(instance.id);
+  });
+
+  it('hides shifts of a soft-deleted unit on every public query', async () => {
+    const { organization, type } = await createOrganizationWithType(
+      db,
+      `Deleted Unit Org ${crypto.randomUUID()}`,
+    );
+    const deletedUnit = await createUnit(db, {
+      organizationId: organization.id,
+      typeId: type.id,
+      name: `Deleted Unit ${crypto.randomUUID()}`,
+      deletedAt: new Date(),
+    });
+    const shift = await createShift(db, {
+      organizationUnitId: deletedUnit.id,
+      visibility: ShiftVisibility.ALL_MEMBERS,
+    });
+    const instance = await createShiftInstance(db, shift.id, {
+      actualStartsAt: new Date(Date.now() + 3 * DAY_MS),
+      actualEndsAt: new Date(Date.now() + 3 * DAY_MS + 2 * 60 * 60 * 1000),
+    });
+
+    setAuthMockAnonymous(true);
+
+    const shiftResult = await shiftQuery(shift.id);
+    expect(shiftResult.errors?.[0]?.message ?? '').toContain('not found');
+
+    const instanceResult = await instanceQuery(instance.id);
+    expect(instanceResult.errors?.[0]?.message ?? '').toContain('not found');
+
+    const instances = await instancesQuery(shift.id);
+    expect(instances.data?.publicShiftInstances).toEqual([]);
+
+    const shifts = await shiftsByUnitQuery(deletedUnit.id);
+    expect(shifts.data?.publicShiftsByOrganizationUnit).toEqual([]);
+  });
+});
+
+describe('PublicOrganizationUnit.openShiftsCount (VOLI-1668)', () => {
+  let app: INestApplication;
+  let db: Database;
+  let organizationUnitId: string;
+  let testUserId: string;
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  beforeAll(async () => {
+    const context = await getGraphqlTestContext();
+    app = context.app;
+    db = context.db;
+    testUserId = context.testUserId;
+    const { organization, type } = await createOrganizationWithType(
+      db,
+      `Open Shifts Count Org ${crypto.randomUUID()}`,
+    );
+    const unit = await createUnit(db, {
+      organizationId: organization.id,
+      typeId: type.id,
+      name: `Open Shifts Count Unit ${crypto.randomUUID()}`,
+    });
+    organizationUnitId = unit.id;
+
+    for (const visibility of [
+      ShiftVisibility.ALL_MEMBERS,
+      ShiftVisibility.INVITED_MEMBERS,
+    ]) {
+      const shift = await createShift(db, { organizationUnitId, visibility });
+      await createShiftInstance(db, shift.id, {
+        actualStartsAt: new Date(Date.now() + 3 * DAY_MS),
+        actualEndsAt: new Date(Date.now() + 3 * DAY_MS + 2 * 60 * 60 * 1000),
+      });
+    }
+  });
+
+  afterEach(() => {
+    setAuthMockUserId(testUserId);
+  });
+
+  const countOpenShifts = async () => {
+    const result = await graphqlRequestRequiringData<{
+      publicOrganizationUnit: { openShiftsCount: number };
+    }>(
+      app,
+      {
+        query: `query Count($id: ID!) {
+          publicOrganizationUnit(id: $id) { openShiftsCount }
+        }`,
+        variables: { id: organizationUnitId },
+      },
+      'publicOrganizationUnit',
+    );
+    return result.publicOrganizationUnit.openShiftsCount;
+  };
+
+  it('counts only open shifts for anonymous and non-member viewers', async () => {
+    setAuthMockAnonymous(true);
+    expect(await countOpenShifts()).toBe(1);
+
+    const outsider = await createUser(db);
+    setAuthMockUserId(outsider.id);
+    expect(await countOpenShifts()).toBe(1);
+  });
+
+  it('counts members-only shifts for a member of the unit', async () => {
+    const member = await createUser(db);
+    await addMembership(db, member.id, organizationUnitId);
+    setAuthMockUserId(member.id);
+
+    expect(await countOpenShifts()).toBe(2);
+  });
+});
+
+describe('ShiftService series edits — Berlin calendar day on a UTC host', () => {
+  // The app's calendar day is Europe/Berlin, but the server runs in UTC.
+  // Shifts starting 00:00–02:00 Berlin time fall on the *previous* UTC day, so
+  // any "day" logic done with host-local getters/setters is off by a day.
+  let app: INestApplication;
+  let db: Database;
+  let organizationUnitId: string;
+  let shiftService: ShiftService;
+  let originalTz: string | undefined;
+
+  // January, two years out: always future, always winter time (CET, UTC+1).
+  const year = new Date().getUTCFullYear() + 2;
+
+  beforeAll(async () => {
+    originalTz = process.env.TZ;
+    process.env.TZ = 'UTC';
+    const context = await getGraphqlTestContext();
+    app = context.app;
+    db = context.db;
+    organizationUnitId = context.organizationUnitId;
+    shiftService = app.get(ShiftService);
+  });
+
+  afterAll(() => {
+    if (originalTz === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = originalTz;
+    }
+  });
+
+  it('accepts an edit on the same Berlin day even when the UTC date differs', async () => {
+    // 00:30 Berlin on Jan 16 == 23:30Z on Jan 15.
+    const startsAt = new Date(Date.UTC(year, 0, 15, 23, 30));
+    const endsAt = new Date(Date.UTC(year, 0, 16, 1, 30));
+    const shift = await createShift(db, {
+      organizationUnitId,
+      startsAt,
+      endsAt,
+      rrule: null,
+    });
+    const [instance] = await db.query.shiftInstances.findMany({
+      where: { masterId: shift.id },
+    });
+    if (!instance) throw new Error('expected an instance');
+
+    // Move to 09:00–10:00 Berlin on the same Berlin day (Jan 16).
+    await expect(
+      shiftService.updateShiftInstance(
+        instance.id,
+        {
+          title: shift.title,
+          startsAt: new Date(Date.UTC(year, 0, 16, 8, 0)),
+          endsAt: new Date(Date.UTC(year, 0, 16, 9, 0)),
+        },
+        organizationUnitId,
+      ),
+    ).resolves.toBeDefined();
+  });
+
+  it('still rejects an edit that moves to a different Berlin day', async () => {
+    const startsAt = new Date(Date.UTC(year, 0, 15, 23, 30));
+    const endsAt = new Date(Date.UTC(year, 0, 16, 1, 30));
+    const shift = await createShift(db, {
+      organizationUnitId,
+      startsAt,
+      endsAt,
+      rrule: null,
+    });
+    const [instance] = await db.query.shiftInstances.findMany({
+      where: { masterId: shift.id },
+    });
+    if (!instance) throw new Error('expected an instance');
+
+    await expect(
+      shiftService.updateShiftInstance(
+        instance.id,
+        {
+          title: shift.title,
+          startsAt: new Date(Date.UTC(year, 0, 17, 8, 0)),
+          endsAt: new Date(Date.UTC(year, 0, 17, 9, 0)),
+        },
+        organizationUnitId,
+      ),
+    ).rejects.toThrow(/shift_instance_date_mismatch/);
+  });
+
+  it('"this and all future" delete leaves the previous Berlin day untouched', async () => {
+    // Anchor: 00:30 Berlin on Jan 16 (23:30Z Jan 15).
+    const startsAt = new Date(Date.UTC(year, 0, 15, 23, 30));
+    const endsAt = new Date(Date.UTC(year, 0, 16, 1, 30));
+    const shift = await createShift(db, {
+      organizationUnitId,
+      startsAt,
+      endsAt,
+      rrule: null,
+    });
+    const [anchor] = await db.query.shiftInstances.findMany({
+      where: { masterId: shift.id },
+    });
+    if (!anchor) throw new Error('expected an instance');
+
+    // 13:00 Berlin on Jan 15 — the day BEFORE the anchor in Berlin time, but
+    // on the same UTC date as the anchor's start.
+    const previousDay = await createShiftInstance(db, shift.id, {
+      actualStartsAt: new Date(Date.UTC(year, 0, 15, 12, 0)),
+      actualEndsAt: new Date(Date.UTC(year, 0, 15, 13, 0)),
+      occurrenceIndex: 1,
+    });
+    // 10:00 Berlin on Jan 16 — later the same Berlin day, must be cancelled.
+    const sameDayLater = await createShiftInstance(db, shift.id, {
+      actualStartsAt: new Date(Date.UTC(year, 0, 16, 9, 0)),
+      actualEndsAt: new Date(Date.UTC(year, 0, 16, 10, 0)),
+      occurrenceIndex: 2,
+    });
+
+    await shiftService.deleteShiftInstance(anchor.id, organizationUnitId, {
+      applyToAllFuture: true,
+    });
+
+    const reload = async (id: string) =>
+      (
+        await db
+          .select()
+          .from(schema.shiftInstances)
+          .where(eq(schema.shiftInstances.id, id))
+      )[0];
+    expect((await reload(previousDay.id))?.isCancelled).toBe(false);
+    expect((await reload(sameDayLater.id))?.isCancelled).toBe(true);
+    expect((await reload(anchor.id))?.isCancelled).toBe(true);
+  });
+});
+
+describe('ShiftService.updateShiftInstance applyToAllFuture — time edit across DST (UTC host)', () => {
+  let app: INestApplication;
+  let db: Database;
+  let organizationUnitId: string;
+  let shiftService: ShiftService;
+  let originalTz: string | undefined;
+
+  // The coming March, so it falls inside the 12-month expansion window: CET at
+  // the start, clock change in the middle of the 6-week series.
+  const now = new Date();
+  const year = now.getUTCFullYear() + (now.getUTCMonth() < 2 ? 0 : 1);
+  const berlin = (date: Date) =>
+    new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Berlin',
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(date);
+
+  const setup = async () => {
+    const wednesday = new Date(Date.UTC(year, 2, 1));
+    while (wednesday.getUTCDay() !== 3) {
+      wednesday.setUTCDate(wednesday.getUTCDate() + 1);
+    }
+    wednesday.setUTCDate(wednesday.getUTCDate() + 14);
+    const startsAt = new Date(
+      Date.UTC(
+        wednesday.getUTCFullYear(),
+        wednesday.getUTCMonth(),
+        wednesday.getUTCDate(),
+        8,
+        0,
+      ),
+    ); // 09:00 CET
+    const endsAt = new Date(startsAt.getTime() + 60 * 60000);
+    const shift = await createShift(db, {
+      organizationUnitId,
+      startsAt,
+      endsAt,
+      rrule: 'FREQ=WEEKLY;BYDAY=WE;COUNT=6',
+    });
+    const instances = await db.query.shiftInstances.findMany({
+      where: { masterId: shift.id },
+      orderBy: { actualStartsAt: 'asc' },
+    });
+    const first = instances[0];
+    if (!first) throw new Error('expected instances');
+    return { shift, first, startsAt, before: instances };
+  };
+
+  const berlinStartOf = (startsAt: Date, hour: number, minute: number) => {
+    // Same Berlin day as `startsAt`, at the given Berlin wall time (CET here).
+    return new Date(
+      Date.UTC(
+        startsAt.getUTCFullYear(),
+        startsAt.getUTCMonth(),
+        startsAt.getUTCDate(),
+        hour - 1,
+        minute,
+      ),
+    );
+  };
+
+  beforeAll(async () => {
+    originalTz = process.env.TZ;
+    process.env.TZ = 'UTC';
+    const context = await getGraphqlTestContext();
+    app = context.app;
+    db = context.db;
+    organizationUnitId = context.organizationUnitId;
+    shiftService = app.get(ShiftService);
+  });
+
+  afterAll(() => {
+    if (originalTz === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = originalTz;
+    }
+  });
+
+  it('generates the series at the same Berlin time before and after the clock change', async () => {
+    const { before } = await setup();
+    expect(before.length).toBe(6);
+    for (const instance of before) {
+      expect(berlin(instance.actualStartsAt).slice(11)).toBe('09:00');
+    }
+  });
+
+  it('moves every future instance to the new Berlin time, on both sides of the clock change', async () => {
+    const { shift, first, startsAt, before } = await setup();
+    const newStart = berlinStartOf(startsAt, 14, 0);
+
+    await shiftService.updateShiftInstance(
+      first.id,
+      {
+        title: shift.title,
+        startsAt: newStart,
+        endsAt: new Date(newStart.getTime() + 2 * 60 * 60000),
+      },
+      organizationUnitId,
+      { applyToAllFuture: true },
+    );
+
+    const after = await db.query.shiftInstances.findMany({
+      where: { masterId: shift.id, isCancelled: false },
+      orderBy: { actualStartsAt: 'asc' },
+    });
+    expect(after.map((i) => berlin(i.actualStartsAt).slice(11))).toEqual(
+      Array(6).fill('14:00'),
+    );
+    // Same days as before — only the time moved.
+    expect(after.map((i) => berlin(i.actualStartsAt).slice(0, 10))).toEqual(
+      before.map((i) => berlin(i.actualStartsAt).slice(0, 10)),
+    );
+    expect(
+      after.every(
+        (i) =>
+          i.actualEndsAt.getTime() - i.actualStartsAt.getTime() === 120 * 60000,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps each instance on its Berlin day when the new time crosses UTC midnight', async () => {
+    const { shift, first, startsAt, before } = await setup();
+    const newStart = berlinStartOf(startsAt, 0, 30); // 00:30 Berlin == 23:30Z the day before
+
+    await shiftService.updateShiftInstance(
+      first.id,
+      {
+        title: shift.title,
+        startsAt: newStart,
+        endsAt: new Date(newStart.getTime() + 60 * 60000),
+      },
+      organizationUnitId,
+      { applyToAllFuture: true },
+    );
+
+    const after = await db.query.shiftInstances.findMany({
+      where: { masterId: shift.id, isCancelled: false },
+      orderBy: { actualStartsAt: 'asc' },
+    });
+    expect(after.map((i) => berlin(i.actualStartsAt).slice(11))).toEqual(
+      Array(6).fill('00:30'),
+    );
+    expect(after.map((i) => berlin(i.actualStartsAt).slice(0, 10))).toEqual(
+      before.map((i) => berlin(i.actualStartsAt).slice(0, 10)),
+    );
   });
 });

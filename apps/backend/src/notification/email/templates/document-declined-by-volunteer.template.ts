@@ -56,6 +56,7 @@ export async function documentDeclinedByVolunteerTemplate(
 
   return renderEmail({
     templateName: 'documentDeclinedByVolunteerTemplate',
+    t,
     subject: t('documentDeclinedByVolunteer.subject', {
       volunteerName: data.volunteerName,
       documentName: data.documentName,

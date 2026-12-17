@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PERMISSIONS } from '../../auth/constants';
 import { OrganizationUnitDataService } from '../../organization/organization-unit-data.service';
 import { ShiftService } from '../../shift/shift.service';
+import { TimeEntrySource } from '../../time-tracking/enums';
 import { TimeTrackingService } from '../../time-tracking/time-tracking.service';
 import { deriveTimeEntryStatus } from '../../time-tracking/utils/time-entry-status';
 import { UserService } from '../../user/user.service';
@@ -90,6 +91,23 @@ const COLUMNS: readonly ExportColumnDefinition[] = [
   { id: 'notes', label: 'Notes', labelKey: 'export.columns.timesheets.notes' },
 ];
 
+/** "Erfasst von": the recorder, or the planned attendance origin. */
+function recordedBy(
+  source: TimeEntrySource | null,
+  recorder: string | undefined,
+  translate: ExportCollectorContext['translate'],
+): string | undefined {
+  if (source === TimeEntrySource.PLANNING_AUTO) {
+    return translate('export.values.timesheets.fromPlanningAuto');
+  }
+  if (source === TimeEntrySource.PLANNING_CONFIRMED && recorder) {
+    return translate('export.values.timesheets.fromPlanningConfirmed', {
+      name: recorder,
+    });
+  }
+  return recorder;
+}
+
 function parseDate(value: string | null | undefined): Date | null {
   if (!value) return null;
   const date = new Date(value);
@@ -163,7 +181,7 @@ export class TimesheetsExportCollector implements ExportCollector {
       ),
     ];
 
-    // Shiftless entries have no place of their own; the organisation unit's
+    // Shiftless entries have no place of their own; the organization unit's
     // address stands in for it. Only load it when at least one such row exists.
     const needsOrgUnitAddress = selected.some(
       (entry) => entry.shiftInstanceId === null,
@@ -219,7 +237,11 @@ export class TimesheetsExportCollector implements ExportCollector {
             endedAt: formatBerlinDateTime(entry.endedAt),
             duration: durationMinutes(entry.startedAt, entry.endedAt),
             status: deriveTimeEntryStatus(entry),
-            createdBy: createdBy?.name ?? createdBy?.email,
+            createdBy: recordedBy(
+              entry.source,
+              createdBy?.name ?? createdBy?.email,
+              context.translate,
+            ),
             notes: entry.notes,
           },
         };

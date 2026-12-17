@@ -70,7 +70,7 @@ export function ProfileField({
     dash: tCommon('dash'),
     yes: tCommon('yes'),
     no: tCommon('no'),
-    formatDate: (d) => formatDate(d, { dateStyle: 'long' }),
+    formatDate: (d) => formatDate(d, 'dateLong'),
     genderLabel: (v) => (isGenderOptionValue(v) ? tGender(v) : v),
   });
 

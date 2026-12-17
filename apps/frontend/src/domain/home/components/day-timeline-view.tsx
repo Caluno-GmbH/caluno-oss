@@ -10,11 +10,11 @@ import {
   useState,
 } from 'react';
 import { useBackNavigation } from '@/hooks/use-back-navigation';
+import { useAppToday } from '@/lib/formatting/use-app-now';
 import { useFormatting } from '@/lib/formatting/use-formatting';
 import {
   getClosestShiftDayOnOrAfter,
   type SparseDayStripEntry,
-  startOfDay,
 } from '../lib/date-helpers';
 import { resolvePendingDiscoverDay } from '../lib/discover-paging';
 import { DayStrip, type DayStripDay } from './day-strip';
@@ -90,7 +90,8 @@ export function DayTimelineView<T>({
   const ct = useTranslations('Common');
   const handleBack = useBackNavigation('/');
   const { formatDate } = useFormatting();
-  const [activeDay, setActiveDay] = useState<Date>(startOfDay(new Date()));
+  const today = useAppToday();
+  const [activeDay, setActiveDay] = useState<Date>(today);
   const [isScrolling, setIsScrolling] = useState(false);
 
   const listRef = useRef<HTMLDivElement>(null);
@@ -261,10 +262,10 @@ export function DayTimelineView<T>({
       window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
-    const target = getClosestShiftDayOnOrAfter(groups, new Date());
+    const target = getClosestShiftDayOnOrAfter(groups, today);
     if (!target) return;
     scrollToDay(target.date, false);
-  }, [groups, scrollToDay, initialScroll]);
+  }, [groups, scrollToDay, initialScroll, today]);
 
   return (
     <div>
@@ -325,11 +326,7 @@ export function DayTimelineView<T>({
                     )}
                   >
                     <h3 className="text-lg font-semibold text-foreground">
-                      {formatDate(group.date, {
-                        weekday: 'long',
-                        day: 'numeric',
-                        month: 'long',
-                      })}
+                      {formatDate(group.date, 'weekdayLongDayMonthLong')}
                     </h3>
                     <span className="shrink-0 text-base text-muted-foreground">
                       {t('yourShiftsCount', { n: group.items.length })}

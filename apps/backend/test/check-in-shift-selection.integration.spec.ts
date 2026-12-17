@@ -432,6 +432,25 @@ describe('checkInAddToShiftInstance mutation', () => {
     });
   }
 
+  it('refuses an admin-rejected volunteer', async () => {
+    const shift = await createShift(db, { organizationUnitId: unitId });
+    const instance = await createShiftInstance(db, shift.id);
+    const volunteer = await addMember();
+    await createShiftInstanceInvite(db, {
+      instanceId: instance.id,
+      userId: volunteer.id,
+      status: ShiftInviteStatus.ADMIN_REJECTED,
+    });
+
+    const response = await addToShift(volunteer.checkInId, instance.id);
+
+    expect(response.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+    expect(await inviteStatus(instance.id, volunteer.id)).toBe(
+      ShiftInviteStatus.ADMIN_REJECTED,
+    );
+    expect(joinedNotificationSpy).not.toHaveBeenCalled();
+  });
+
   it('is a no-op for a volunteer who already joined', async () => {
     const shift = await createShift(db, {
       organizationUnitId: unitId,
@@ -612,5 +631,211 @@ describe('checkInAddToShiftInstance mutation', () => {
     expect(
       await inviteStatus(foreignInstance.id, volunteer.id),
     ).toBeUndefined();
+  });
+});
+
+describe('checkInVolunteer puts the volunteer on the assignment', () => {
+  const CHECK_IN_VOLUNTEER = `
+    mutation CheckInVolunteer(
+      $volunteerId: ID!
+      $shiftInstanceId: ID
+      $startedAt: DateTime
+    ) {
+      checkInVolunteer(
+        volunteerId: $volunteerId
+        shiftInstanceId: $shiftInstanceId
+        startedAt: $startedAt
+      ) {
+        id
+        endedAt
+      }
+    }
+  `;
+
+  let app: INestApplication;
+  let db: Database;
+  let callerUserId: string;
+  let unitId: string;
+
+  beforeAll(async () => {
+    const context = await getGraphqlTestContext();
+    app = context.app;
+    db = context.db;
+    callerUserId = context.testUserId;
+
+    const org = await createOrganizationWithType(
+      db,
+      `CheckInVolunteer ${crypto.randomUUID()}`,
+    );
+    const unit = await createUnit(db, {
+      organizationId: org.organization.id,
+      typeId: org.type.id,
+      name: 'Check-in volunteer unit',
+    });
+    unitId = unit.id;
+
+    const permission = await db.query.permissions.findFirst({
+      where: { key: PERMISSIONS.CHECK_IN_MANAGE },
+    });
+    if (!permission) throw new Error('CHECK_IN_MANAGE permission not seeded');
+
+    const role = await createRole(db, { organizationId: org.organization.id });
+    await grantPermissionToRole(db, {
+      roleId: role.id,
+      permissionId: permission.id,
+    });
+    const membership = await addMembership(db, callerUserId, unit.id);
+    await assignRoleToMembership(db, {
+      membershipId: membership.id,
+      roleId: role.id,
+    });
+  });
+
+  afterEach(() => {
+    setAuthMockUserId(callerUserId);
+  });
+
+  const checkIn = (volunteerId: string, shiftInstanceId: string) =>
+    graphqlRequest(app, {
+      query: CHECK_IN_VOLUNTEER,
+      variables: { volunteerId, shiftInstanceId },
+      headers: { 'x-organization-unit-id': unitId },
+    });
+
+  // The factory default instance is in the past; a check-in needs one that
+  // has not ended yet.
+  const createOpenInstance = (shiftId: string) =>
+    createShiftInstance(db, shiftId, {
+      actualStartsAt: new Date(Date.now() - 60 * 60 * 1000),
+      actualEndsAt: new Date(Date.now() + 60 * 60 * 1000),
+    });
+
+  const addMember = async () => {
+    const volunteer = await createUser(db);
+    await addMembership(db, volunteer.id, unitId);
+    return volunteer;
+  };
+
+  const inviteStatus = async (instanceId: string, userId: string) =>
+    (
+      await db.query.shiftInstanceInvites.findFirst({
+        where: { instanceId, userId },
+      })
+    )?.status;
+
+  const entryFor = async (instanceId: string, userId: string) =>
+    db.query.timeEntries.findFirst({
+      where: { shiftInstanceId: instanceId, volunteerId: userId },
+    });
+
+  it('adds a member who never signed up, with the time entry', async () => {
+    const shift = await createShift(db, { organizationUnitId: unitId });
+    const instance = await createOpenInstance(shift.id);
+    const volunteer = await addMember();
+
+    const response = await checkIn(volunteer.id, instance.id);
+
+    expect(response.errors).toBeUndefined();
+    expect(await inviteStatus(instance.id, volunteer.id)).toBe(
+      ShiftInviteStatus.JOINED,
+    );
+    expect((await entryFor(instance.id, volunteer.id))?.endedAt).toBeNull();
+  });
+
+  it('overrides a waitlisted invite', async () => {
+    const shift = await createShift(db, { organizationUnitId: unitId });
+    const instance = await createOpenInstance(shift.id);
+    const volunteer = await addMember();
+    await createShiftInstanceInvite(db, {
+      instanceId: instance.id,
+      userId: volunteer.id,
+      status: ShiftInviteStatus.WAITLIST_JOINED,
+    });
+
+    const response = await checkIn(volunteer.id, instance.id);
+
+    expect(response.errors).toBeUndefined();
+    expect(await inviteStatus(instance.id, volunteer.id)).toBe(
+      ShiftInviteStatus.JOINED,
+    );
+  });
+
+  it('answers NOT_FOUND for an instance outside the unit, even with an admin-rejected invite', async () => {
+    const otherOrg = await createOrganizationWithType(
+      db,
+      `OtherCheckIn ${crypto.randomUUID()}`,
+    );
+    const otherUnit = await createUnit(db, {
+      organizationId: otherOrg.organization.id,
+      typeId: otherOrg.type.id,
+      name: 'Other check-in unit',
+    });
+    const foreignShift = await createShift(db, {
+      organizationUnitId: otherUnit.id,
+    });
+    const foreignInstance = await createShiftInstance(db, foreignShift.id);
+    const volunteer = await addMember();
+    await createShiftInstanceInvite(db, {
+      instanceId: foreignInstance.id,
+      userId: volunteer.id,
+      status: ShiftInviteStatus.ADMIN_REJECTED,
+    });
+
+    const response = await checkIn(volunteer.id, foreignInstance.id);
+
+    // The status of a foreign invite must not change the answer: always
+    // NOT_FOUND, never FORBIDDEN.
+    expect(response.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
+    expect(await inviteStatus(foreignInstance.id, volunteer.id)).toBe(
+      ShiftInviteStatus.ADMIN_REJECTED,
+    );
+  });
+
+  it('checks in past the capacity limit', async () => {
+    const shift = await createShift(db, {
+      organizationUnitId: unitId,
+      maxVolunteers: 1,
+    });
+    const instance = await createOpenInstance(shift.id);
+    const occupant = await createUser(db);
+    await createShiftInstanceInvite(db, {
+      instanceId: instance.id,
+      userId: occupant.id,
+      status: ShiftInviteStatus.JOINED,
+    });
+    const volunteer = await addMember();
+
+    const response = await checkIn(volunteer.id, instance.id);
+
+    expect(response.errors).toBeUndefined();
+    expect(await inviteStatus(instance.id, volunteer.id)).toBe(
+      ShiftInviteStatus.JOINED,
+    );
+    expect(
+      (
+        await db.query.shiftInstanceInvites.findMany({
+          where: { instanceId: instance.id, status: ShiftInviteStatus.JOINED },
+        })
+      ).length,
+    ).toBe(2);
+  });
+
+  it('refuses an admin-rejected volunteer and writes nothing', async () => {
+    const shift = await createShift(db, { organizationUnitId: unitId });
+    const instance = await createOpenInstance(shift.id);
+    const volunteer = await addMember();
+    await createShiftInstanceInvite(db, {
+      instanceId: instance.id,
+      userId: volunteer.id,
+      status: ShiftInviteStatus.ADMIN_REJECTED,
+    });
+
+    const response = await checkIn(volunteer.id, instance.id);
+
+    expect(response.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+    expect(await inviteStatus(instance.id, volunteer.id)).toBe(
+      ShiftInviteStatus.ADMIN_REJECTED,
+    );
+    expect(await entryFor(instance.id, volunteer.id)).toBeUndefined();
   });
 });

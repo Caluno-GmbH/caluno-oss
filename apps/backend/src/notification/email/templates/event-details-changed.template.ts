@@ -80,6 +80,7 @@ export async function eventDetailsChangedTemplate(
 
   return renderEmail({
     templateName: 'eventDetailsChangedTemplate',
+    t,
     subject: t('eventDetailsChanged.subject', {
       eventTitle: data.eventTitle,
     }),

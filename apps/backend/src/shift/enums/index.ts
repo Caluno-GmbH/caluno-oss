@@ -16,6 +16,7 @@ registerEnumType(ShiftFillFilter, {
 });
 
 export { SortOrder } from '../../graphql/enums/sort-order.enum';
+export { ShiftInstanceSortField } from './shift-instance-sort-field.enum';
 export { ShiftSortField } from './shift-sort-field.enum';
 
 export enum ShiftInviteStatus {

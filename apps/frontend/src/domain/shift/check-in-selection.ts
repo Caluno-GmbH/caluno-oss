@@ -86,15 +86,34 @@ function closestToNow(
   });
 }
 
+/**
+ * How long after its end a planned instance still wins the preselection.
+ * Past that, the volunteer has most likely come for a later assignment.
+ */
+export const PLANNED_INSTANCE_GRACE_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Prefers today's instances the volunteer is planned into, so a second
+ * assignment running the same evening is not picked by time alone. A planned
+ * instance that ended more than the grace period ago no longer counts.
+ */
 export function pickInitialInstance(
   instances: CheckInInstance[],
   now: Date,
+  plannedInstanceIds: ReadonlyArray<string> = [],
 ): {
   shiftId: string;
   shiftInstanceId: string;
   selectedInstance: CheckInInstance;
 } | null {
-  const today = closestToNow(instancesOnDate(instances, now), now);
+  const todays = instancesOnDate(instances, now);
+  const planned = todays.filter(
+    (i) =>
+      plannedInstanceIds.includes(i.id) &&
+      new Date(i.actualEndsAt).getTime() + PLANNED_INSTANCE_GRACE_MS >=
+        now.getTime(),
+  );
+  const today = closestToNow(planned.length > 0 ? planned : todays, now);
   if (!today) return null;
 
   return {

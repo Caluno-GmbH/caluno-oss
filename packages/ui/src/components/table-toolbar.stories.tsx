@@ -369,7 +369,7 @@ export const ShouldCapActionsAtTwo: Story = {
 
 /** Controls wrap on narrow widths without overflow. */
 export const NarrowWrapping: Story = {
-  parameters: { viewport: { defaultViewport: 'mobile1' } },
+  globals: { viewport: { value: 'mobile1' } },
   render: () => (
     <div className="w-80">
       <TableToolbar actions={[<Button key="new">New shift</Button>]}>

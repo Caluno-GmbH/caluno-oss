@@ -1,5 +1,6 @@
 import { PermissionKey } from '@repo/data';
 import { getTranslations } from 'next-intl/server';
+import { AdminPageHeader } from '@/components/admin-page-header';
 import { OrganizationProfileForm } from '@/domain/organization/components/organization-profile-form';
 import { getDataClient } from '@/lib/data-client';
 import { requireOrgAccess } from '@/lib/org-context-server';
@@ -33,12 +34,10 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">{t('title')}</h1>
-        <p className="text-muted-foreground mt-1">
-          {t('organizationProfile.subtitle')}
-        </p>
-      </div>
+      <AdminPageHeader
+        title={t('title')}
+        subtitle={t('organizationProfile.subtitle')}
+      />
 
       {canEdit && (
         <OrganizationProfileForm

@@ -196,6 +196,64 @@ describe('FormSubmissionService per-org-unit submissions', () => {
         formSubmissionService.findByUserForAdmin(volunteer.id, unitA.id),
       ).rejects.toBeInstanceOf(NotFoundGraphQLError);
     });
+
+    it('returns a submission from a descendant unit to a parent-unit request reviewer', async () => {
+      const { admin, rootUnit, unitA, volunteer } = await setupOrgWithUnits();
+      const { form } = await createRequirementForm(db, {
+        organizationId: rootUnit.organizationId,
+        organizationUnitId: unitA.id,
+        createdById: admin.id,
+      });
+      const submission = await createFormSubmission(db, {
+        formId: form.id,
+        userId: volunteer.id,
+        organizationUnitId: unitA.id,
+      });
+      const request = await createMembershipRequest(db, {
+        userId: volunteer.id,
+        organizationUnitId: rootUnit.id,
+      });
+
+      const [forAdmin, byRequest, byId] = await Promise.all([
+        formSubmissionService.findByUserForAdmin(volunteer.id, rootUnit.id),
+        formSubmissionService.findByMembershipRequestForAdmin(
+          request.id,
+          rootUnit.id,
+        ),
+        formSubmissionService.findById(rootUnit.id, submission.id),
+      ]);
+
+      expect(forAdmin.map((s) => s.id)).toEqual([submission.id]);
+      expect(byRequest.map((s) => s.id)).toEqual([submission.id]);
+      expect(byId?.id).toBe(submission.id);
+    });
+
+    it('does not return a sibling-unit submission', async () => {
+      const { admin, rootUnit, unitA, unitB, volunteer } =
+        await setupOrgWithUnits();
+      const { form } = await createRequirementForm(db, {
+        organizationId: rootUnit.organizationId,
+        organizationUnitId: unitB.id,
+        createdById: admin.id,
+      });
+      const siblingSubmission = await createFormSubmission(db, {
+        formId: form.id,
+        userId: volunteer.id,
+        organizationUnitId: unitB.id,
+      });
+      await createMembershipRequest(db, {
+        userId: volunteer.id,
+        organizationUnitId: unitA.id,
+      });
+
+      const [forAdmin, byId] = await Promise.all([
+        formSubmissionService.findByUserForAdmin(volunteer.id, unitA.id),
+        formSubmissionService.findById(unitA.id, siblingSubmission.id),
+      ]);
+
+      expect(forAdmin).toEqual([]);
+      expect(byId).toBeUndefined();
+    });
   });
 
   describe('submitRequiredForm attribution', () => {

@@ -112,6 +112,7 @@ export async function shiftInstanceCallOutSummaryTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceCallOutSummaryTemplate',
+    t,
     subject: t('shiftInstanceCallOutSummary.subject', {
       shiftTitle: data.shiftTitle,
     }),

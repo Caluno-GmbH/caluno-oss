@@ -41,11 +41,17 @@ import { PostHogService } from '../shared/observability/posthog.service';
 import type { ReimbursementTypeKey } from '../shared/reimbursement-type-key';
 import { ShiftInviteStatus } from '../shift/enums';
 import { ShiftService } from '../shift/shift.service';
+import {
+  appDateParts,
+  endOfAppDay,
+  startOfAppDay,
+} from '../shift/utils/app-time';
 import { UserService } from '../user/user.service';
 import { isUniqueConstraintViolation } from '../utils/constraint-violation.util';
 import {
   TimeEntryClosureKind,
   TimeEntrySortField,
+  TimeEntrySource,
   TimeEntryStatus,
 } from './enums';
 import { AddTimeEntryInput } from './inputs/add-time-entry.input';
@@ -63,6 +69,13 @@ import {
   assertEndAfterStart,
   assertStartNotAfterShiftEnd,
 } from './utils/time-entry-times';
+
+/** Exact time tracking: QR check-in records times in this unit. */
+function tracksTimesByCheckIn(unit: {
+  checkInTimeTrackingEnabled: boolean;
+}): boolean {
+  return unit.checkInTimeTrackingEnabled;
+}
 
 @Injectable()
 export class TimeTrackingService {
@@ -84,7 +97,16 @@ export class TimeTrackingService {
     organizationUnitId: string,
     input: AddTimeEntryInput,
     actorUserId: string,
-    options?: { skipCapture?: boolean },
+    options?: {
+      skipCapture?: boolean;
+      /** Defaults to MANUAL (an admin adding an entry by hand). */
+      source?: TimeEntrySource;
+      captureProperties?: {
+        source: string;
+        is_signed_up: boolean;
+        invite_status?: ShiftInviteStatus;
+      };
+    },
   ): Promise<TimeEntryEntity> {
     assertEndAfterStart(input.startedAt, input.endedAt);
 
@@ -122,6 +144,7 @@ export class TimeTrackingService {
           startedAt: input.startedAt,
           endedAt: input.endedAt ?? null,
           closureKind: input.endedAt ? TimeEntryClosureKind.MANUAL : null,
+          source: options?.source ?? TimeEntrySource.MANUAL,
           notes: input.notes,
           reimbursementTypeKey,
           createdById: actorUserId,
@@ -135,6 +158,7 @@ export class TimeTrackingService {
             surface: POSTHOG_SURFACE.BACKOFFICE,
             organization_unit_id: organizationUnitId,
             shift_instance_id: timeEntry.shiftInstanceId ?? undefined,
+            ...options?.captureProperties,
           },
         });
       }
@@ -662,6 +686,7 @@ export class TimeTrackingService {
     eligibleOrganizationUnits: schema.OrganizationUnitEntity[];
     pendingOrganizationUnits: schema.OrganizationUnitEntity[];
     openTimeEntries: TimeEntryEntityWithRelations[];
+    checkInOrganizationUnitIds: string[];
   } | null> {
     const volunteer = await this.userService.findByCheckInId(checkInId);
     if (!volunteer) {
@@ -725,6 +750,9 @@ export class TimeTrackingService {
       eligibleOrganizationUnits: eligibleUnits,
       pendingOrganizationUnits: pendingUnits,
       openTimeEntries,
+      checkInOrganizationUnitIds: manageableUnits
+        .filter(tracksTimesByCheckIn)
+        .map((unit) => unit.id),
     };
   }
 
@@ -808,6 +836,36 @@ export class TimeTrackingService {
         source: 'check_in',
       },
     });
+  }
+
+  /**
+   * IDs of today's instances in the unit that the volunteer is planned into,
+   * so the check-in page can preselect the right one when several run the
+   * same day (VOLI-1826). "Today" is the app-timezone calendar day.
+   */
+  async findPlannedInstanceIdsForToday(
+    volunteerId: string,
+    organizationUnitId: string,
+    now: Date = new Date(),
+  ): Promise<string[]> {
+    const { year, month, day } = appDateParts(now);
+    const instances = await this.shiftService.findInstancesForOrgUnitInRange(
+      organizationUnitId,
+      startOfAppDay(year, month, day),
+      endOfAppDay(year, month, day),
+    );
+    const invites = await this.shiftService.findInviteStatusesForUser(
+      volunteerId,
+      instances.map((instance) => instance.id),
+    );
+    const planned = new Set(
+      invites
+        .filter((invite) => isParticipatingShiftInviteStatus(invite.status))
+        .map((invite) => invite.shiftInstanceId),
+    );
+    return instances
+      .filter((instance) => planned.has(instance.id))
+      .map((instance) => instance.id);
   }
 
   /**
@@ -951,11 +1009,34 @@ export class TimeTrackingService {
   }
 
   /**
+   * Units with exact time tracking switched off take no check-ins: a QR scan
+   * opens the volunteer's profile there, and planned times are the times.
+   */
+  private async assertUnitUsesCheckIn(organizationUnitId: string) {
+    // tenant-scope-ok: organizationUnitId comes from the authenticated header or a loaded shift instance
+    const unit = await this.db.query.organizationUnits.findFirst({
+      where: { id: organizationUnitId },
+      columns: { checkInTimeTrackingEnabled: true },
+    });
+    if (unit && !tracksTimesByCheckIn(unit)) {
+      throw new BadRequestGraphQLError(
+        'Exact time tracking is off for this unit; check-in is off',
+      );
+    }
+  }
+
+  /**
    * Manager-initiated check-in (manual check-in flow). The only server-side
    * readiness gate is membership (ancestor-inclusive): a time entry for a
    * non-member corrupts org-scoped timesheet/accounting data. Shift-invite
    * participation stays UI-only guidance so managers can still check in
    * walk-in members.
+   *
+   * A check-in on an assignment also puts the volunteer on it: attendance and
+   * the roster must not disagree, so whatever the sign-up status (none,
+   * invited, awaiting approval, waitlisted, declined, cancelled), it ends up
+   * JOINED — over capacity included, because the volunteer is standing at the
+   * door. The one exception is an admin rejection, which stays a hard no.
    */
   async checkInVolunteer(
     organizationUnitId: string,
@@ -971,6 +1052,7 @@ export class TimeTrackingService {
     if (!isMember) {
       throw new ForbiddenGraphQLError('Volunteer is not a member of this unit');
     }
+    await this.assertUnitUsesCheckIn(organizationUnitId);
 
     const input = new AddTimeEntryInput();
     input.volunteerId = volunteerId;
@@ -979,7 +1061,47 @@ export class TimeTrackingService {
     input.endedAt = null;
     input.notes = null;
 
-    return this.addTimeEntry(organizationUnitId, input, actorUserId);
+    // Scoped lookup first: an instance id from another org unit must fail as
+    // NotFound before the invite status can influence the response.
+    const instance = shiftInstanceId
+      ? await this.shiftService.findInstanceById(
+          shiftInstanceId,
+          organizationUnitId,
+        )
+      : null;
+
+    // Read before the seat write so the capture keeps the pre-check-in status
+    // (the only record of a walk-in: no stored flag exists).
+    const [invite] = shiftInstanceId
+      ? await this.shiftService.findInviteStatusesForUser(volunteerId, [
+          shiftInstanceId,
+        ])
+      : [];
+
+    // Seat first, entry second: the seat write is idempotent, carries its own
+    // row-locked capacity check and refuses an admin rejection under that
+    // lock, so a failed entry can be retried without losing the roster write.
+    // The start-time guard runs here so a rejected check-in does not leave a
+    // JOINED volunteer behind.
+    if (instance) {
+      assertStartNotAfterShiftEnd(input.startedAt, instance.actualEndsAt);
+
+      await this.shiftService.addVolunteerToShiftInstanceAtCheckIn(
+        instance.id,
+        volunteerId,
+        organizationUnitId,
+        { allowOverCapacity: true, actorUserId },
+      );
+    }
+
+    return this.addTimeEntry(organizationUnitId, input, actorUserId, {
+      source: TimeEntrySource.CHECK_IN,
+      captureProperties: {
+        source: 'check_in',
+        is_signed_up: isParticipatingShiftInviteStatus(invite?.status),
+        invite_status: invite?.status,
+      },
+    });
   }
 
   /**
@@ -993,8 +1115,13 @@ export class TimeTrackingService {
     const instance =
       await this.shiftService.findInstanceWithMaster(shiftInstanceId);
 
+    // Cancelled and non-member instances answer exactly like a missing one.
+    const notFound = () =>
+      new NotFoundGraphQLError(
+        `Shift instance with ID ${shiftInstanceId} not found`,
+      );
     if (instance.isCancelled) {
-      throw new NotFoundGraphQLError('Shift instance not found');
+      throw notFound();
     }
 
     const isMember = await this._membershipService.isMemberOfUnitOrAncestor(
@@ -1002,7 +1129,7 @@ export class TimeTrackingService {
       instance.master.organizationUnitId,
     );
     if (!isMember) {
-      throw new ForbiddenGraphQLError('You are not a member of this unit');
+      throw notFound();
     }
 
     return instance;
@@ -1016,6 +1143,7 @@ export class TimeTrackingService {
       shiftInstanceId,
       userId,
     );
+    await this.assertUnitUsesCheckIn(instance.master.organizationUnitId);
 
     // Self check-in opens 3h before the shift and closes when it ends. A
     // supervisor/admin can still add or correct entries via addTimeEntry, but
@@ -1057,7 +1185,7 @@ export class TimeTrackingService {
       instance.master.organizationUnitId,
       input,
       userId,
-      { skipCapture: true },
+      { skipCapture: true, source: TimeEntrySource.CHECK_IN },
     );
 
     this.postHogService.capture({

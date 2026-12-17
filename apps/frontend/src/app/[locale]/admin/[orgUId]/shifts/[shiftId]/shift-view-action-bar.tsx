@@ -7,14 +7,12 @@ import { useRouter } from '@/i18n/navigation';
 type ShiftViewActionBarProps = {
   id: string;
   organizationUnitId: string;
-  size?: 'xs' | 'sm' | 'md';
   returnQuery: ShiftListQuery;
 };
 
 export function ShiftViewActionBar({
   id,
   organizationUnitId,
-  size,
   returnQuery,
 }: ShiftViewActionBarProps) {
   const router = useRouter();
@@ -23,8 +21,6 @@ export function ShiftViewActionBar({
     <ActionBar
       id={id}
       organizationUnitId={organizationUnitId}
-      size={size}
-      duplicateRedirectsToDetail
       onDeleteSuccess={() =>
         router.push(shiftsListPath(organizationUnitId, returnQuery))
       }

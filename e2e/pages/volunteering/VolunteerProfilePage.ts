@@ -13,7 +13,7 @@ export class VolunteerProfilePage {
   }
 
   /**
-   * Opens the membership card for the given organisation and returns its
+   * Opens the membership card for the given organization and returns its
    * absolute URL so the caller can navigate straight to it. Name is required:
    * volunteers can belong to more than one org (e.g. leftover "Testing" from
    * other suites), and `.first()` would open the wrong documents list.

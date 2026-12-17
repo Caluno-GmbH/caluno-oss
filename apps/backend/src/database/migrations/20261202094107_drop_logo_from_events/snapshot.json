@@ -1,0 +1,25 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f1c1d10d-1305-4f68-8a5a-b839d1cfb20a",
+  "prevIds": ["845e7d05-9599-42fd-a550-0c327a0dd8cb"],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "logo_url"],
+      "writes": [
+        "s|col|public.events.logo_url",
+        "n|col|public.events.logo_url",
+        "e|col|public.events.logo_url"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"logo_url\"]"
+    }
+  ]
+}

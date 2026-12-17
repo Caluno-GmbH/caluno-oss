@@ -3,6 +3,14 @@
 import type { Locale } from '@repo/data';
 import { useUpdateMyAccountSettings } from '@repo/data/react';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Button,
   Card,
   CardContent,
@@ -18,8 +26,17 @@ import {
   Switch,
 } from '@repo/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
+import {
+  SettingsExtensionContext,
+  useSettingsExtensions,
+} from '@/components/settings-extensions';
+import {
+  type GuardedNavigation,
+  stripKnownLocalePrefix,
+  useUnsavedChangesGuard,
+} from '@/hooks/use-unsaved-changes-guard';
 import { LOCALES, localeLabel } from '@/i18n/locales';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { setLocaleCookie } from '@/lib/locale-cookie';
@@ -37,12 +54,15 @@ type AccountSettingsFormProps = {
   emailWeeklyUpdateEnabled: boolean;
   emailUrgentCallsEnabled: boolean;
   emailPlatformEnabled: boolean;
+  /** Extra sections (e.g. an EE slot) saved by this form's Save button. */
+  extraSettings?: ReactNode;
 };
 
 export function AccountSettingsForm({
   emailWeeklyUpdateEnabled,
   emailUrgentCallsEnabled,
   emailPlatformEnabled,
+  extraSettings,
 }: AccountSettingsFormProps) {
   const t = useTranslations('Profile');
   const tLocale = useTranslations('LocaleSwitcher');
@@ -62,13 +82,44 @@ export function AccountSettingsForm({
     emailUrgentCallsEnabled,
     emailPlatformEnabled,
   });
+  // What the server has now; moves forward on save so the guard disarms.
+  const [savedEmailSettings, setSavedEmailSettings] = useState(emailSettings);
+  const [pendingNavigation, setPendingNavigation] =
+    useState<GuardedNavigation | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-
-  const hasChanges =
+  const extensions = useSettingsExtensions(
+    isSaving || updateAccountSettings.isPending,
+  );
+  const coreChanged =
     selectedLocale !== locale ||
-    emailSettings.emailWeeklyUpdateEnabled !== emailWeeklyUpdateEnabled ||
-    emailSettings.emailUrgentCallsEnabled !== emailUrgentCallsEnabled ||
-    emailSettings.emailPlatformEnabled !== emailPlatformEnabled;
+    emailSettings.emailWeeklyUpdateEnabled !==
+      savedEmailSettings.emailWeeklyUpdateEnabled ||
+    emailSettings.emailUrgentCallsEnabled !==
+      savedEmailSettings.emailUrgentCallsEnabled ||
+    emailSettings.emailPlatformEnabled !==
+      savedEmailSettings.emailPlatformEnabled;
+  const hasChanges = coreChanged || extensions.dirty;
+
+  const { release: releaseNavigationGuard } = useUnsavedChangesGuard({
+    enabled: hasChanges && !isSaving,
+    onPrompt: setPendingNavigation,
+  });
+
+  function handleLeave() {
+    const target = pendingNavigation;
+    setPendingNavigation(null);
+    if (!target) return;
+    releaseNavigationGuard();
+    if (target.type === 'back') {
+      if (target.delta === null) {
+        router.push('/profile');
+        return;
+      }
+      window.history.go(target.delta);
+      return;
+    }
+    router.push(stripKnownLocalePrefix(target.href));
+  }
 
   const handleLocaleSelect = (value: string) => {
     if (isLocale(value)) {
@@ -87,12 +138,17 @@ export function AccountSettingsForm({
 
     setIsSaving(true);
     try {
-      await updateAccountSettings.mutateAsync({
-        locale: selectedLocale === locale ? null : selectedLocale,
-        ...emailSettings,
-      });
+      if (coreChanged) {
+        await updateAccountSettings.mutateAsync({
+          locale: selectedLocale === locale ? null : selectedLocale,
+          ...emailSettings,
+        });
+        setSavedEmailSettings(emailSettings);
+      }
+      await extensions.saveAll();
 
       if (selectedLocale !== locale) {
+        releaseNavigationGuard();
         setLocaleCookie(selectedLocale);
         router.replace(pathname, { locale: selectedLocale });
       }
@@ -159,6 +215,10 @@ export function AccountSettingsForm({
         </CardContent>
       </Card>
 
+      <SettingsExtensionContext value={extensions.registry}>
+        {extraSettings}
+      </SettingsExtensionContext>
+
       <Button
         type="button"
         className="self-start"
@@ -167,6 +227,28 @@ export function AccountSettingsForm({
       >
         {isPending ? tCommon('saving') : tCommon('save')}
       </Button>
+
+      <AlertDialog
+        open={pendingNavigation !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingNavigation(null);
+        }}
+      >
+        <AlertDialogContent className="sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('unsavedChangesTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('unsavedChangesDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('unsavedChangesStay')}</AlertDialogCancel>
+            <AlertDialogAction onClick={handleLeave} variant="destructive">
+              {t('unsavedChangesLeave')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </FieldGroup>
   );
 }

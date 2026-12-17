@@ -34,10 +34,32 @@ import { assertTermsAccepted, TermsAcceptanceError } from './terms-acceptance';
 const authTermsLogger = new Logger('AuthTermsAcceptance');
 
 type EmailOtpType =
-  | 'sign-in'
-  | 'email-verification'
-  | 'forget-password'
-  | 'change-email';
+  'sign-in' | 'email-verification' | 'forget-password' | 'change-email';
+
+/**
+ * Better Auth throttles sign-in/up and email-code endpoints to 3 requests per
+ * 10-60s per IP. The e2e suite runs from a single CI IP against staging and
+ * release and trips that limit, so those two environments get a much higher
+ * ceiling. Production, local and every other environment keep the defaults.
+ */
+const RELAXED_RATE_LIMIT = { window: 60, max: 1000 };
+const RELAXED_RATE_LIMIT_PATHS = [
+  '/sign-in/*',
+  '/sign-up/*',
+  '/change-password',
+  '/change-email',
+  '/request-password-reset',
+  '/send-verification-email',
+  '/forget-password/*',
+  '/email-otp/*',
+];
+
+export const relaxedRateLimitRules = (appEnv = process.env.APP_ENV) =>
+  appEnv && appEnv !== 'production'
+    ? Object.fromEntries(
+        RELAXED_RATE_LIMIT_PATHS.map((path) => [path, RELAXED_RATE_LIMIT]),
+      )
+    : {};
 
 /**
  * Endpoints that accept a new password, mapped to the body field carrying it.
@@ -333,6 +355,7 @@ export const createAuthConfig = ({
     trustedOrigins,
     rateLimit: {
       customRules: {
+        ...relaxedRateLimitRules(),
         '/get-session': false,
       },
     },

@@ -1,5 +1,15 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, inArray, isNotNull, lt, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { Database } from '../../../database/database.module';
 import { DATABASE_CONNECTION } from '../../../database/database-connection';
 import * as schema from '../../../database/schema';
@@ -14,7 +24,11 @@ import {
 } from '../email-transport.service';
 import { isSuppressedEmailRecipient } from '../suppressed-recipient';
 import { computeNextAttemptDelayMs } from './email-outbox.backoff';
-import { EmailCategory, EmailDeliveryStatus } from './email-outbox.enums';
+import {
+  EmailCategory,
+  EmailDeliveryStatus,
+  PROVIDER_REPORTED_STATUSES,
+} from './email-outbox.enums';
 
 export interface EnqueueEmailInput {
   category: EmailCategory;
@@ -64,13 +78,52 @@ const MAX_PER_RUN = 200;
 const STALE_SENDING_MS = 10 * 60 * 1000;
 const RUN_BUDGET_MS = 60 * 1000;
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-export const FAILED_CONTENT_RETENTION_MS = 5 * 24 * 60 * 60 * 1000;
+export const SETTLED_CONTENT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const TERMINAL_STATUSES = [
   EmailDeliveryStatus.SENT,
   EmailDeliveryStatus.FAILED,
   EmailDeliveryStatus.CANCELLED,
+  ...PROVIDER_REPORTED_STATUSES,
 ];
+
+// Sent and failed emails keep their content until expiresAt, then it is cleared.
+const CONTENT_RETAINING_STATUSES = [
+  EmailDeliveryStatus.SENT,
+  EmailDeliveryStatus.FAILED,
+  ...PROVIDER_REPORTED_STATUSES,
+];
+
+// Only an email the provider accepted can receive provider events.
+const PROVIDER_EVENT_TARGET_STATUSES = [
+  EmailDeliveryStatus.SENT,
+  ...PROVIDER_REPORTED_STATUSES,
+];
+
+export type ProviderReportedStatus =
+  (typeof PROVIDER_REPORTED_STATUSES)[number];
+
+export interface ProviderStatusUpdate {
+  /** The `X-Caluno-Email-Id` header the provider echoes back. */
+  emailId?: string | null;
+  providerMessageId?: string | null;
+  status: ProviderReportedStatus;
+  /** When the provider created the event. */
+  occurredAt: Date;
+}
+
+/**
+ * - `applied`: the status was stored.
+ * - `stale`: a newer provider event is already stored, or the email never reached SENT.
+ * - `not_found`: no outbox row (not ours, or purged).
+ * - `not_yet_sent`: the row is still PENDING/SENDING; the event beat our own
+ *   SENT write, so the caller must have it redelivered.
+ */
+export type ProviderStatusOutcome =
+  'applied' | 'stale' | 'not_found' | 'not_yet_sent';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CLEARED_CONTENT = {
   html: null,
@@ -250,6 +303,66 @@ export class EmailOutboxService {
     return drainSummary;
   }
 
+  /**
+   * Stores a delivery status the provider reported through its webhook.
+   * Idempotent and order-safe: an event older than the stored one is ignored,
+   * so redeliveries and out-of-order events cannot move the status backwards.
+   */
+  async applyProviderStatus(
+    update: ProviderStatusUpdate,
+  ): Promise<ProviderStatusOutcome> {
+    const emailId =
+      update.emailId && UUID_PATTERN.test(update.emailId)
+        ? update.emailId.toLowerCase()
+        : null;
+    const lookup = emailId
+      ? eq(schema.emailOutbox.id, emailId)
+      : update.providerMessageId
+        ? eq(schema.emailOutbox.providerMessageId, update.providerMessageId)
+        : null;
+    if (!lookup) return 'not_found';
+
+    const [outboxEmail] = await this.db
+      .select({
+        id: schema.emailOutbox.id,
+        status: schema.emailOutbox.status,
+      })
+      .from(schema.emailOutbox)
+      .where(lookup)
+      .limit(1);
+    if (!outboxEmail) return 'not_found';
+    if (
+      outboxEmail.status === EmailDeliveryStatus.PENDING ||
+      outboxEmail.status === EmailDeliveryStatus.SENDING
+    ) {
+      return 'not_yet_sent';
+    }
+
+    const [updatedEmail] = await this.db
+      .update(schema.emailOutbox)
+      .set({
+        status: update.status,
+        providerStatusAt: update.occurredAt,
+        providerMessageId: sql`coalesce(${schema.emailOutbox.providerMessageId}, ${update.providerMessageId ?? null})`,
+        ...(update.status === EmailDeliveryStatus.DELIVERED
+          ? { deliveredAt: update.occurredAt }
+          : {}),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(schema.emailOutbox.id, outboxEmail.id),
+          inArray(schema.emailOutbox.status, PROVIDER_EVENT_TARGET_STATUSES),
+          or(
+            isNull(schema.emailOutbox.providerStatusAt),
+            lte(schema.emailOutbox.providerStatusAt, update.occurredAt),
+          ),
+        ),
+      )
+      .returning({ id: schema.emailOutbox.id });
+    return updatedEmail ? 'applied' : 'stale';
+  }
+
   async purgeSettledEmails(): Promise<number> {
     const purgedEmails = await this.db
       .delete(schema.emailOutbox)
@@ -263,7 +376,7 @@ export class EmailOutboxService {
     return purgedEmails.length;
   }
 
-  async clearExpiredFailedEmailContent(): Promise<number> {
+  async clearExpiredEmailContent(): Promise<number> {
     const clearedEmails = await this.db
       .update(schema.emailOutbox)
       .set({
@@ -272,7 +385,7 @@ export class EmailOutboxService {
       })
       .where(
         and(
-          eq(schema.emailOutbox.status, EmailDeliveryStatus.FAILED),
+          inArray(schema.emailOutbox.status, CONTENT_RETAINING_STATUSES),
           lte(schema.emailOutbox.expiresAt, new Date()),
           or(
             isNotNull(schema.emailOutbox.html),
@@ -454,16 +567,26 @@ export class EmailOutboxService {
     return { outcome: 'retried', result: deliveryResult };
   }
 
+  /** Content expiry once settled: the retention window, or the email's own earlier expiry. */
+  private computeContentExpiresAt(outboxEmail: EmailOutboxEntity): Date {
+    const retentionEndsAt = new Date(Date.now() + SETTLED_CONTENT_RETENTION_MS);
+    return outboxEmail.expiresAt &&
+      outboxEmail.expiresAt.getTime() < retentionEndsAt.getTime()
+      ? outboxEmail.expiresAt
+      : retentionEndsAt;
+  }
+
   private async markOutboxEmailSent(
     outboxEmail: EmailOutboxEntity,
     providerMessageId: string | null,
   ): Promise<void> {
+    const expiresAt = this.computeContentExpiresAt(outboxEmail);
     const updatedEmail = await this.db.transaction(async (tx) => {
       const [row] = await tx
         .update(schema.emailOutbox)
         .set({
-          ...CLEARED_CONTENT,
           status: EmailDeliveryStatus.SENT,
+          expiresAt,
           sentAt: new Date(),
           providerMessageId,
           lastError: null,
@@ -535,14 +658,7 @@ export class EmailOutboxService {
     outboxEmail: EmailOutboxEntity,
     deliveryError: Error,
   ): Promise<void> {
-    const failedContentExpiresAt = new Date(
-      Date.now() + FAILED_CONTENT_RETENTION_MS,
-    );
-    const expiresAt =
-      outboxEmail.expiresAt &&
-      outboxEmail.expiresAt.getTime() < failedContentExpiresAt.getTime()
-        ? outboxEmail.expiresAt
-        : failedContentExpiresAt;
+    const expiresAt = this.computeContentExpiresAt(outboxEmail);
 
     const updatedEmail = await this.db.transaction(async (tx) => {
       const [row] = await tx

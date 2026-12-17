@@ -80,10 +80,10 @@ export class ShiftInstanceFieldResolver {
   async volunteers(
     @Parent() instance: ShiftInstanceEntity,
     @Context() context: AuthenticatedGraphQLContext,
+    @Loader(ShiftInstanceLoader) loader: ShiftInstanceLoader,
   ): Promise<User[]> {
-    const volunteers = await this.shiftService.findVolunteers(
-      instance.id,
-      context.organizationUnitId,
+    const volunteers = await loader.volunteersByKey.load(
+      `${context.organizationUnitId}:${instance.id}`,
     );
     return this.userMapper.toArray(volunteers);
   }
@@ -221,23 +221,29 @@ export class ShiftInstanceFieldResolver {
   @ResolveField(() => ShiftInstanceCallOutSummary, { nullable: true })
   async lastCallOut(
     @Parent() instance: ShiftInstanceEntity,
+    @Context() context: AuthenticatedGraphQLContext,
     @Loader(ShiftInstanceLoader) loader: ShiftInstanceLoader,
   ): Promise<ShiftInstanceCallOutSummary | null> {
     // `sentBy` isn't populated here — it's resolved separately by
     // ShiftInstanceCallOutSummaryFieldResolver from the `sentById` carried
     // on the loader's result.
-    return loader.lastCallOutByInstanceId.load(
-      instance.id,
-    ) as Promise<ShiftInstanceCallOutSummary | null>;
+    const history = await loader.callOutsByKey.load(
+      `${context.organizationUnitId}:${instance.id}`,
+    );
+    return (history[0] ??
+      null) as unknown as ShiftInstanceCallOutSummary | null;
   }
 
   @Permissions(PERMISSIONS.SHIFT_EDIT)
   @ResolveField(() => [ShiftInstanceCallOutSummary], { nullable: true })
   async callOuts(
     @Parent() instance: ShiftInstanceEntity,
+    @Context() context: AuthenticatedGraphQLContext,
     @Loader(ShiftInstanceLoader) loader: ShiftInstanceLoader,
   ): Promise<ShiftInstanceCallOutSummary[]> {
-    const history = await loader.callOutsByInstanceId.load(instance.id);
+    const history = await loader.callOutsByKey.load(
+      `${context.organizationUnitId}:${instance.id}`,
+    );
     return history as unknown as ShiftInstanceCallOutSummary[];
   }
 

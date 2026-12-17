@@ -21,11 +21,7 @@ export {
 };
 
 export type RecurrencePresetValue =
-  | 'none'
-  | 'daily'
-  | 'working-days'
-  | 'weekend'
-  | 'custom';
+  'none' | 'daily' | 'working-days' | 'weekend' | 'custom';
 
 const RECURRENCE_PRESET_VALUES: {
   value: RecurrencePresetValue;

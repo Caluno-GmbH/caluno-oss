@@ -75,6 +75,7 @@ describe('ShiftService pause approval', () => {
       { getRequiredFormStatuses: async () => [] } as never,
       { capture: mock(() => {}) } as unknown as PostHogService,
       automationService,
+      { takeOver: async () => null, hasOpenOffer: async () => false } as never,
     );
 
     const orgName = `Pause Approval Org ${crypto.randomUUID()}`;
@@ -86,7 +87,7 @@ describe('ShiftService pause approval', () => {
       .insert(schema.organizationUnitTypes)
       .values({
         organizationId: organization.id,
-        name: 'organisation unit',
+        name: 'organization unit',
         description: `organization unit for ${orgName}`,
         icon: 'building-2',
       })
@@ -326,6 +327,7 @@ describe('ShiftPauseApprovalSweepService', () => {
       { getRequiredFormStatuses: async () => [] } as never,
       { capture: mock(() => {}) } as unknown as PostHogService,
       automationService,
+      { takeOver: async () => null, hasOpenOffer: async () => false } as never,
     );
 
     sweepService = new ShiftPauseApprovalSweepService(
@@ -342,7 +344,7 @@ describe('ShiftPauseApprovalSweepService', () => {
       .insert(schema.organizationUnitTypes)
       .values({
         organizationId: organization.id,
-        name: 'organisation unit',
+        name: 'organization unit',
         description: `organization unit for ${orgName}`,
         icon: 'building-2',
       })

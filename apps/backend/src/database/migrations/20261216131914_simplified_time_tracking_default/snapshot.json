@@ -1,0 +1,89 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7771da6e-effa-41ad-80d6-529241a3a33f",
+  "prevIds": [
+    "84ad92f2-4dc3-4e03-b96e-9b1d2424d234"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization_units",
+        "planned_attendance_mode"
+      ],
+      "writes": [
+        "s|colprop|public.organization_units.planned_attendance_mode.default"
+      ],
+      "reads": [
+        "n|tbl|public.organization_units",
+        "n|sch|public",
+        "n|col|public.organization_units.planned_attendance_mode",
+        "n|enum|public.planned_attendance_mode"
+      ],
+      "sqlHash": "d586b53013ab0597"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization_units",
+        "planned_attendance_mode_changed_at"
+      ],
+      "writes": [
+        "s|colprop|public.organization_units.planned_attendance_mode_changed_at.default"
+      ],
+      "reads": [
+        "n|tbl|public.organization_units",
+        "n|sch|public",
+        "n|col|public.organization_units.planned_attendance_mode_changed_at"
+      ],
+      "sqlHash": "0984ad90f5c15e8b"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization_units",
+        "check_in_time_tracking_enabled"
+      ],
+      "writes": [
+        "s|colprop|public.organization_units.check_in_time_tracking_enabled.default"
+      ],
+      "reads": [
+        "n|tbl|public.organization_units",
+        "n|sch|public",
+        "n|col|public.organization_units.check_in_time_tracking_enabled"
+      ],
+      "sqlHash": "7f7b152bc4a2e6e8"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"organization_units\",\"planned_attendance_mode\"]",
+      "set": {
+        "default": "'AUTO'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"organization_units\",\"planned_attendance_mode_changed_at\"]",
+      "set": {
+        "default": "now()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"organization_units\",\"check_in_time_tracking_enabled\"]",
+      "set": {
+        "default": "false"
+      }
+    }
+  ]
+}

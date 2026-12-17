@@ -4,13 +4,15 @@ import {
   Session,
   type UserSession,
 } from '@thallesp/nestjs-better-auth';
+import { AuthService } from '../../auth/auth.service';
+import { PERMISSIONS } from '../../auth/constants';
 import { Loader } from '../../graphql/decorators/loader.decorator';
 import { RequiredFormRef } from '../../organization/models/organization-unit-required-form.model';
 import { RequiredFormRefMapper } from '../../requirement-profile/mappers/required-form-ref.mapper';
 import { JoinStatus } from '../../shared/enums/join-status.enum';
 import { Shift } from '../../shift/models/shift.model';
-import { UserMapper } from '../../user/mappers/user.mapper';
-import { User } from '../../user/models/user.model';
+import { PublicUserMapper } from '../../user/mappers/public-user.mapper';
+import { PublicUser } from '../../user/models/public-user.model';
 import { EventInviteStatus } from '../enums';
 import { EventService } from '../event.service';
 import { Event } from '../models/event.model';
@@ -26,24 +28,49 @@ import { EventShiftsLoader } from './loader';
 @Resolver(() => Event)
 export class EventFieldResolver {
   constructor(
-    private readonly userMapper: UserMapper,
+    private readonly publicUserMapper: PublicUserMapper,
+    private readonly authService: AuthService,
     private readonly eventService: EventService,
     private readonly requiredFormRefMapper: RequiredFormRefMapper,
   ) {}
 
   @AllowAnonymous()
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => PublicUser, { nullable: true })
   async organizer(
     @Parent() event: EventEntity,
     @Session() session: UserSession,
     @Loader(EventOrganizerLoader) loader: EventOrganizerLoader,
-  ): Promise<User | null> {
+  ): Promise<PublicUser | null> {
     if (!session?.user) {
       return null;
     }
 
     const organizer = await loader.userById.load(event.createdById);
-    return organizer ? this.userMapper.toModelOrThrow(organizer) : null;
+    return this.publicUserMapper.toModel(organizer);
+  }
+
+  @AllowAnonymous()
+  @ResolveField(() => String, { nullable: true })
+  async organizerEmail(
+    @Parent() event: EventEntity,
+    @Session() session: UserSession,
+    @Loader(EventOrganizerLoader) loader: EventOrganizerLoader,
+  ): Promise<string | null> {
+    if (!session?.user) {
+      return null;
+    }
+
+    const canViewVolunteers = await this.authService.hasRequiredPermissions(
+      session.user.id,
+      event.organizationUnitId,
+      [PERMISSIONS.VOLUNTEER_VIEW],
+    );
+    if (!canViewVolunteers) {
+      return null;
+    }
+
+    const organizer = await loader.userById.load(event.createdById);
+    return organizer?.email ?? null;
   }
 
   @AllowAnonymous()

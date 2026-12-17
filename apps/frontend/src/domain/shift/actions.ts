@@ -51,6 +51,7 @@ export const createShift = actionClient
       invitedMemberIds: parsedInput.invitedMemberIds,
       rrule,
       imageFileId: parsedInput.imageFileId ?? null,
+      imageFocalPoint: parsedInput.imageFocalPoint ?? null,
       minVolunteers: parsedInput.minVolunteers ?? null,
       maxVolunteers: parsedInput.maxVolunteers ?? null,
       reimbursementTypeKey: parsedInput.reimbursementTypeKey,
@@ -91,6 +92,7 @@ export const updateShift = actionClient
       invitedMemberIds: parsedInput.invitedMemberIds,
       rrule,
       imageFileId: parsedInput.imageFileId,
+      imageFocalPoint: parsedInput.imageFocalPoint,
       minVolunteers: parsedInput.minVolunteers ?? null,
       maxVolunteers: parsedInput.maxVolunteers ?? null,
       reimbursementTypeKey: parsedInput.reimbursementTypeKey,
@@ -129,6 +131,7 @@ export const duplicateShift = actionClient
         rrule,
         eventId,
         imageFileId: parsedInput.imageFileId,
+        imageFocalPoint: parsedInput.imageFocalPoint,
         minVolunteers: parsedInput.minVolunteers ?? null,
         maxVolunteers: parsedInput.maxVolunteers ?? null,
         reimbursementTypeKey: parsedInput.reimbursementTypeKey,
@@ -176,6 +179,9 @@ export const updateShiftInstance = actionClient
         // both must be sent regardless of that flag. rrule is series-only.
         ...(parsedInput.imageFileId !== undefined
           ? { imageFileId: parsedInput.imageFileId }
+          : {}),
+        ...(parsedInput.imageFocalPoint !== undefined
+          ? { imageFocalPoint: parsedInput.imageFocalPoint }
           : {}),
         ...buildUpdateShiftInstanceSeriesFields({
           openShift: parsedInput.openShift,

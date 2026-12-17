@@ -4,10 +4,11 @@ import type { RawPublicEvent } from '@repo/data';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { DayStrip } from '@/domain/home/components/day-strip';
-import { isSameDay } from '@/domain/home/lib/date-helpers';
 import { shiftPublicPath } from '@/domain/shift/share';
 import { Link } from '@/i18n/navigation';
+import { useAppToday } from '@/lib/formatting/use-app-now';
 import { useFormatting } from '@/lib/formatting/use-formatting';
+import { isSameDay } from '@/lib/formatting/zoned';
 import { getEventDayRange } from '../lib/event-calendar-days';
 
 type Shift = NonNullable<RawPublicEvent>['shifts'][number];
@@ -30,7 +31,8 @@ export function EventShiftCalendar({
     () => getEventDayRange(startsAt, endsAt),
     [startsAt, endsAt],
   );
-  const [selectedDay, setSelectedDay] = useState(days[0] ?? new Date());
+  const today = useAppToday();
+  const [selectedDay, setSelectedDay] = useState(() => days[0] ?? today);
 
   const dayStripDays = useMemo(
     () =>

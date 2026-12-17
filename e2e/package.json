@@ -8,9 +8,17 @@
     "test:release": "E2E_BASE_URL=https://release.app.caluno.org MAILBOX_URL=https://release.mailbox.caluno.org bun playwright test",
     "test:release:headed": "E2E_BASE_URL=https://release.app.caluno.org MAILBOX_URL=https://release.mailbox.caluno.org HEADED=1 bun playwright test",
     "test:local": "E2E_BASE_URL=http://localhost:3000 MAILBOX_URL=http://localhost:8025 bun playwright test",
-    "test:local:headed": "E2E_BASE_URL=http://localhost:3000 MAILBOX_URL=http://localhost:8025 HEADED=1 bun playwright test"
+    "test:local:headed": "E2E_BASE_URL=http://localhost:3000 MAILBOX_URL=http://localhost:8025 HEADED=1 bun playwright test",
+    "outdated": "bun outdated",
+    "update": "bun update",
+    "check": "bun run format && bun run lint:fix && bun run check-types",
+    "check-types": "node ../node_modules/typescript-7/bin/tsc --noEmit",
+    "lint": "biome check",
+    "lint:fix": "biome check --write",
+    "format": "biome format --write"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1"
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12"
   }
 }

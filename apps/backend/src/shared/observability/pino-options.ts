@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import { buildSharedPinoOptions, PINO_REDACT_PATHS } from '@repo/observability';
 import * as Sentry from '@sentry/nestjs';
+import { stdSerializers } from 'pino';
 import type { Options as PinoHttpOptions } from 'pino-http';
+import { getPgCauseInfo } from '../../utils/pg-error.util';
 
 /**
  * pino-http options for the Caluno backend.
@@ -78,6 +80,17 @@ function sanitizeUrl(url: string): string {
 
 function isGraphqlRequest(req: LoggableRequest): boolean {
   return (req.url ?? '').startsWith('/graphql');
+}
+
+// Drizzle hides the postgres reason on `cause`; surface its safe fields as
+// `err.pg` so a failed query is diagnosable from the single error log line.
+function serializeError(err: Error): Record<string, unknown> {
+  const serialized = stdSerializers.err(err) as unknown as Record<
+    string,
+    unknown
+  >;
+  const pg = getPgCauseInfo(err);
+  return pg ? { ...serialized, pg } : serialized;
 }
 
 function serializeRequest(req: LoggableRequest): Record<string, unknown> {
@@ -185,6 +198,7 @@ export function buildPinoHttpOptions(
       };
     },
     serializers: {
+      err: serializeError,
       req: (req) => serializeRequest(req),
       res: (res) => ({ statusCode: res.statusCode }),
     },

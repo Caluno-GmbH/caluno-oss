@@ -1,4 +1,5 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
+import { FocalPointInput } from '../../shared/focal-point';
 import { ReimbursementTypeKey } from '../../shared/reimbursement-type-key';
 import { ShiftVisibility } from '../enums';
 
@@ -36,6 +37,9 @@ export class UpdateShiftInstanceInput {
 
   @Field(() => String, { nullable: true })
   imageFileId?: string | null;
+
+  @Field(() => FocalPointInput, { nullable: true })
+  imageFocalPoint?: FocalPointInput | null;
 
   @Field(() => [String], { nullable: true })
   requiredFormIds?: string[] | null;

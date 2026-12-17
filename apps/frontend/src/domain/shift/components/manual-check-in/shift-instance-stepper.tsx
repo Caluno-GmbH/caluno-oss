@@ -3,7 +3,9 @@
 import { Input, Separator } from '@repo/ui';
 import { Building2, CalendarDays, CircleSlash, Clock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useAppNow } from '@/lib/formatting/use-app-now';
 import { useFormatting } from '@/lib/formatting/use-formatting';
+import { isSameDay } from '@/lib/formatting/zoned';
 import type { CheckInSelection } from '../../check-in-selection';
 import { StepperRow } from './stepper-row';
 
@@ -33,13 +35,12 @@ export function ShiftInstanceStepper({
 }: ShiftInstanceStepperProps) {
   const t = useTranslations('CheckIn');
   const { formatDate, formatTimeRange } = useFormatting();
+  const now = useAppNow();
 
   const selectedOrgUnit = orgUnits.find((u) => u.id === selection.orgUnitId);
   const selectedInstance = selection.selectedInstance;
 
-  const isToday =
-    !!selection.date &&
-    selection.date.toDateString() === new Date().toDateString();
+  const isToday = !!selection.date && isSameDay(selection.date, now);
   const dateLabel = selection.date
     ? isToday
       ? t('today')

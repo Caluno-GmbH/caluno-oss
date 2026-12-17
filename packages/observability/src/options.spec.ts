@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { isExpectedGraphqlCode } from './ignore-errors';
+import {
+  IGNORE_ERRORS,
+  isExpectedGraphqlCode,
+  isTransientAbortError,
+} from './ignore-errors';
 import { buildBaseOptions } from './options';
 import { TRACE_PROPAGATION_TARGETS } from './trace';
 
@@ -43,5 +47,28 @@ describe('TRACE_PROPAGATION_TARGETS', () => {
     expect(matches('https://staging.api.caluno.org/graphql')).toBe(true);
     expect(matches('https://api.caluno.org/graphql')).toBe(true);
     expect(matches('https://example.com/graphql')).toBe(false);
+  });
+});
+
+describe('isTransientAbortError', () => {
+  it('matches Firefox aborted-stream and abort errors', () => {
+    expect(isTransientAbortError(new TypeError('Error in input stream'))).toBe(
+      true,
+    );
+    expect(isTransientAbortError(new Error('The operation was aborted'))).toBe(
+      true,
+    );
+    const abort = new Error('signal is aborted without reason');
+    abort.name = 'AbortError';
+    expect(isTransientAbortError(abort)).toBe(true);
+  });
+  it('rejects real errors and non-errors', () => {
+    expect(isTransientAbortError(new TypeError('x is undefined'))).toBe(false);
+    expect(isTransientAbortError(new Error('Failed to fetch'))).toBe(false);
+    expect(isTransientAbortError('Error in input stream')).toBe(false);
+    expect(isTransientAbortError(undefined)).toBe(false);
+  });
+  it('is ignored by the SDK', () => {
+    expect(IGNORE_ERRORS).toContain('Error in input stream');
   });
 });

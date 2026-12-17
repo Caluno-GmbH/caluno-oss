@@ -7,12 +7,17 @@ import {
   ChevronRightIcon,
   CircleAlertIcon,
   CircleDot,
+  HandHelpingIcon,
   RepeatIcon,
 } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
+import { hasSeatToTakeOver } from '@/domain/shift/lib/seat-offer';
 import { shiftPublicPath } from '@/domain/shift/share';
+import { EeClientSlot } from '@/edition/enterprise-client-slot';
 import { Link } from '@/i18n/navigation';
+import { toObjectPosition } from '@/lib/focal-point';
+import { useAppNow } from '@/lib/formatting/use-app-now';
 import { useFormatting } from '@/lib/formatting/use-formatting';
 import { useRecurrenceLabel } from '../lib/recurrence-label';
 
@@ -31,7 +36,19 @@ export function ShiftCardDiscovery({
   const event = shiftInstance.master.event;
   const recurrence = getRecurrenceLabel(shiftInstance.master.rrule);
   const spotsLeft = shiftInstance.spotsLeft ?? null;
-  const fullyBooked = spotsLeft !== null && spotsLeft <= 0;
+  const tSeat = useTranslations('Shift.seatOffer');
+  const now = useAppNow();
+  const offeredSeats =
+    shiftInstance.mySeatOfferedAt == null &&
+    hasSeatToTakeOver(
+      shiftInstance.offeredSeatCount,
+      shiftInstance.actualStartsAt,
+      now,
+    )
+      ? shiftInstance.offeredSeatCount
+      : 0;
+  const offer = offeredSeats > 0;
+  const fullyBooked = spotsLeft !== null && spotsLeft <= 0 && !offer;
 
   const body = (
     <div className="flex flex-col gap-2 p-3">
@@ -67,11 +84,21 @@ export function ShiftCardDiscovery({
         )}
         {shiftInstance.master.organizationUnit.name}
       </p>
-      {spotsLeft !== null && (
-        <Badge variant="outline" className="w-fit">
-          {fullyBooked ? t('fullyBooked') : t('spotsLeft', { n: spotsLeft })}
+      {offer && spotsLeft !== null && spotsLeft <= 0 ? (
+        <Badge
+          variant="outline"
+          className="w-fit border-primary/40 text-primary"
+        >
+          {tSeat('discoveryBadge', { n: offeredSeats })}
         </Badge>
+      ) : (
+        spotsLeft !== null && (
+          <Badge variant="outline" className="w-fit">
+            {fullyBooked ? t('fullyBooked') : t('spotsLeft', { n: spotsLeft })}
+          </Badge>
+        )
       )}
+      <EeClientSlot ee="who-is-in-card" shiftInstanceId={shiftInstance.id} />
       {conflictsWithBooked && (
         <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
           <CircleAlertIcon className="size-4 shrink-0" />
@@ -88,6 +115,16 @@ export function ShiftCardDiscovery({
         fullyBooked && 'bg-muted',
       )}
     >
+      {offer && (
+        <Link
+          href={shiftPublicPath(shiftInstance.master.id, shiftInstance.id)}
+          prefetch={false}
+          className="flex items-center gap-2 border-b border-primary/20 bg-primary/10 px-3 py-2 text-sm font-semibold text-primary"
+        >
+          <HandHelpingIcon className="size-4 shrink-0" />
+          <span>{tSeat('discoveryHeader')}</span>
+        </Link>
+      )}
       {event && (
         <Link
           href={`/events/${event.id}`}
@@ -101,6 +138,9 @@ export function ShiftCardDiscovery({
               fill
               unoptimized
               className="object-cover"
+              style={{
+                objectPosition: toObjectPosition(event.coverFocalPoint),
+              }}
               sizes="100vw"
             />
           )}

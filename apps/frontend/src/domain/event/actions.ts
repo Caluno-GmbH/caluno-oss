@@ -28,8 +28,8 @@ export const createEvent = actionClient
       startsAt: parsedInput.startsAt.toISOString(),
       endsAt: parsedInput.endsAt.toISOString(),
       location: parsedInput.location,
-      logoFileId: parsedInput.logoFileId ?? null,
       coverFileId: parsedInput.coverFileId ?? null,
+      coverFocalPoint: parsedInput.coverFocalPoint ?? null,
       requiredFormIds: parsedInput.requiredFormIds,
     };
 
@@ -51,8 +51,8 @@ export const updateEvent = actionClient
       startsAt: parsedInput.startsAt.toISOString(),
       endsAt: parsedInput.endsAt.toISOString(),
       location: parsedInput.location,
-      logoFileId: parsedInput.logoFileId,
       coverFileId: parsedInput.coverFileId,
+      coverFocalPoint: parsedInput.coverFocalPoint,
       requiredFormIds: parsedInput.requiredFormIds,
     };
 

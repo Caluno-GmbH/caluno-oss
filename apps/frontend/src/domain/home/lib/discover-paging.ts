@@ -1,4 +1,4 @@
-import { isSameDay } from './date-helpers';
+import { isSameDay } from '@/lib/formatting/zoned';
 
 export type DiscoverPagingState = {
   /** Distinct days with shifts among the loaded pages. */
@@ -43,9 +43,7 @@ export function resolveDiscoverDayIndex(
 }
 
 export type PendingDiscoverDayAction =
-  | { type: 'scroll'; date: Date }
-  | { type: 'fetch' }
-  | { type: 'none' };
+  { type: 'scroll'; date: Date } | { type: 'fetch' } | { type: 'none' };
 
 /**
  * What to do for a day picked on a strip whose days can lie past the loaded

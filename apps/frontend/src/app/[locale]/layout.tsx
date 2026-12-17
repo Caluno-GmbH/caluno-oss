@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import { Geologica, Merriweather, Source_Code_Pro } from 'next/font/google';
 import { notFound } from 'next/navigation';
+import Script from 'next/script';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import {
   getMessages,
@@ -10,25 +10,14 @@ import {
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { HistoryDepthTracker } from '@/components/history-depth-tracker';
 import { ThemeProvider } from '@/components/theme-provider';
+import { CAPTURE_INSTALL_PROMPT_SCRIPT } from '@/domain/home/lib/install-prompt-capture';
 import { routing } from '@/i18n/routing';
+import { fontVariables } from '@/lib/fonts';
 
 import '../globals.css';
 import { Toaster } from '@/components/toaster';
-
-const geologica = Geologica({
-  variable: '--font-geologica-sans',
-  subsets: ['latin'],
-});
-
-const merriweather = Merriweather({
-  variable: '--font-merriweather-serif',
-  subsets: ['latin'],
-});
-
-const sourceCodePro = Source_Code_Pro({
-  variable: '--font-sourcecodepro-mono',
-  subsets: ['latin'],
-});
+import { JoinedSuccessDialog } from '@/domain/calendar/components/joined-success-dialog';
+import { CancelOutcomeDialog } from '@/domain/shift/components/cancel-outcome-dialog';
 
 export async function generateMetadata({
   params,
@@ -86,16 +75,22 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
-      <body
-        className={`${geologica.variable} ${merriweather.variable} ${sourceCodePro.variable} antialiased`}
-      >
+    <html lang={locale} className={fontVariables} suppressHydrationWarning>
+      <body className="antialiased">
+        <Script
+          id="caluno-install-prompt"
+          strategy="beforeInteractive"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: static constant, no user input
+          dangerouslySetInnerHTML={{ __html: CAPTURE_INSTALL_PROMPT_SCRIPT }}
+        />
         <NextIntlClientProvider messages={messages}>
           <NuqsAdapter>
             <ThemeProvider>
               <HistoryDepthTracker />
               {children}
               <Toaster />
+              <JoinedSuccessDialog />
+              <CancelOutcomeDialog />
             </ThemeProvider>
           </NuqsAdapter>
         </NextIntlClientProvider>

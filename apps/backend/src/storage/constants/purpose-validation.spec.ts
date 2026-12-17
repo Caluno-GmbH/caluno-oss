@@ -2,6 +2,7 @@ import { FilePurpose } from '../enums';
 import {
   DOCUMENT_PREVIEW_MIME_TYPES,
   isMimeTypeAllowed,
+  MAX_IMAGE_BYTES,
   PURPOSE_VALIDATION_RULES,
 } from './purpose-validation';
 
@@ -24,6 +25,13 @@ describe('purpose-validation DOCUMENT visibility', () => {
       'private',
     );
   });
+
+  it.each([FilePurpose.DOCUMENT, FilePurpose.EXPORT])(
+    'only lets the server create %s files',
+    (purpose) => {
+      expect(PURPOSE_VALIDATION_RULES[purpose].serverGeneratedOnly).toBe(true);
+    },
+  );
 });
 
 describe('purpose-validation document MIME restrictions', () => {
@@ -81,9 +89,16 @@ describe('purpose-validation image MIME restrictions', () => {
 
 describe('purpose-validation image size limit', () => {
   it.each(IMAGE_PURPOSES)('allows images up to 10 MB for %s', (purpose) => {
-    expect(PURPOSE_VALIDATION_RULES[purpose].maxByteSize).toBe(
-      10 * 1024 * 1024,
-    );
+    expect(PURPOSE_VALIDATION_RULES[purpose].maxByteSize).toBe(MAX_IMAGE_BYTES);
+    expect(MAX_IMAGE_BYTES).toBe(10 * 1024 * 1024);
+  });
+
+  it('flags exactly the image purposes as images', () => {
+    const flagged = Object.entries(PURPOSE_VALIDATION_RULES)
+      .filter(([, rule]) => rule.isImage)
+      .map(([purpose]) => purpose)
+      .sort();
+    expect(flagged).toEqual([...IMAGE_PURPOSES].sort());
   });
 });
 

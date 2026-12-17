@@ -39,5 +39,11 @@
     "timesheets": "ID",
     "users": "User ID",
     "shifts": "ID"
+  },
+  "values": {
+    "timesheets": {
+      "fromPlanningAuto": "automatically from planning",
+      "fromPlanningConfirmed": "from planning · confirmed by {name}"
+    }
   }
 }

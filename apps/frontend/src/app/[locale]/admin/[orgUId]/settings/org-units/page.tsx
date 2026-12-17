@@ -1,6 +1,7 @@
 import { PermissionKey } from '@repo/data';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
+import { AdminPageHeader } from '@/components/admin-page-header';
 import { OrgUnitDetailView } from '@/domain/org-unit/components/org-unit-detail-view';
 import { OrgUnitSetup } from '@/domain/org-unit/components/org-unit-setup';
 import { getDataClient } from '@/lib/data-client';
@@ -29,13 +30,10 @@ export default async function OrgUnitsPage({ params }: OrgUnitsPageProps) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">{t('page.title')}</h1>
-
-        <p className="text-muted-foreground mt-1">
-          {t('page.subtitle', { orgName: org.name })}
-        </p>
-      </div>
+      <AdminPageHeader
+        title={t('page.title')}
+        subtitle={t('page.subtitle', { orgName: org.name })}
+      />
 
       <Suspense fallback={null}>
         <OrgUnitDetailView

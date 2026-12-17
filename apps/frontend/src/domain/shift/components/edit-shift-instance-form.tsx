@@ -23,6 +23,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useId, useMemo, useState, useTransition } from 'react';
 import { FormProvider, type Resolver, useForm } from 'react-hook-form';
 import { FormSheet, useFormSheet } from '@/components/form-sheet';
+import { hasDirtyFields, idsChanged } from '@/components/form-sheet-close';
 import {
   RequiredFormsAddExisting,
   RequiredFormsDedupHint,
@@ -185,6 +186,8 @@ export const EditShiftInstanceForm = ({
       queryClient.invalidateQueries({
         queryKey: ['shift', shift.id],
       });
+      // Reimbursement markers (EE) are cached per shift/instance.
+      queryClient.invalidateQueries({ queryKey: ['accounting'] });
     });
   };
 
@@ -199,6 +202,10 @@ export const EditShiftInstanceForm = ({
 
   return (
     <FormSheet
+      dirty={
+        hasDirtyFields(form.formState.dirtyFields) ||
+        idsChanged(initialRequiredFormIds, requiredFormIds)
+      }
       onSubmit={handleSubmit(onSubmit)}
       title={t('sheet.editInstanceTitle')}
       description={t('sheet.editInstanceDescription')}
@@ -219,6 +226,7 @@ export const EditShiftInstanceForm = ({
               checked={applyToAllFuture}
               onCheckedChange={(checked) =>
                 setValue('applyToAllFuture', checked === true, {
+                  shouldDirty: true,
                   shouldValidate: true,
                 })
               }
@@ -259,8 +267,14 @@ export const EditShiftInstanceForm = ({
           <DatePickerWithTimeRange
             value={{ start: startsAt ?? null, end: endsAt ?? null }}
             onChange={(start, end) => {
-              setValue('startsAt', start as Date, { shouldValidate: true });
-              setValue('endsAt', end as Date, { shouldValidate: true });
+              setValue('startsAt', start as Date, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+              setValue('endsAt', end as Date, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
             }}
             errors={[errors.startsAt?.message, errors.endsAt?.message]}
             disabled={pending}
@@ -282,12 +296,15 @@ export const EditShiftInstanceForm = ({
               setValue(
                 'recurrenceDays',
                 days as EditShiftInstanceFormValues['recurrenceDays'],
+                { shouldDirty: true },
               );
               if (days.length === 0) {
                 setValue('recurrenceEndMode', 'never', {
+                  shouldDirty: true,
                   shouldValidate: true,
                 });
                 setValue('recurrenceEndsAt', undefined, {
+                  shouldDirty: true,
                   shouldValidate: true,
                 });
               }
@@ -304,15 +321,22 @@ export const EditShiftInstanceForm = ({
             error={errors.recurrenceEndsAt?.message}
             disabled={pending}
             onModeChange={(mode: RecurrenceEndMode) => {
-              setValue('recurrenceEndMode', mode, { shouldValidate: true });
+              setValue('recurrenceEndMode', mode, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
               if (mode === 'never') {
                 setValue('recurrenceEndsAt', undefined, {
+                  shouldDirty: true,
                   shouldValidate: true,
                 });
               }
             }}
             onDateChange={(date) => {
-              setValue('recurrenceEndsAt', date, { shouldValidate: true });
+              setValue('recurrenceEndsAt', date, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
             }}
           />
         )}
@@ -353,14 +377,26 @@ export const EditShiftInstanceForm = ({
           organizationUnitId={orgUId}
           label={t('form.imageLabel')}
           description={tUpload('imageHint')}
+          focalPoint={{
+            placements: 'shiftImage',
+            value: watch('imageFocalPoint') ?? null,
+            onChange: (point) =>
+              setValue('imageFocalPoint', point, { shouldDirty: true }),
+          }}
           value={watch('imageFileId')}
           initialPreviewUrl={imagePreviewUrl}
           disabled={pending}
           onUploaded={(result) => {
-            setValue('imageFileId', result.fileId, { shouldValidate: true });
+            setValue('imageFileId', result.fileId, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
           }}
           onClear={() => {
-            setValue('imageFileId', null, { shouldValidate: true });
+            setValue('imageFileId', null, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
           }}
         />
       )}
@@ -379,7 +415,9 @@ export const EditShiftInstanceForm = ({
             <Switch
               id="openShift"
               checked={watch('openShift')}
-              onCheckedChange={(checked) => setValue('openShift', checked)}
+              onCheckedChange={(checked) =>
+                setValue('openShift', checked, { shouldDirty: true })
+              }
               disabled={pending}
             />
           </Field>

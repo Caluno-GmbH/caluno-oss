@@ -29,15 +29,42 @@ function createService() {
   const db = {
     query: {
       memberships: {
-        findMany: jest.fn(async ({ where }: { where: { userId: string } }) =>
-          (MEMBERSHIP_UNITS_OF[where.userId] ?? []).map(
-            (organizationUnitId) => ({ organizationUnitId }),
-          ),
+        findMany: jest.fn(
+          async ({
+            where,
+          }: {
+            where: {
+              userId: string | { in: string[] };
+              organizationUnitId?: { in: string[] };
+            };
+          }) => {
+            if (typeof where.userId === 'string') {
+              return (MEMBERSHIP_UNITS_OF[where.userId] ?? []).map(
+                (organizationUnitId) => ({ organizationUnitId }),
+              );
+            }
+            const unitFilter = where.organizationUnitId?.in;
+            return where.userId.in.flatMap((userId) =>
+              (MEMBERSHIP_UNITS_OF[userId] ?? [])
+                .filter((unitId) => unitId && unitFilter?.includes(unitId))
+                .map(() => ({ userId })),
+            );
+          },
         ),
       },
     },
   };
   const unitData = {
+    listInclusiveDescendantUnitIds: jest.fn(async (unitId: string) =>
+      Object.keys(PARENT_OF).filter((candidate) => {
+        let current: string | null | undefined = candidate;
+        while (current) {
+          if (current === unitId) return true;
+          current = PARENT_OF[current];
+        }
+        return false;
+      }),
+    ),
     listInclusiveAncestorUnitIds: jest.fn(async (unitId: string) => {
       const chain: string[] = [];
       let current: string | null | undefined = unitId;
@@ -196,6 +223,58 @@ describe('TenantScopeService.assertUserInScope', () => {
         'Volunteer not found',
       ),
     ).rejects.toThrow('Volunteer not found');
+  });
+});
+
+describe('TenantScopeService.assertUsersInScope', () => {
+  it('accepts users below the header unit, including a unitless extra membership', async () => {
+    await expect(
+      createService().assertUsersInScope('branch', [
+        'volunteer-in-leaf',
+        'volunteer-unitless-and-leaf',
+      ]),
+    ).resolves.toBeUndefined();
+  });
+
+  it('accepts an empty list', async () => {
+    await expect(
+      createService().assertUsersInScope('branch', []),
+    ).resolves.toBeUndefined();
+  });
+
+  it.each([
+    'volunteer-in-root',
+    'volunteer-in-sibling',
+    'volunteer-without-membership',
+    'unknown-user',
+  ])(
+    'rejects the whole batch if one user is out of scope (%s)',
+    async (outsider) => {
+      await expect(
+        createService().assertUsersInScope(
+          'branch',
+          ['volunteer-in-leaf', outsider],
+          'Volunteer not found',
+        ),
+      ).rejects.toThrow('Volunteer not found');
+    },
+  );
+
+  it('rejects with NotFound', async () => {
+    await expect(
+      createService().assertUsersInScope('branch', ['volunteer-in-sibling']),
+    ).rejects.toBeInstanceOf(NotFoundGraphQLError);
+  });
+
+  it('uses a constant number of queries regardless of batch size', async () => {
+    const service = createService();
+    await service.assertUsersInScope(
+      'branch',
+      Array.from({ length: 50 }, () => 'volunteer-in-leaf'),
+    );
+    expect(
+      service.unitData.listInclusiveDescendantUnitIds,
+    ).toHaveBeenCalledTimes(1);
   });
 });
 

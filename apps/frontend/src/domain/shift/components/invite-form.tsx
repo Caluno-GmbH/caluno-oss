@@ -15,8 +15,10 @@ import { useId, useState, useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormSheet, useFormSheet } from '@/components/form-sheet';
+import { hasDirtyFields } from '@/components/form-sheet-close';
 import { EeClientSlot } from '@/edition/enterprise-client-slot';
 import { useRouter } from '@/i18n/navigation';
+import { useAppNow } from '@/lib/formatting/use-app-now';
 import { useFormatting } from '@/lib/formatting/use-formatting';
 import type { VolunteerAllowanceState } from '../allowance-display';
 import type { RecurrenceDayValue } from '../constants';
@@ -101,6 +103,7 @@ export function InviteShiftForm({
   );
   const locale = useLocale();
   const { formatDate } = useFormatting();
+  const now = useAppNow();
 
   const { open, setOpen } = useFormSheet();
 
@@ -143,7 +146,7 @@ export function InviteShiftForm({
 
   const instanceStartDate = new Date(selectedInstance.actualStartsAt);
   const instanceEndDate = new Date(selectedInstance.actualEndsAt);
-  const isInstanceInThePast = instanceEndDate.getTime() < Date.now();
+  const isInstanceInThePast = instanceEndDate.getTime() < now.getTime();
 
   const formattedDays = shift.isRecurring
     ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(
@@ -191,6 +194,7 @@ export function InviteShiftForm({
         shiftInstanceId={instanceId}
       />
       <FormSheet
+        dirty={hasDirtyFields(form.formState.dirtyFields)}
         onSubmit={form.handleSubmit(onSubmit)}
         title={title}
         description={description}
@@ -199,6 +203,7 @@ export function InviteShiftForm({
         onOpenChange={setOpen}
         formError={serverError}
         fillContent
+        wide
       >
         <div className="flex min-h-full flex-col gap-6">
           <div className="flex shrink-0 flex-col gap-6">
@@ -232,6 +237,7 @@ export function InviteShiftForm({
                       checked={form.watch('inviteAllInstances')}
                       onCheckedChange={(checked) =>
                         form.setValue('inviteAllInstances', checked === true, {
+                          shouldDirty: true,
                           shouldValidate: true,
                         })
                       }
@@ -246,11 +252,7 @@ export function InviteShiftForm({
                       </FieldLabel>
                       <FieldDescription>
                         {t('inviteForm.inviteAllDescription', {
-                          startDate: formatDate(instanceStartDate, {
-                            day: '2-digit',
-                            month: '2-digit',
-                            year: 'numeric',
-                          }),
+                          startDate: formatDate(instanceStartDate),
                           days: formattedDays,
                         })}
                       </FieldDescription>
@@ -271,7 +273,9 @@ export function InviteShiftForm({
               available={availableMembersWithAllowance}
               invited={invitedForList}
               lockedIds={lockedIds}
-              onInvitedChange={(ids) => form.setValue('invitedMemberIds', ids)}
+              onInvitedChange={(ids) =>
+                form.setValue('invitedMemberIds', ids, { shouldDirty: true })
+              }
             />
             {isOpenShift && (
               <ShareLinkButton

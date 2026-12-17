@@ -1,17 +1,17 @@
 'use client';
 
 import type { Locale } from '@repo/data';
-import { passwordUserInputs } from '@repo/password-policy';
+import { MIN_PASSWORD_LENGTH } from '@repo/password-policy';
 import { Button, Checkbox, Input } from '@repo/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
+import { PasswordField } from '@/components/password-field';
 import { Link, useRouter } from '@/i18n/navigation';
 import { signIn, signUp } from '@/lib/auth';
 import { setLocaleCookieIfSupported } from '@/lib/locale-cookie';
 import { buildSignupPayload, privacyPolicyPdfUrl } from '@/lib/privacy-policy';
 import { termsPdfUrl } from '@/lib/terms';
 import { getVerifyEmailPath } from '@/lib/verify-email-url';
-import { PasswordStrengthMeter } from '../password-strength-meter';
 
 function switchAuthHref(
   path: '/signup' | '/login',
@@ -44,7 +44,6 @@ export function SignupForm({ redirectTo = '/', orgUId }: SignupFormProps) {
     email: '',
     firstname: '',
     lastname: '',
-    password: '',
   });
 
   function handleFieldChange(event: React.ChangeEvent<HTMLFormElement>) {
@@ -53,12 +52,7 @@ export function SignupForm({ redirectTo = '/', orgUId }: SignupFormProps) {
     }
 
     const { name, value } = event.target;
-    if (
-      name !== 'firstname' &&
-      name !== 'lastname' &&
-      name !== 'email' &&
-      name !== 'password'
-    ) {
+    if (name !== 'firstname' && name !== 'lastname' && name !== 'email') {
       return;
     }
 
@@ -143,6 +137,7 @@ export function SignupForm({ redirectTo = '/', orgUId }: SignupFormProps) {
   return (
     <form
       onSubmit={handleSignupSubmit}
+      method="post"
       onChange={handleFieldChange}
       className="space-y-6"
     >
@@ -202,25 +197,15 @@ export function SignupForm({ redirectTo = '/', orgUId }: SignupFormProps) {
           <label htmlFor="password" className="block text-sm font-medium">
             {t('passwordLabel')}
           </label>
-          <Input
+          <PasswordField
             id="password"
             name="password"
-            type="password"
             required
-            minLength={8}
-            className="mt-1"
+            minLength={MIN_PASSWORD_LENGTH}
+            wrapperClassName="mt-1"
             placeholder={t('passwordPlaceholder')}
             disabled={isPending}
-          />
-          <PasswordStrengthMeter
-            className="mt-2"
-            password={fields.password}
-            userInputs={passwordUserInputs({
-              email: fields.email,
-              name: `${fields.firstname} ${fields.lastname}`,
-              firstname: fields.firstname,
-              lastname: fields.lastname,
-            })}
+            strength={{ identity: fields }}
           />
         </div>
 

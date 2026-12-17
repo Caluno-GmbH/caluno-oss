@@ -5,6 +5,9 @@ export interface ShiftInstanceRemovedPayload {
   shiftTitle: string;
   shiftLocation?: string | null;
   userId: string;
+  /** Had a seat; only then is there a calendar entry to cancel. */
+  wasJoined: boolean;
   startsAt: Date;
   endsAt: Date;
+  instanceId: string;
 }

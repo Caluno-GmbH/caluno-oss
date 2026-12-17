@@ -22,6 +22,7 @@ import { FormBlockMutationResolver } from './resolvers/form-block-mutation.resol
 import { FormBlockQueryResolver } from './resolvers/form-block-query.resolver';
 import { FormSubmissionFieldResolver } from './resolvers/form-submission-field.resolver';
 import { FormSubmissionQueryResolver } from './resolvers/form-submission-query.resolver';
+import { RequirementFormLoader } from './resolvers/requirement-form.loader';
 import { RequirementFormBlockRefFieldResolver } from './resolvers/requirement-form-block-ref-field.resolver';
 import { RequirementFormFieldResolver } from './resolvers/requirement-form-field.resolver';
 import { RequirementFormMutationResolver } from './resolvers/requirement-form-mutation.resolver';
@@ -77,6 +78,7 @@ import {
     FormBlockFieldDocumentResolver,
     RequirementFormQueryResolver,
     RequirementFormMutationResolver,
+    RequirementFormLoader,
     RequirementFormFieldResolver,
     RequirementFormBlockRefFieldResolver,
     FormSubmissionQueryResolver,

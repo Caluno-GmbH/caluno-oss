@@ -3,6 +3,7 @@ import type { RequiredForm } from '@repo/data/react';
 import { CalendarIcon, ClockIcon, MapPinIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Suspense } from 'react';
+import { RequiredFormsBannerSlot } from '@/components/required-forms-banner-slot';
 import { useRecurrenceLabel } from '@/domain/home/lib/recurrence-label';
 import { useFormatting } from '@/lib/formatting/use-formatting';
 import { ShiftActionCardSkeleton } from './shift-detail-skeleton';
@@ -49,6 +50,7 @@ export function ShiftDetailContent({
 
   return (
     <div className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-20">
+      <RequiredFormsBannerSlot />
       <div className="flex flex-col md:flex-row md:gap-12">
         <aside className="order-1 min-w-0 md:order-2 md:w-[392px] md:shrink-0">
           <Suspense fallback={<ShiftActionCardSkeleton />}>
@@ -90,12 +92,7 @@ export function ShiftDetailContent({
               <div className="flex items-start gap-3">
                 <CalendarIcon className="mt-0.5 size-5 shrink-0 text-foreground" />
                 <p className="text-lg text-muted-foreground">
-                  {recurrence ??
-                    formatDate(start, {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'long',
-                    })}
+                  {recurrence ?? formatDate(start, 'weekdayDayMonthLong')}
                 </p>
               </div>
               {shift.location ? (

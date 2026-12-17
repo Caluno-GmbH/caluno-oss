@@ -14,7 +14,7 @@ import {
 import {
   EmailOutboxService,
   type EnqueueEmailInput,
-  FAILED_CONTENT_RETENTION_MS,
+  SETTLED_CONTENT_RETENTION_MS,
 } from '../src/notification/email/outbox/email-outbox.service';
 import {
   createOrganizationWithType,
@@ -185,24 +185,59 @@ describe('EmailOutboxService', () => {
     expect(updatedEmail?.sentAt).toBeInstanceOf(Date);
   });
 
-  it('clears the email content on SENT and CANCELLED', async () => {
-    const sentEmail = await enqueue({ text: 'Body' });
-    await service.drain();
+  it('clears the email content on CANCELLED', async () => {
     const expiredEmail = await enqueue({
+      text: 'Body',
       expiresAt: new Date(Date.now() - 60_000),
     });
     await service.drain();
 
-    for (const outboxEmail of [sentEmail, expiredEmail]) {
-      const updatedEmail = await findOutboxEmail(outboxEmail.id);
-      expect(updatedEmail?.html).toBeNull();
-      expect(updatedEmail?.textBody).toBeNull();
-      expect(updatedEmail?.attachments).toBeNull();
-      expect(updatedEmail?.subject).toBe(outboxEmail.subject);
-    }
+    const updatedEmail = await findOutboxEmail(expiredEmail.id);
+    expect(updatedEmail?.status).toBe(EmailDeliveryStatus.CANCELLED);
+    expect(updatedEmail?.html).toBeNull();
+    expect(updatedEmail?.textBody).toBeNull();
+    expect(updatedEmail?.attachments).toBeNull();
+    expect(updatedEmail?.subject).toBe(expiredEmail.subject);
   });
 
-  it('keeps FAILED content and sets a 120h content expiry', async () => {
+  it('keeps SENT content and sets a content expiry', async () => {
+    const beforeSend = Date.now();
+    const sentEmail = await enqueue({ text: 'Body' });
+    await service.drain();
+
+    const updatedEmail = await findOutboxEmail(sentEmail.id);
+    expect(updatedEmail?.status).toBe(EmailDeliveryStatus.SENT);
+    expect(updatedEmail?.html).toBe('<p>Body</p>');
+    expect(updatedEmail?.textBody).toBe('Body');
+    const expiresAtMs = updatedEmail?.expiresAt?.getTime();
+    expect(expiresAtMs).toBeGreaterThanOrEqual(
+      beforeSend + SETTLED_CONTENT_RETENTION_MS - 5_000,
+    );
+    expect(expiresAtMs).toBeLessThanOrEqual(
+      Date.now() + SETTLED_CONTENT_RETENTION_MS + 5_000,
+    );
+  });
+
+  it('clears SENT content once expiresAt is reached', async () => {
+    const sentEmail = await enqueue({ text: 'Body' });
+    await service.drain();
+
+    await db
+      .update(schema.emailOutbox)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(schema.emailOutbox.id, sentEmail.id));
+
+    const clearedCount = await service.clearExpiredEmailContent();
+
+    expect(clearedCount).toBeGreaterThanOrEqual(1);
+    const updatedEmail = await findOutboxEmail(sentEmail.id);
+    expect(updatedEmail?.status).toBe(EmailDeliveryStatus.SENT);
+    expect(updatedEmail?.html).toBeNull();
+    expect(updatedEmail?.textBody).toBeNull();
+    expect(updatedEmail?.attachments).toBeNull();
+  });
+
+  it('keeps FAILED content and sets a content expiry', async () => {
     sendOnce.mockImplementationOnce(async () => ({
       ok: false,
       retryable: false,
@@ -227,10 +262,10 @@ describe('EmailOutboxService', () => {
     expect(updatedEmail?.expiresAt).toBeInstanceOf(Date);
     const expiresAtMs = updatedEmail?.expiresAt?.getTime();
     expect(expiresAtMs).toBeGreaterThanOrEqual(
-      beforeFail + FAILED_CONTENT_RETENTION_MS - 5_000,
+      beforeFail + SETTLED_CONTENT_RETENTION_MS - 5_000,
     );
     expect(expiresAtMs).toBeLessThanOrEqual(
-      Date.now() + FAILED_CONTENT_RETENTION_MS + 5_000,
+      Date.now() + SETTLED_CONTENT_RETENTION_MS + 5_000,
     );
   });
 
@@ -264,7 +299,7 @@ describe('EmailOutboxService', () => {
       .set({ expiresAt: new Date(Date.now() - 60_000) })
       .where(eq(schema.emailOutbox.id, failedEmail.id));
 
-    const clearedCount = await service.clearExpiredFailedEmailContent();
+    const clearedCount = await service.clearExpiredEmailContent();
 
     expect(clearedCount).toBeGreaterThanOrEqual(1);
     const updatedEmail = await findOutboxEmail(failedEmail.id);
@@ -509,5 +544,140 @@ describe('EmailOutboxService', () => {
     expect((await findOutboxEmail(secondEmail.id))?.status).toBe(
       EmailDeliveryStatus.SENT,
     );
+  });
+
+  describe('provider delivery status', () => {
+    async function sentEmail(providerMessageId: string | null = null) {
+      const outboxEmail = await enqueue();
+      await db
+        .update(schema.emailOutbox)
+        .set({ status: EmailDeliveryStatus.SENT, providerMessageId })
+        .where(eq(schema.emailOutbox.id, outboxEmail.id));
+      return outboxEmail;
+    }
+
+    const at = (iso: string) => new Date(iso);
+
+    it('stores the status and the delivery time, found by email id', async () => {
+      const outboxEmail = await sentEmail();
+
+      const outcome = await service.applyProviderStatus({
+        emailId: outboxEmail.id,
+        providerMessageId: 'scw-1',
+        status: EmailDeliveryStatus.DELIVERED,
+        occurredAt: at('2026-12-16T08:00:00Z'),
+      });
+
+      expect(outcome).toBe('applied');
+      const updated = await findOutboxEmail(outboxEmail.id);
+      expect(updated?.status).toBe(EmailDeliveryStatus.DELIVERED);
+      expect(updated?.deliveredAt).toEqual(at('2026-12-16T08:00:00Z'));
+      expect(updated?.providerMessageId).toBe('scw-1');
+    });
+
+    it('finds the email by provider message id when the header is missing', async () => {
+      const providerMessageId = `scw-${crypto.randomUUID()}`;
+      const outboxEmail = await sentEmail(providerMessageId);
+
+      const outcome = await service.applyProviderStatus({
+        providerMessageId,
+        status: EmailDeliveryStatus.SPAM,
+        occurredAt: at('2026-12-16T08:00:00Z'),
+      });
+
+      expect(outcome).toBe('applied');
+      expect((await findOutboxEmail(outboxEmail.id))?.status).toBe(
+        EmailDeliveryStatus.SPAM,
+      );
+    });
+
+    it('ignores an older event than the stored one', async () => {
+      const outboxEmail = await sentEmail();
+      const apply = (
+        status: EmailDeliveryStatus.DEFERRED | EmailDeliveryStatus.DELIVERED,
+        iso: string,
+      ) =>
+        service.applyProviderStatus({
+          emailId: outboxEmail.id,
+          status,
+          occurredAt: at(iso),
+        });
+
+      expect(
+        await apply(EmailDeliveryStatus.DELIVERED, '2026-12-16T08:05:00Z'),
+      ).toBe('applied');
+      expect(
+        await apply(EmailDeliveryStatus.DEFERRED, '2026-12-16T08:00:00Z'),
+      ).toBe('stale');
+      expect(
+        await apply(EmailDeliveryStatus.DELIVERED, '2026-12-16T08:05:00Z'),
+      ).toBe('applied');
+      expect((await findOutboxEmail(outboxEmail.id))?.status).toBe(
+        EmailDeliveryStatus.DELIVERED,
+      );
+    });
+
+    it('reports an email that is not sent yet so the event is redelivered', async () => {
+      const outboxEmail = await enqueue();
+
+      const outcome = await service.applyProviderStatus({
+        emailId: outboxEmail.id,
+        status: EmailDeliveryStatus.DELIVERED,
+        occurredAt: at('2026-12-16T08:00:00Z'),
+      });
+
+      expect(outcome).toBe('not_yet_sent');
+      expect((await findOutboxEmail(outboxEmail.id))?.status).toBe(
+        EmailDeliveryStatus.PENDING,
+      );
+    });
+
+    it('never overwrites a failed email and ignores unknown ids', async () => {
+      const outboxEmail = await enqueue();
+      await db
+        .update(schema.emailOutbox)
+        .set({ status: EmailDeliveryStatus.FAILED })
+        .where(eq(schema.emailOutbox.id, outboxEmail.id));
+      const input = {
+        status: EmailDeliveryStatus.DELIVERED,
+        occurredAt: at('2026-12-16T08:00:00Z'),
+      } as const;
+
+      expect(
+        await service.applyProviderStatus({
+          ...input,
+          emailId: outboxEmail.id,
+        }),
+      ).toBe('stale');
+      expect(
+        await service.applyProviderStatus({
+          ...input,
+          emailId: crypto.randomUUID(),
+        }),
+      ).toBe('not_found');
+      expect(
+        await service.applyProviderStatus({ ...input, emailId: 'not-a-uuid' }),
+      ).toBe('not_found');
+      expect((await findOutboxEmail(outboxEmail.id))?.status).toBe(
+        EmailDeliveryStatus.FAILED,
+      );
+    });
+
+    it('purges provider-reported emails after the retention period', async () => {
+      const outboxEmail = await sentEmail();
+      await service.applyProviderStatus({
+        emailId: outboxEmail.id,
+        status: EmailDeliveryStatus.DELIVERED,
+        occurredAt: at('2026-12-16T08:00:00Z'),
+      });
+      await db
+        .update(schema.emailOutbox)
+        .set({ updatedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) })
+        .where(eq(schema.emailOutbox.id, outboxEmail.id));
+
+      await service.purgeSettledEmails();
+
+      expect(await findOutboxEmail(outboxEmail.id)).toBeUndefined();
+    });
   });
 });

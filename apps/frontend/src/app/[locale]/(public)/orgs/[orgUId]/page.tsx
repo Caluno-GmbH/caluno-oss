@@ -3,6 +3,7 @@ import { CalendarCheckIcon, MapPinIcon, UsersIcon } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { DetailHero } from '@/components/detail-hero';
+import { RequiredFormsBannerSlot } from '@/components/required-forms-banner-slot';
 import { OrgListSkeleton } from '@/domain/org-unit/components/org-detail-skeleton';
 import { OrgEventsSection } from '@/domain/org-unit/components/org-events-section';
 import { OrgJoinButton } from '@/domain/org-unit/components/org-join-button';
@@ -53,6 +54,7 @@ export default async function OrgPage({ params }: OrgPageProps) {
       />
 
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-20">
+        <RequiredFormsBannerSlot />
         <div className="flex flex-col gap-6 lg:flex-row lg:gap-12">
           <div className="order-2 flex min-w-0 flex-1 flex-col gap-8 lg:order-1 lg:max-w-[680px]">
             <Suspense fallback={<OrgListSkeleton />}>

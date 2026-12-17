@@ -2,6 +2,7 @@ import { isSingleOccurrenceRrule, ShiftVisibility } from '@repo/data';
 import { notFound } from 'next/navigation';
 import { EeSlot } from '@/edition/enterprise-slot';
 import { getDataClient } from '@/lib/data-client';
+import { pickFocalPoint } from '@/lib/focal-point';
 import { requireFound } from '@/lib/require-found';
 import { updateShiftInstance } from '../actions';
 import { EditShiftInstanceForm } from './edit-shift-instance-form';
@@ -42,6 +43,7 @@ export async function EditShiftInstancePageContent({
         instance.overrideJoinRequiresApproval ?? shift.joinRequiresApproval
       }
       initialValues={{
+        imageFocalPoint: pickFocalPoint(shift.imageFocalPoint),
         name: instance.overrideTitle ?? shift.title,
         startsAt: new Date(instance.actualStartsAt),
         endsAt: new Date(instance.actualEndsAt),

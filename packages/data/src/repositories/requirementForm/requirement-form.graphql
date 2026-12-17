@@ -668,3 +668,22 @@ query MyFormSubmission($id: ID!) {
     }
   }
 }
+
+query MyOutstandingRequiredForms {
+  myOutstandingRequiredForms {
+    order
+    targetType
+    targetId
+    organizationId
+    organizationName
+    organizationUnitId
+    organizationUnitName
+    form {
+      ...RequiredFormFields
+    }
+  }
+}
+
+query MyOutstandingRequiredFormsCount {
+  myOutstandingRequiredFormsCount
+}

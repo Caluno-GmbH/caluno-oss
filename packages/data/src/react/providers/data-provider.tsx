@@ -148,6 +148,7 @@ export function DataProvider({
       credentials: 'include',
       locale,
       headers: getHeaders,
+      logger: console,
     });
   }, [apiUrl, organizationUnitId, locale]);
 

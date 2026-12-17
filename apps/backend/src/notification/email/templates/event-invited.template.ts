@@ -92,6 +92,7 @@ export async function eventInvitedTemplate(
 
   return renderEmail({
     templateName: 'eventInvitedTemplate',
+    t,
     subject: t('eventInvited.subject', {
       eventTitle: data.eventTitle,
       organizationName: data.organizationUnitName,

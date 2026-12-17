@@ -1,6 +1,9 @@
+import { ChangeArea } from '@repo/data';
 import { Button } from '@repo/ui';
 import { Pencil } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { RefreshOnChange } from '@/components/refresh-on-change';
+import { RequiredFormsBannerSlot } from '@/components/required-forms-banner-slot';
 import { MembershipCard } from '@/domain/memberships/components/membership-card';
 import { buildMembershipEntries } from '@/domain/memberships/lib/entries';
 import { AccountSection } from '@/domain/user/components/account-section';
@@ -43,11 +46,15 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
 
   return (
     <div>
+      <RefreshOnChange
+        areas={[ChangeArea.MembershipRequests, ChangeArea.Memberships]}
+      />
       <div className="sticky top-0 z-30">
         <ProfilePageHeader backHref="/" />
       </div>
 
       <div className="mx-auto w-full max-w-4xl space-y-8 px-4 py-6">
+        <RequiredFormsBannerSlot />
         <HeaderAvatar name={me.name} imageUrl={me.image} />
 
         <section>
@@ -90,6 +97,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
           emailWeeklyUpdateEnabled={me.emailWeeklyUpdateEnabled}
           emailUrgentCallsEnabled={me.emailUrgentCallsEnabled}
           emailPlatformEnabled={me.emailPlatformEnabled}
+          extra={<EeSlot ee="who-is-in-profile-summary" />}
         />
 
         <hr className="border-t border-border my-6" />

@@ -4,6 +4,7 @@ import type { RequiredForm } from '@repo/data/react';
 import type { RequiredFormItem } from './components/required-form-renderer';
 import {
   mergeShareFormWithRequiredForms,
+  requiredFormItemKey,
   resolveShareSubmitToken,
 } from './resolve-required-forms';
 
@@ -110,5 +111,26 @@ describe('mergeShareFormWithRequiredForms', () => {
         shareToken: 'tok',
       },
     ]);
+  });
+});
+
+describe('requiredFormItemKey', () => {
+  const defaults = {
+    targetType: RequiredFormTargetType.OrganizationUnit,
+    targetId: 'unit-default',
+  };
+
+  it('keys the same form on two units separately', () => {
+    const a = item('form-1', 0, { targetId: 'unit-a' });
+    const b = item('form-1', 1, { targetId: 'unit-b' });
+    expect(requiredFormItemKey(a, defaults)).not.toBe(
+      requiredFormItemKey(b, defaults),
+    );
+  });
+
+  it('falls back to the renderer-level target', () => {
+    expect(requiredFormItemKey(item('form-1', 0), defaults)).toBe(
+      `${RequiredFormTargetType.OrganizationUnit}:unit-default:form-1`,
+    );
   });
 });

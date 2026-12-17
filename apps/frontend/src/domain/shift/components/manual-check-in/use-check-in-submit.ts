@@ -4,7 +4,7 @@ import { type CheckInContextData, useQueryClient } from '@repo/data/react';
 import { applyTimeToDate } from '@repo/ui';
 import { format } from 'date-fns';
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { checkInVolunteer } from '@/domain/time-entry/actions';
 import { useRouter } from '@/i18n/navigation';
@@ -31,7 +31,12 @@ export function useCheckInSubmit({
   const { formatDate, formatTimeRange, formatTimeRelativeToStart } =
     useFormatting();
 
-  const [startTime, setStartTime] = useState(() => format(new Date(), 'HH:mm'));
+  // The time input is browser-local (like the shared date pickers), which the
+  // server cannot know: start empty and fill it in after hydration.
+  const [startTime, setStartTime] = useState('');
+  useEffect(() => {
+    setStartTime((current) => current || format(new Date(), 'HH:mm'));
+  }, []);
   const [startTimeError, setStartTimeError] = useState<string | null>(null);
   const [isSubmitPending, startSubmitTransition] = useTransition();
 

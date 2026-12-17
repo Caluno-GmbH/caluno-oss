@@ -56,6 +56,7 @@ export default async function MembershipDetailPage({ params }: Props) {
       </div>
 
       <div className="mx-auto w-full max-w-4xl space-y-8 px-4 py-6">
+        <EeSlot ee="document-request-banner" membershipId={membershipId} />
         <section className="space-y-1">
           <MembershipStatusBadge state="accepted" />
           <p className="text-muted-foreground">
@@ -91,13 +92,17 @@ export default async function MembershipDetailPage({ params }: Props) {
           </div>
         </section>
 
-        {/* Scoped to the membership's org unit so each organisation's page
+        {/* Scoped to the membership's org unit so each organization's page
             lists only its own documents (EE slot; renders nothing without EE). */}
         <AppDataProvider
           apiUrl={GRAPHQL_API_URL}
           organizationUnitId={organizationUnitId}
           locale={locale}
         >
+          <EeSlot
+            ee="membership-document-checks-section"
+            membershipId={membershipId}
+          />
           <EeSlot
             ee="membership-documents-section"
             membershipId={membershipId}

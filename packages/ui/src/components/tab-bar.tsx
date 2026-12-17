@@ -44,7 +44,7 @@ const HIGHLIGHT_SCALE_TIMES = [0, 0.2, 0.85, 1];
 
 /** Fixed per-tab width — keeps every tab equal regardless of content and lets
  * the island match a single tab's footprint exactly. */
-const TAB_WIDTH = 'w-24';
+const TAB_WIDTH = 'w-28';
 
 /** Explicit, shared row height. Definite (not flex-stretched) so the island's
  * `aspect-square` can reliably derive its width from it and stay a circle. */
@@ -135,7 +135,7 @@ export function TabBar({
               className={cn(
                 TAB_WIDTH,
                 ROW_HEIGHT,
-                'relative flex flex-col items-center justify-center gap-0.5 rounded-full px-4 text-xs transition-colors',
+                'relative flex flex-col items-center justify-center gap-0.5 rounded-full px-1 text-xs transition-colors',
                 active
                   ? 'font-bold text-foreground'
                   : 'font-normal text-muted-foreground',

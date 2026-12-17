@@ -38,9 +38,7 @@ export class EventShiftsLoader {
       const privateOrgUnitIds = [
         ...new Set(
           shifts
-            .filter(
-              (shift) => shift.visibility === ShiftVisibility.INVITED_MEMBERS,
-            )
+            .filter((shift) => shift.visibility !== ShiftVisibility.ALL_MEMBERS)
             .map((shift) => shift.organizationUnitId),
         ),
       ];
@@ -67,7 +65,7 @@ export class EventShiftsLoader {
       const visibleShiftsByEventId = new Map<string, ShiftEntity[]>();
       for (const shift of shifts) {
         if (
-          shift.visibility === ShiftVisibility.INVITED_MEMBERS &&
+          shift.visibility !== ShiftVisibility.ALL_MEMBERS &&
           !memberOrgUnitIds.has(shift.organizationUnitId)
         ) {
           continue;

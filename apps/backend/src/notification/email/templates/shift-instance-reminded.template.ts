@@ -110,6 +110,7 @@ export async function shiftInstanceRemindedTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceRemindedTemplate',
+    t,
     subject: t('shiftInstanceReminded.subject', {
       shiftTitle: data.shiftTitle,
     }),

@@ -12,7 +12,6 @@ export const DOCUMENT_PREVIEW_MIME_TYPES = [
   'image/jpeg',
   'image/png',
   'image/webp',
-  'image/gif',
 ] as const;
 
 export interface PurposeValidationRule {
@@ -22,9 +21,21 @@ export interface PurposeValidationRule {
   allowedMimeTypes: readonly string[];
   requiredPermission: string;
   requiresOrganizationUnitId: boolean;
+  /** Raster image purpose: uploads are validated and downscaled as images. */
+  isImage?: boolean;
   /** Only FileService.saveGeneratedFile may create it; never a client presign. */
   serverGeneratedOnly?: boolean;
 }
+
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+/** Shared by every image purpose; each adds its own permission fields. */
+const IMAGE_RULE = {
+  visibility: 'public',
+  maxByteSize: MAX_IMAGE_BYTES,
+  allowedMimeTypes: IMAGE_MIME_TYPES,
+  isImage: true,
+} as const satisfies Partial<PurposeValidationRule>;
 
 export const PURPOSE_VALIDATION_RULES: Record<
   FilePurpose,
@@ -47,6 +58,7 @@ export const PURPOSE_VALIDATION_RULES: Record<
     allowedMimeTypes: ['application/pdf'],
     requiredPermission: 'org:view',
     requiresOrganizationUnitId: true,
+    serverGeneratedOnly: true,
   },
   // Server-generated CSV exports (who exported which rows) — private, written
   // only through FileService.saveGeneratedFile, downloaded via a short-lived
@@ -67,37 +79,27 @@ export const PURPOSE_VALIDATION_RULES: Record<
     requiresOrganizationUnitId: true,
   },
   [FilePurpose.ORG_LOGO]: {
-    visibility: 'public',
-    maxByteSize: 10 * 1024 * 1024,
-    allowedMimeTypes: IMAGE_MIME_TYPES,
+    ...IMAGE_RULE,
     requiredPermission: 'org:edit',
     requiresOrganizationUnitId: true,
   },
   [FilePurpose.ORGANIZATION_LOGO]: {
-    visibility: 'public',
-    maxByteSize: 10 * 1024 * 1024,
-    allowedMimeTypes: IMAGE_MIME_TYPES,
+    ...IMAGE_RULE,
     requiredPermission: 'org:edit',
     requiresOrganizationUnitId: false,
   },
   [FilePurpose.EVENT_IMAGE]: {
-    visibility: 'public',
-    maxByteSize: 10 * 1024 * 1024,
-    allowedMimeTypes: IMAGE_MIME_TYPES,
+    ...IMAGE_RULE,
     requiredPermission: 'shift:edit',
     requiresOrganizationUnitId: true,
   },
   [FilePurpose.SHIFT_IMAGE]: {
-    visibility: 'public',
-    maxByteSize: 10 * 1024 * 1024,
-    allowedMimeTypes: IMAGE_MIME_TYPES,
+    ...IMAGE_RULE,
     requiredPermission: 'shift:edit',
     requiresOrganizationUnitId: true,
   },
   [FilePurpose.PROFILE_PICTURE]: {
-    visibility: 'public',
-    maxByteSize: 10 * 1024 * 1024,
-    allowedMimeTypes: IMAGE_MIME_TYPES,
+    ...IMAGE_RULE,
     requiredPermission: 'org:view',
     requiresOrganizationUnitId: false,
   },

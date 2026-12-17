@@ -68,6 +68,9 @@ type ShiftInstanceInvitedInput =
 type ShiftInstanceWaitlistSpotOpenedInput =
   NotificationEventPayloadMap[typeof NotificationEvent.SHIFT_INSTANCE_WAITLIST_SPOT_OPENED];
 
+type ShiftInstanceSeatOfferInput =
+  NotificationEventPayloadMap[typeof NotificationEvent.SHIFT_INSTANCE_SEAT_OFFER];
+
 type ShiftInstanceWaitlistJoinedInput =
   NotificationEventPayloadMap[typeof NotificationEvent.SHIFT_INSTANCE_WAITLIST_JOINED];
 
@@ -286,6 +289,10 @@ export class NotificationService {
       NotificationEvent.SHIFT_INSTANCE_WAITLIST_SPOT_OPENED,
       input,
     );
+  }
+
+  notifyShiftInstanceSeatOffer(input: ShiftInstanceSeatOfferInput): void {
+    this.emitter.emit(NotificationEvent.SHIFT_INSTANCE_SEAT_OFFER, input);
   }
 
   notifyShiftInstanceWaitlistJoined(

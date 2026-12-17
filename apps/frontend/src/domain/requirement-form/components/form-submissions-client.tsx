@@ -105,10 +105,10 @@ export function FormSubmissionsClient({
                     <Badge variant="neutral">{entry.count}</Badge>
                   </TableCell>
                   <TableCell>
-                    {formatDate(new Date(entry.latestSubmittedAt), {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}
+                    {formatDate(
+                      new Date(entry.latestSubmittedAt),
+                      'dateTimeMedium',
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
                     {t('viewSubmission')}

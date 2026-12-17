@@ -2,6 +2,7 @@ import type { GetWeeklyShiftsQuery } from '@repo/data';
 import { getFormatting } from '@/lib/formatting/formatting-server';
 import { getDayInstances, getDaysForWeek } from '../lib/shift-instances';
 import { ShiftCard } from './shift-card';
+import { WeekDayScroller } from './week-day-scroller';
 
 type WeeklyShiftInstance = GetWeeklyShiftsQuery['weeklyShifts'][number];
 
@@ -59,14 +60,19 @@ export async function WeeklyCalendar({
 
   const days: CalendarDay[] = getDaysForWeek(weekStart).map((date) => ({
     date,
-    label: formatDate(date, { weekday: 'short' }),
-    dateLabel: formatDate(date, { month: 'short', day: 'numeric' }),
+    label: formatDate(date, 'weekdayShort'),
+    dateLabel: formatDate(date, 'dayMonthShort'),
     instances: getDayInstances(date, instances),
   }));
 
   return (
-    <div className="bg-muted border border-border rounded-xl overflow-x-auto flex-1 min-h-80 snap-x snap-mandatory">
-      <div className="grid min-h-80 min-w-full h-full grid-cols-[repeat(7,minmax(50%,1fr))] divide-x divide-border dark:divide-foreground/15 md:grid-cols-7">
+    <WeekDayScroller
+      key={weekStart.toISOString()}
+      orgUId={orgUId}
+      week={weekStart.toISOString()}
+      className="@container bg-muted border border-border rounded-xl overflow-x-auto flex-1 min-h-80 snap-x snap-mandatory"
+    >
+      <div className="grid min-h-80 min-w-full h-full grid-cols-[repeat(7,minmax(50%,1fr))] divide-x divide-border dark:divide-foreground/15 @md:grid-cols-[repeat(7,minmax(8.5rem,1fr))]">
         {days.map((day) => (
           <WeeklyCalendarDay
             key={day.date.toISOString()}
@@ -76,6 +82,6 @@ export async function WeeklyCalendar({
           />
         ))}
       </div>
-    </div>
+    </WeekDayScroller>
   );
 }

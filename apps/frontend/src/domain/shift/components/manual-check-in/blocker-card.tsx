@@ -67,7 +67,12 @@ export function BlockerCard({
           </div>
         </div>
         {actionHref && buttonLabel ? (
-          <Button type="button" variant="default" asChild>
+          <Button
+            type="button"
+            variant="default"
+            className="h-auto min-h-10 max-w-full whitespace-normal"
+            asChild
+          >
             <Link
               href={actionHref}
               target={actionExternal ? '_blank' : undefined}
@@ -80,6 +85,7 @@ export function BlockerCard({
           <Button
             type="button"
             variant="default"
+            className="h-auto min-h-10 max-w-full whitespace-normal"
             disabled={isActionPending || isActionDone}
             onClick={onAction}
             title={ariaLabel}

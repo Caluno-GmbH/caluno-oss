@@ -1,6 +1,6 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { UserMapper } from '../../user/mappers/user.mapper';
-import { User } from '../../user/models/user.model';
+import { PublicUserMapper } from '../../user/mappers/public-user.mapper';
+import { PublicUser } from '../../user/models/public-user.model';
 import { UserService } from '../../user/user.service';
 import { ShiftInstanceCallOutSummary } from '../models/shift-instance-call-out.model';
 
@@ -12,14 +12,14 @@ type ShiftInstanceCallOutSummaryWithSender = ShiftInstanceCallOutSummary & {
 export class ShiftInstanceCallOutSummaryFieldResolver {
   constructor(
     private readonly userService: UserService,
-    private readonly userMapper: UserMapper,
+    private readonly publicUserMapper: PublicUserMapper,
   ) {}
 
-  @ResolveField(() => User)
+  @ResolveField(() => PublicUser)
   async sentBy(
     @Parent() summary: ShiftInstanceCallOutSummaryWithSender,
-  ): Promise<User> {
+  ): Promise<PublicUser> {
     const sender = await this.userService.findByIdOrThrow(summary.sentById);
-    return this.userMapper.toModelOrThrow(sender);
+    return this.publicUserMapper.toModelOrThrow(sender);
   }
 }

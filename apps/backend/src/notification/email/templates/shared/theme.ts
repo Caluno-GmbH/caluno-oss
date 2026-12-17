@@ -1,7 +1,12 @@
-// TODO: Change this to the actual brand name and support email address
+const DEFAULT_SUPPORT_EMAIL = 'support@caluno.org';
+
+// Read at call time: templates are imported before ConfigModule loads `.env`.
+export function supportEmailAddress(): string {
+  return process.env.SUPPORT_EMAIL || DEFAULT_SUPPORT_EMAIL;
+}
+
 export const emailTheme = {
   brandName: 'Caluno',
-  supportEmail: 'support@caluno.org',
   fontStack:
     "Geologica, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
   colors: {

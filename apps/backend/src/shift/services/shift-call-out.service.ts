@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { AuthService } from '../../auth/auth.service';
 import { PERMISSIONS } from '../../auth/constants';
 import type { Database } from '../../database/database.module';
@@ -137,8 +137,10 @@ export class ShiftCallOutService {
     };
   }
 
+  /** Only instances whose shift belongs to one of `scopeUnitIds` get history. */
   async getCallOutHistory(
     instanceIds: string[],
+    scopeUnitIds: string[],
   ): Promise<Map<string, ShiftCallOutSummary[]>> {
     if (instanceIds.length === 0) return new Map();
 
@@ -150,7 +152,20 @@ export class ShiftCallOutService {
         source: schema.shiftCallOutRecipients.source,
       })
       .from(schema.shiftCallOutRecipients)
-      .where(inArray(schema.shiftCallOutRecipients.instanceId, instanceIds));
+      .innerJoin(
+        schema.shiftInstances,
+        eq(schema.shiftInstances.id, schema.shiftCallOutRecipients.instanceId),
+      )
+      .innerJoin(
+        schema.shifts,
+        eq(schema.shifts.id, schema.shiftInstances.masterId),
+      )
+      .where(
+        and(
+          inArray(schema.shiftCallOutRecipients.instanceId, instanceIds),
+          inArray(schema.shifts.organizationUnitId, scopeUnitIds),
+        ),
+      );
 
     const byInstance = new Map<string, ShiftCallOutSummary[]>(
       instanceIds.map((id) => [id, []]),
@@ -178,18 +193,6 @@ export class ShiftCallOutService {
     }
 
     return byInstance;
-  }
-
-  async getLastCallOutSummaries(
-    instanceIds: string[],
-  ): Promise<Map<string, ShiftCallOutSummary>> {
-    const history = await this.getCallOutHistory(instanceIds);
-    return new Map(
-      [...history.entries()].map(([instanceId, batches]) => [
-        instanceId,
-        batches[0],
-      ]),
-    );
   }
 
   /**

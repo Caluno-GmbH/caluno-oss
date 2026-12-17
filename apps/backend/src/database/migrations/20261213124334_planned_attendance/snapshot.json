@@ -1,0 +1,332 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "aa6dad74-a1b0-4fd3-a754-5a37decf330c",
+  "prevIds": [
+    "5fa63e5d-c7eb-43b3-ac6b-dd7d4bcc2ee2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "planned_attendance_mode"
+      ],
+      "writes": [
+        "s|enum|public.planned_attendance_mode",
+        "n|enum|public.planned_attendance_mode",
+        "e|enum|public.planned_attendance_mode",
+        "n|type|public.planned_attendance_mode"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "time_entry_source"
+      ],
+      "writes": [
+        "s|enum|public.time_entry_source",
+        "n|enum|public.time_entry_source",
+        "e|enum|public.time_entry_source",
+        "n|type|public.time_entry_source"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization_units",
+        "planned_attendance_mode"
+      ],
+      "writes": [
+        "s|col|public.organization_units.planned_attendance_mode",
+        "n|col|public.organization_units.planned_attendance_mode",
+        "e|col|public.organization_units.planned_attendance_mode"
+      ],
+      "reads": [
+        "n|tbl|public.organization_units",
+        "n|sch|public",
+        "n|enum|public.planned_attendance_mode"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization_units",
+        "planned_attendance_mode_changed_at"
+      ],
+      "writes": [
+        "s|col|public.organization_units.planned_attendance_mode_changed_at",
+        "n|col|public.organization_units.planned_attendance_mode_changed_at",
+        "e|col|public.organization_units.planned_attendance_mode_changed_at"
+      ],
+      "reads": [
+        "n|tbl|public.organization_units",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_instances",
+        "planned_attendance_applied_at"
+      ],
+      "writes": [
+        "s|col|public.shift_instances.planned_attendance_applied_at",
+        "n|col|public.shift_instances.planned_attendance_applied_at",
+        "e|col|public.shift_instances.planned_attendance_applied_at"
+      ],
+      "reads": [
+        "n|tbl|public.shift_instances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_instances",
+        "planned_attendance_applied_by_id"
+      ],
+      "writes": [
+        "s|col|public.shift_instances.planned_attendance_applied_by_id",
+        "n|col|public.shift_instances.planned_attendance_applied_by_id",
+        "e|col|public.shift_instances.planned_attendance_applied_by_id"
+      ],
+      "reads": [
+        "n|tbl|public.shift_instances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "time_entries",
+        "source"
+      ],
+      "writes": [
+        "s|col|public.time_entries.source",
+        "n|col|public.time_entries.source",
+        "e|col|public.time_entries.source"
+      ],
+      "reads": [
+        "n|tbl|public.time_entries",
+        "n|sch|public",
+        "n|enum|public.time_entry_source"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shift_instances",
+        "idx_si_planned_attendance_applied_by_id"
+      ],
+      "writes": [
+        "s|idx|public.idx_si_planned_attendance_applied_by_id",
+        "n|idx|public.idx_si_planned_attendance_applied_by_id",
+        "e|idx|public.idx_si_planned_attendance_applied_by_id",
+        "n|rel|public.idx_si_planned_attendance_applied_by_id"
+      ],
+      "reads": [
+        "n|tbl|public.shift_instances",
+        "n|sch|public",
+        "n|col|public.shift_instances.planned_attendance_applied_by_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shift_instances"
+      ],
+      "writes": [
+        "s|fk|public.shift_instances.shift_instances_planned_attendance_applied_by_id_users_id_fkey",
+        "n|fk|public.shift_instances.shift_instances_planned_attendance_applied_by_id_users_id_fkey",
+        "e|fk|public.shift_instances.shift_instances_planned_attendance_applied_by_id_users_id_fkey",
+        "n|con|public.shift_instances.shift_instances_planned_attendance_applied_by_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shift_instances",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.shift_instances.planned_attendance_applied_by_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "planned_attendance_mode",
+        "values": [
+          "OFF",
+          "AUTO",
+          "CONFIRM"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "time_entry_source",
+        "values": [
+          "CHECK_IN",
+          "MANUAL",
+          "PLANNING_AUTO",
+          "PLANNING_CONFIRMED"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_units",
+        "name": "planned_attendance_mode",
+        "type": "planned_attendance_mode",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'OFF'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization_units",
+        "name": "planned_attendance_mode_changed_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_instances",
+        "name": "planned_attendance_applied_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_instances",
+        "name": "planned_attendance_applied_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_entries",
+        "name": "source",
+        "type": "time_entry_source",
+        "typeSchema": "public",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_instances",
+        "name": "idx_si_planned_attendance_applied_by_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "planned_attendance_applied_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_instances",
+        "name": "shift_instances_planned_attendance_applied_by_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "planned_attendance_applied_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ jest.mock('@thallesp/nestjs-better-auth', () => ({
 }));
 
 import type { UserSession } from '@thallesp/nestjs-better-auth';
+import { PublicUserMapper } from '../../user/mappers/public-user.mapper';
 import type { EventEntity } from '../schemas/event.schema';
 import { EventFieldResolver } from './event-field.resolver';
 import type { EventInviteLoader } from './event-invite.loader';
@@ -15,10 +16,71 @@ import type { EventInviteLoader } from './event-invite.loader';
 const event = (overrides: Partial<EventEntity> = {}): EventEntity =>
   ({ id: 'event-1', organizationUnitId: 'org-1', ...overrides }) as EventEntity;
 
-const newResolver = () =>
-  new EventFieldResolver({} as never, {} as never, {} as never);
+const newResolver = (overrides: { hasRequiredPermissions?: jest.Mock } = {}) =>
+  new EventFieldResolver(
+    new PublicUserMapper(),
+    {
+      hasRequiredPermissions:
+        overrides.hasRequiredPermissions ?? jest.fn().mockResolvedValue(false),
+    } as never,
+    {} as never,
+    {} as never,
+  );
 
 describe('EventFieldResolver', () => {
+  describe('organizer / organizerEmail', () => {
+    const organizerEntity = {
+      id: 'user-9',
+      name: 'Org Anizer',
+      email: 'organizer@example.org',
+      image: null,
+      checkInId: 'check-in-1',
+      locale: 'de',
+    };
+    const loader = {
+      userById: { load: jest.fn().mockResolvedValue(organizerEntity) },
+    } as never;
+    const session = { user: { id: 'user-1' } } as UserSession;
+
+    it('returns only id, name and image for the organizer', async () => {
+      const result = await newResolver().organizer(event(), session, loader);
+
+      expect(result).toEqual({ id: 'user-9', name: 'Org Anizer', image: null });
+      expect(result).not.toHaveProperty('email');
+      expect(result).not.toHaveProperty('checkInId');
+    });
+
+    it('returns no organizer for anonymous callers', async () => {
+      const result = await newResolver().organizer(
+        event(),
+        null as unknown as UserSession,
+        loader,
+      );
+
+      expect(result).toBeNull();
+    });
+
+    it('hides the organizer email without volunteer:view in the unit', async () => {
+      const hasRequiredPermissions = jest.fn().mockResolvedValue(false);
+      const result = await newResolver({
+        hasRequiredPermissions,
+      }).organizerEmail(event(), session, loader);
+
+      expect(result).toBeNull();
+      expect(hasRequiredPermissions).toHaveBeenCalledWith('user-1', 'org-1', [
+        'volunteer:view',
+      ]);
+    });
+
+    it('returns the organizer email with volunteer:view in the unit', async () => {
+      const result = await newResolver({
+        hasRequiredPermissions: jest.fn().mockResolvedValue(true),
+      }).organizerEmail(event(), session, loader);
+
+      expect(result).toBe('organizer@example.org');
+    });
+  });
+
   describe('myInvitedAt', () => {
     it('returns null without loading when there is no session user', async () => {
       const resolver = newResolver();

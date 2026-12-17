@@ -1,4 +1,8 @@
-import type { OrganizationUnitAutomationKind, Weekday } from '@repo/data';
+import {
+  type OrganizationUnitAutomationKind,
+  PlannedAttendanceMode,
+  type Weekday,
+} from '@repo/data';
 
 export type AutomationControl = 'leadTime' | 'sendTime';
 
@@ -14,6 +18,9 @@ export interface AutomationDraft {
 export interface ShiftSettingsDraft {
   automations: readonly AutomationDraft[];
   idVerificationEnabled: boolean;
+  plannedAttendanceMode: PlannedAttendanceMode;
+  /** Exact time tracking (QR check-in); see `withTimeTrackingMethods`. */
+  checkInTimeTrackingEnabled: boolean;
 }
 
 export interface AutomationSaveInput {
@@ -31,6 +38,8 @@ export interface AutomationSave {
 export interface ShiftSettingsSavePlan {
   automations: AutomationSave[];
   idVerificationEnabled: boolean | null;
+  plannedAttendanceMode: PlannedAttendanceMode | null;
+  checkInTimeTrackingEnabled: boolean | null;
 }
 
 function cloneAutomation(automation: AutomationDraft): AutomationDraft {
@@ -42,6 +51,8 @@ export function cloneShiftSettingsDraft(
 ): ShiftSettingsDraft {
   return {
     idVerificationEnabled: draft.idVerificationEnabled,
+    plannedAttendanceMode: draft.plannedAttendanceMode,
+    checkInTimeTrackingEnabled: draft.checkInTimeTrackingEnabled,
     automations: draft.automations.map(cloneAutomation),
   };
 }
@@ -100,6 +111,14 @@ export function planShiftSettingsSave(
       saved.idVerificationEnabled === draft.idVerificationEnabled
         ? null
         : draft.idVerificationEnabled,
+    plannedAttendanceMode:
+      saved.plannedAttendanceMode === draft.plannedAttendanceMode
+        ? null
+        : draft.plannedAttendanceMode,
+    checkInTimeTrackingEnabled:
+      saved.checkInTimeTrackingEnabled === draft.checkInTimeTrackingEnabled
+        ? null
+        : draft.checkInTimeTrackingEnabled,
   };
 }
 
@@ -108,7 +127,12 @@ export function isShiftSettingsDirty(
   draft: ShiftSettingsDraft,
 ): boolean {
   const plan = planShiftSettingsSave(saved, draft);
-  return plan.automations.length > 0 || plan.idVerificationEnabled !== null;
+  return (
+    plan.automations.length > 0 ||
+    plan.idVerificationEnabled !== null ||
+    plan.plannedAttendanceMode !== null ||
+    plan.checkInTimeTrackingEnabled !== null
+  );
 }
 
 export function automationsTurningOn(
@@ -180,9 +204,42 @@ export function markAutomationSaved(
   };
 }
 
-export function markIdVerificationSaved(
-  saved: ShiftSettingsDraft,
-  enabled: boolean,
+/**
+ * Sets how the unit tracks times. Exact (QR check-in) and simplified
+ * (planned attendance, mode other than OFF) may both be on; a change that
+ * would switch off the last one is ignored — a unit always tracks times.
+ */
+export function withTimeTrackingMethods(
+  draft: ShiftSettingsDraft,
+  patch: {
+    checkInTimeTrackingEnabled?: boolean;
+    plannedAttendanceMode?: PlannedAttendanceMode;
+  },
 ): ShiftSettingsDraft {
-  return { ...saved, idVerificationEnabled: enabled };
+  const next: ShiftSettingsDraft = {
+    ...draft,
+    checkInTimeTrackingEnabled:
+      patch.checkInTimeTrackingEnabled ?? draft.checkInTimeTrackingEnabled,
+    plannedAttendanceMode:
+      patch.plannedAttendanceMode ?? draft.plannedAttendanceMode,
+  };
+  const anyOn =
+    next.checkInTimeTrackingEnabled ||
+    next.plannedAttendanceMode !== PlannedAttendanceMode.Off;
+  return anyOn ? next : draft;
+}
+
+/** Marks the org unit fields (ID check, time tracking) as saved. */
+export function markUnitSettingsSaved(
+  saved: ShiftSettingsDraft,
+  fields: Partial<
+    Pick<
+      ShiftSettingsDraft,
+      | 'idVerificationEnabled'
+      | 'plannedAttendanceMode'
+      | 'checkInTimeTrackingEnabled'
+    >
+  >,
+): ShiftSettingsDraft {
+  return { ...saved, ...fields };
 }

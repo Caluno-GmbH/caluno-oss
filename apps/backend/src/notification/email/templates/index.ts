@@ -6,6 +6,7 @@ export { eventDetailsChangedTemplate } from './event-details-changed.template';
 export { eventInvitedTemplate } from './event-invited.template';
 export { eventJoinedTemplate } from './event-joined.template';
 export { eventRemovedTemplate } from './event-removed.template';
+export { firstOrganizationCreatedTemplate } from './first-organization-created.template';
 export { membershipApprovedTemplate } from './membership-approved.template';
 export { membershipLeftTemplate } from './membership-left.template';
 export { membershipRejectedTemplate } from './membership-rejected.template';

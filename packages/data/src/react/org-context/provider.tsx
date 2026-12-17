@@ -27,8 +27,7 @@ interface RootOrgUnitContextData extends BaseOrgUnitContextData {
 }
 
 export type OrgUnitContextData =
-  | NestedOrgUnitContextData
-  | RootOrgUnitContextData;
+  NestedOrgUnitContextData | RootOrgUnitContextData;
 
 interface OrgContextValue {
   org: OrgUnitContextData;

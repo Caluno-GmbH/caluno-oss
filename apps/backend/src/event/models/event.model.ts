@@ -1,8 +1,9 @@
 import { Field, ID, Int, ObjectType } from '@nestjs/graphql';
 import { createPaginatedResponseType } from '../../graphql/paginated-response.model';
 import { JoinStatus } from '../../shared/enums/join-status.enum';
+import { type FocalPoint, FocalPointModel } from '../../shared/focal-point';
 import { Shift } from '../../shift/models/shift.model';
-import { User } from '../../user/models/user.model';
+import { PublicUser } from '../../user/models/public-user.model';
 import { EventInviteStatus } from '../enums';
 
 @ObjectType()
@@ -23,10 +24,10 @@ export class Event {
   location?: string | null;
 
   @Field(() => String, { nullable: true })
-  logoUrl?: string | null;
-
-  @Field(() => String, { nullable: true })
   coverUrl?: string | null;
+
+  @Field(() => FocalPointModel, { nullable: true })
+  coverFocalPoint?: FocalPoint | null;
 
   @Field(() => String, { nullable: true })
   coverImageUrl?: string | null;
@@ -34,8 +35,15 @@ export class Event {
   @Field(() => ID)
   organizationUnitId!: string;
 
-  @Field(() => User, { nullable: true })
-  organizer?: User | null;
+  @Field(() => PublicUser, { nullable: true })
+  organizer?: PublicUser | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Organizer's email. Only returned to users with volunteer:view in the event's unit.",
+  })
+  organizerEmail?: string | null;
 
   @Field(() => Date)
   startsAt!: Date;

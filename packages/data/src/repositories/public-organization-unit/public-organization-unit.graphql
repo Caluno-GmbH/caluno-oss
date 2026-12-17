@@ -1,4 +1,4 @@
-fragment PublicOrganizationUnitFields on OrganizationUnit {
+fragment PublicOrganizationUnitFields on PublicOrganizationUnit {
   id
   name
   slug
@@ -51,7 +51,7 @@ fragment PublicOrgShiftFields on Shift {
   }
 }
 
-fragment PublicOrganizationUnitRequiredForms on OrganizationUnit {
+fragment PublicOrganizationUnitRequiredForms on PublicOrganizationUnit {
   requiredForms {
     form {
       id

@@ -17,6 +17,10 @@
   },
   "Auth": {
     "brandName": "caluno",
+    "passwordToggle": {
+      "show": "Show password",
+      "hide": "Hide password"
+    },
     "joinTitle": "Join {orgName}",
     "poweredBy": "Powered by",
     "forgotPassword": {
@@ -68,7 +72,7 @@
       "missingToken": "This link is incomplete. Please request a new one.",
       "newPasswordLabel": "New password",
       "passwordMismatch": "Passwords do not match",
-      "passwordPlaceholder": "••••••••",
+      "passwordPlaceholder": "At least 8 characters",
       "passwordTooShort": "Use at least 8 characters.",
       "passwordTooWeak": "That password is too easy to guess. Try a longer password with letters, numbers, and symbols.",
       "resetFailed": "Failed to reset password. Please request a new reset link.",
@@ -89,7 +93,7 @@
       "lastnamePlaceholder": "Doe",
       "namePartsRequired": "Please enter your first and last name.",
       "passwordLabel": "Password",
-      "passwordPlaceholder": "••••••••",
+      "passwordPlaceholder": "At least 8 characters",
       "passwordTooShort": "Use at least 8 characters.",
       "passwordTooWeak": "That password is too easy to guess. Try a longer password with letters, numbers, and symbols.",
       "privacyAcknowledge": "I have read and acknowledge the <privacyLink>Privacy Policy</privacyLink>.",
@@ -148,13 +152,17 @@
     "myQrCodeTab": "My QR code",
     "noShiftsFound": "No assignments found",
     "noVolunteersFound": "No volunteers found",
-    "notInShiftDescription": "This volunteer hasn't joined this assignment yet.",
-    "addToShiftButton": "Add to assignment",
-    "addToShiftError": "We couldn't add this volunteer to the assignment. Please try again.",
-    "shiftFullTitle": "This assignment is full",
-    "shiftFullDescription": "Add {name} anyway?",
-    "shiftFullConfirm": "Add anyway",
-    "notInShiftTitle": "Not part of this assignment",
+    "notSignedUpTitle": "Not planned into this assignment",
+    "notSignedUpStatus": {
+      "invited": "Invited, but hasn't accepted yet.",
+      "awaitingApproval": "Waiting for approval to join.",
+      "waitlist": "On the waitlist.",
+      "declined": "Declined the invite.",
+      "cancelled": "Cancelled their sign-up."
+    },
+    "notSignedUpAddsToShift": "Checking them in adds them to the assignment.",
+    "rejectedFromShiftTitle": "Rejected for this assignment",
+    "rejectedFromShiftDescription": "They can't be checked in for this assignment.",
     "notMemberButton": "Invite",
     "notMemberButtonAria": "Invite to {unit}",
     "inviteSent": "Invitation sent",
@@ -176,6 +184,7 @@
     "pendingMembershipTitleNamed": "{name} wants to join {unit}",
     "acceptRequiresUnitManager": "Only someone who manages {unit} can accept this request.",
     "qrScannerTab": "QR Scanner",
+    "plannedHint": "Planned into this assignment",
     "readyBannerTitle": "Good to go",
     "saveSelection": "Save selection",
     "scanACode": "Scan a code",
@@ -195,28 +204,30 @@
     "unavailableDescription": "The scanned code doesn't match a volunteer in any of your org units.",
     "unavailableTitle": "Can't check in this person",
     "agreementNoTemplateTitle": "No agreement template set up",
-    "agreementNoTemplateManageBody": "Set up the template first to create contracts with volunteers.",
-    "agreementNoTemplateNoRightsBody": "There's no agreement template for {reimbursementType} appointments yet. Ask {admins} to set one up.",
+    "agreementNoTemplateManageBody": "Set up the template first to create agreements with volunteers.",
+    "agreementNoTemplateNoRightsBody": "There's no agreement template for {reimbursementType} assignments yet. Ask {admins} to set one up.",
     "agreementSetUpTemplateButton": "Set up template",
     "agreementNoContractTitle": "No active agreement",
-    "agreementNoContractManageBody": "This volunteer doesn't have an active agreement for {reimbursementType} appointments.",
-    "agreementNoContractNoRightsBody": "This volunteer doesn't have an active agreement for {reimbursementType} appointments. Ask {admins} to create one.",
+    "agreementNoContractManageBody": "This volunteer doesn't have an active agreement for {reimbursementType} assignments.",
+    "agreementNoContractNoRightsBody": "This volunteer doesn't have an active agreement for {reimbursementType} assignments. Ask {admins} to create one.",
     "agreementCreateButton": "Create agreement",
     "agreementAwaitingCountersignTitle": "Agreement needs a countersignature",
-    "agreementAwaitingCountersignManageBody": "The agreement for {reimbursementType} appointments is waiting for your organisation to countersign.",
-    "agreementAwaitingCountersignNoRightsBody": "The agreement for {reimbursementType} appointments is waiting to be countersigned. Ask {admins} to complete it.",
+    "agreementAwaitingCountersignManageBody": "The agreement for {reimbursementType} assignments is waiting for your organisation to countersign.",
+    "agreementAwaitingCountersignNoRightsBody": "The agreement for {reimbursementType} assignments is waiting to be countersigned. Ask {admins} to complete it.",
     "agreementCountersignButton": "Countersign",
     "agreementAwaitingVolunteerTitle": "Agreement not signed yet",
-    "agreementAwaitingVolunteerBody": "This volunteer hasn't signed their agreement for {reimbursementType} appointments. Ask them to open their app and sign it before they start.",
+    "agreementAwaitingVolunteerBody": "This volunteer hasn't signed their agreement for {reimbursementType} assignments. Ask them to open their app and sign it before they start.",
     "agreementColleagues": "{name} or any other colleague with reimbursement access",
-    "unverifiedCheckInButton": "Unverified checkin",
+    "checkInAnywayButton": "Check in anyway",
     "unverifiedCheckInConfirmTitle": "Check in without a valid agreement?",
-    "unverifiedCheckInConfirmBody": "You can check them in, but they won't be able to get reimbursed without the contract.",
+    "unverifiedCheckInConfirmBody": "You can check them in, but they won't be able to get reimbursed without the agreement.",
     "unverifiedCheckInConfirmAction": "Check in anyway",
     "cancel": "Cancel",
     "unrelatedVolunteerTitle": "Volunteer not yet in your org units",
     "unrelatedVolunteerDescription": "Invite them to the selected org unit to continue.",
-    "pollExpiredButton": "Still waiting? Refresh status"
+    "pollExpiredButton": "Still waiting? Refresh status",
+    "checkInOffTitle": "No check-in here",
+    "checkInOffDescription": "Exact time tracking is off in your organisation units. This person doesn't belong to any of them."
   },
   "Common": {
     "avatarAlt": "Avatar of {name}",
@@ -252,7 +263,11 @@
     "toggleTheme": "Toggle theme",
     "view": "View",
     "yes": "Yes",
-    "done": "Done"
+    "done": "Done",
+    "unsavedChangesTitle": "Unsaved changes",
+    "unsavedChangesDescription": "You have unsaved changes. If you leave now, your changes will be lost.",
+    "unsavedChangesStay": "Keep editing",
+    "unsavedChangesLeave": "Leave without saving"
   },
   "Error": {
     "digestLabel": "ID: {digest}",
@@ -262,6 +277,7 @@
       "description": "The page you're looking for doesn't exist.",
       "title": "Page not found"
     },
+    "reconnecting": "We'll try again automatically…",
     "reloadPage": "Reload page",
     "title": "Something went wrong",
     "tryAgain": "Try again"
@@ -362,11 +378,10 @@
       "title": "No events yet"
     },
     "form": {
-      "coverUrlLabel": "Cover URL",
+      "coverUrlLabel": "Add image",
       "endsAtLabel": "End",
       "locationLabel": "Location",
       "locationPlaceholder": "e.g. Stadtpark",
-      "logoUrlLabel": "Logo URL",
       "startsAtLabel": "Start",
       "titleLabel": "Title",
       "titlePlaceholder": "e.g. Summer festival",
@@ -495,7 +510,7 @@
   },
   "ShiftSettings": {
     "page": {
-      "title": "Assignments and check-in",
+      "title": "Assignments and time tracking",
       "subtitle": "Settings for assignments in {orgName}."
     },
     "actions": {
@@ -522,6 +537,33 @@
       "checkIn": {
         "title": "Check-in",
         "description": "How volunteers are checked in on site."
+      },
+      "timeTracking": {
+        "title": "Time tracking",
+        "description": "How volunteers' times are tracked."
+      }
+    },
+    "plannedAttendance": {
+      "exact": {
+        "title": "Exact time tracking",
+        "help": "With QR code check-in",
+        "offHint": "Scanning a QR code opens the person's profile. Nobody is checked in."
+      },
+      "simplified": {
+        "title": "Simplified time tracking",
+        "help": "Based on planning"
+      },
+      "bothHint": "Anyone who was checked in keeps their check-in time. Everyone else gets the planned time.",
+      "lastMethodHint": "One way of tracking times always stays on.",
+      "modeLegend": "When are times tracked?",
+      "confirm": {
+        "title": "After confirmation",
+        "help": "After each assignment, you get a task. You deselect anyone who wasn't there. Only then are the times tracked."
+      },
+      "auto": {
+        "title": "Automatically",
+        "help": "When an assignment ends, times are tracked for everyone who signed up. You can delete the times of volunteers who weren't there afterwards.",
+        "warning": "Times are also tracked for people who weren't there, until you delete them."
       }
     }
   },
@@ -712,7 +754,8 @@
     "summary": {
       "total": "Total volunteered"
     },
-    "title": "Your records"
+    "title": "Your records",
+    "fromPlanning": "Taken from planning"
   },
   "Navigation": {
     "admin": "Admin",
@@ -736,7 +779,7 @@
     "timesheets": "Tracked times",
     "volunteeringApp": "Volunteering app",
     "volunteers": "Users",
-    "shiftSettings": "Assignments and check-in"
+    "shiftSettings": "Assignments & time tracking"
   },
   "OrgDetail": {
     "aboutHeading": "About us",
@@ -793,8 +836,8 @@
       "legalRepPlaceholder": "e.g. Erika Musterfrau",
       "contactPersonNameLabel": "Contact person name",
       "contactPersonNamePlaceholder": "e.g. Jane Doe",
-      "contactPersonSectionDescription": "Shown to new members in the welcome email and while their request is pending.",
-      "contactPersonSectionTitle": "Contact person for new members",
+      "contactPersonSectionDescription": "New members see this in the welcome email and while their request is pending. Existing volunteers see it as a way to get in touch.",
+      "contactPersonSectionTitle": "Contact person for your volunteers",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Describe this organisational unit",
       "emailLabel": "Email",
@@ -918,7 +961,11 @@
     "saveFailed": "We couldn't update your profile. Please try again.",
     "saved": "Profile updated",
     "termsAndConditions": "Terms and conditions",
-    "title": "Edit profile"
+    "title": "Edit profile",
+    "unsavedChangesTitle": "Unsaved changes",
+    "unsavedChangesDescription": "You have unsaved changes. If you leave now, your changes will be lost.",
+    "unsavedChangesLeave": "Leave without saving",
+    "unsavedChangesStay": "Keep editing"
   },
   "QRScanner": {
     "error": {
@@ -946,6 +993,15 @@
     "submitting": "Submiting form...",
     "submitAll": "Submit all forms",
     "submittingAll": "Submitting all forms..."
+  },
+  "RequiredFormsBanner": {
+    "title": "{count, plural, one {You have 1 form to fill out} other {You have # forms to fill out}}",
+    "description": "Your organisation needs this information from you. Please complete it as soon as possible.",
+    "action": "Fill out forms"
+  },
+  "RequiredFormsGate": {
+    "title": "Open forms",
+    "description": "Your organisation still needs some information from you. Please complete these forms as soon as possible."
   },
   "RequirementForm": {
     "actions": {
@@ -1060,19 +1116,19 @@
       "acknowledge": "I understand that all answers for this form will be permanently deleted.",
       "answersDeleted": "All submission answers for this form will be permanently deleted.",
       "attachmentItem": "{type}: {name}",
-      "attachmentsDetach": "The form will be detached and deleted. The appointments, events, and units themselves are not deleted.",
+      "attachmentsDetach": "The form will be detached and deleted. The assignments, events, and units themselves are not deleted.",
       "attachmentsIntro": "This form is currently required by:",
       "deleting": "Deleting...",
       "intro": "This cannot be undone.",
       "loadError": "Could not load delete details. Try again.",
       "loading": "Loading details…",
-      "noAttachments": "This form is not required by any unit, event, or appointment.",
+      "noAttachments": "This form is not required by any unit, event, or assignment.",
       "submissionCount": "{count, plural, =0 {No submissions yet.} one {# submission will be deleted.} other {# submissions will be deleted.}}",
       "targetType": {
         "EVENT": "Event",
         "ORGANIZATION_UNIT": "Organization unit",
-        "SHIFT": "Appointment",
-        "SHIFT_INSTANCE": "Appointment instance"
+        "SHIFT": "Assignment",
+        "SHIFT_INSTANCE": "Assignment occurrence"
       },
       "title": "Delete “{name}”?"
     },
@@ -1104,7 +1160,9 @@
       "noForms": "No forms yet. Create your first form.",
       "noFormsMatch": "No forms match the current filters.",
       "searchBlocks": "Search blocks...",
-      "searchForms": "Search forms..."
+      "searchForms": "Search forms...",
+      "subtitle": "Manage requirement forms for the whole organisation",
+      "title": "Requirement forms"
     },
     "fieldForm": {
       "add": "Add",
@@ -1316,7 +1374,6 @@
       "title": "Roles"
     },
     "permissions": {
-      "all": "All",
       "descriptions": {
         "checkInManage": "Look up volunteers; see which assignments are available for check-in; check volunteers in or out; add people to assignments; invite people to the organisation and approve join requests from this screen.",
         "orgEdit": "Change the organisation profile; create, rename, or delete units they belong to; turn ID verification on or off per unit; add requirement forms to the organisation.",
@@ -1341,8 +1398,6 @@
         "volunteerEdit": "Edit",
         "volunteerView": "View"
       },
-      "none": "None",
-      "partial": "Partial",
       "titles": {
         "checkIn": "Check-in",
         "organization": "Organisation wide settings",
@@ -1420,7 +1475,9 @@
     "calendar": {
       "nextAria": "Next",
       "prevAria": "Previous",
-      "week": "Week {week}"
+      "week": "Week {week}",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all"
     },
     "card": {
       "inviteAria": "Invite",
@@ -1429,10 +1486,18 @@
       "openInstanceAria": "Open",
       "waitlist": "Waitlist",
       "waitlistInviteError": "We couldn't invite this volunteer. Please try again.",
-      "waitlistInviteSuccess": "Volunteer invited to the assignment"
+      "waitlistInviteSuccess": "Volunteer invited to the assignment",
+      "recurring": "Recurring assignment: {pattern}",
+      "recurringOther": "Recurring assignment",
+      "staffing": {
+        "none": "No one has accepted yet",
+        "belowMin": "{count} of at least {min} volunteers accepted",
+        "ofMax": "{count} of {max} spots filled",
+        "noMax": "{count, plural, one {# volunteer accepted} other {# volunteers accepted}}"
+      }
     },
     "checkIn": {
-      "checkInForAnotherShift": "Check in for another appointment instead",
+      "checkInForAnotherShift": "Check in for another assignment instead",
       "checkOut": "Check-out",
       "checkOutError": "Could not check out volunteer",
       "checkOutLoading": "Checking out {name}…",
@@ -1471,6 +1536,7 @@
         "title": "Forms required to join",
         "updateFailedToast": "We couldn't update the required forms. Please try again."
       },
+      "seriesInformationTitle": "Assignment series information",
       "statusLabel": "Status",
       "urgentCallLabel": "Urgent call",
       "urgentCallNotified": "{count, plural, one {# volunteer notified} other {# volunteers notified}}",
@@ -1478,7 +1544,12 @@
       "urgentCallSentByPrefix": "Sent by",
       "urgentCallAutomaticBadge": "Automatic",
       "urgentCallHistoryCount": "{count, plural, one {# call} other {# calls}}",
-      "visibilityLabel": "Visibility"
+      "visibilityLabel": "Visibility",
+      "datesTitle": "Occurrences ({count})",
+      "tabs": {
+        "calendar": "Calendar",
+        "list": "List"
+      }
     },
     "editInstanceForm": {
       "applyToAllDescription": "Changes apply to every future occurrence of this assignment. Earlier edits to single occurrences will be overwritten. Past occurrences stay as they are.",
@@ -1488,7 +1559,7 @@
       "clearFilters": "Clear all filters",
       "description": "Get started by creating your first assignment and inviting volunteers.",
       "noMatchDescription": "Try adjusting or clearing your filters to see more results.",
-      "noMatchTitle": "No appointments match your filters",
+      "noMatchTitle": "No assignments match your filters",
       "title": "No assignments yet"
     },
     "eventBadge": "Event",
@@ -1641,9 +1712,8 @@
     "loading": "Loading...",
     "notFound": "Assignment not found.",
     "page": {
-      "paginationName": "assignments",
+      "paginationName": "occurrences",
       "createButton": "Create assignment",
-      "subtitle": "Assignment details and volunteers",
       "title": "Assignments"
     },
     "recurrence": {
@@ -1668,6 +1738,47 @@
       "description": "Please try again or scan a different copy of the QR ID.",
       "invalidToast": "Not a valid check-in ID. Please try again.",
       "title": "Invalid check-in ID"
+    },
+    "seatOffer": {
+      "back": "Back",
+      "cancelBody": "Your place is freed up right away, and the organisation is notified.",
+      "cancelBodyWithOffer": "Your place is freed up right away, and the organisation is notified. This also ends your offer.",
+      "cancelFully": "Cancel completely",
+      "cancelOption": "Cancel",
+      "cancelOptionBody": "You definitely can't come. Your place is freed up right away.",
+      "cancelTitle": "Cancel the assignment on {date}",
+      "chooseBody": "No problem. Choose what works for you.",
+      "chooseTitle": "Can't make it on {date}?",
+      "confirmCancel": "Cancel",
+      "contactBody": "Your organisation now has to find a replacement quickly. Could you briefly get in touch {person, select, none {with them} other {with {person}}}? That helps a lot.",
+      "contactEmail": "Write an email",
+      "contactMailBody": "Hello,\n\nunfortunately I can't come to the assignment “{title}” on {date}.\n\nBest regards",
+      "contactMailSubject": "Cancellation for {date} – {title}",
+      "contactShortNotice": "This is very short notice.",
+      "discoveryBadge": "{n, plural, one {# place} other {# places}} to take over",
+      "discoveryHeader": "Someone is looking for a replacement. Can you take over?",
+      "offerFailed": "That didn't work. Please try again.",
+      "offerOption": "Offer your place",
+      "offerOptionBody": "Other volunteers can take it over. Until then you stay planned in.",
+      "offeredBadge": "Place offered",
+      "offeredNote": "If someone takes over your place, you get a confirmation and are signed out. Until then you're planned in. Your offer ends about 5 hours before the start.",
+      "outcomeCancelledBody": "Thanks for letting us know. Your place is free again, and the organisation knows.",
+      "outcomeCancelledBodyShort": "Thanks for letting us know. Your place is free again.",
+      "outcomeCancelledBodyShortNoContact": "Thanks for letting us know. Your place is free again. Because it's such short notice, please also contact your coordination.",
+      "outcomeCancelledTitle": "You cancelled",
+      "outcomeDone": "Done",
+      "outcomeOfferedBody": "You stay planned in until someone takes over your place.",
+      "outcomeOfferedStep1": "People on the waitlist are notified right away. Other volunteers can see your place too.",
+      "outcomeOfferedStep2": "If someone takes over your place, you get a confirmation and are signed out.",
+      "outcomeOfferedStep3": "If nobody does, your offer ends about 5 hours before the start. We'll remind you then that you're still planned in.",
+      "outcomeOfferedTitle": "Your place is offered",
+      "stay": "Stay signed up",
+      "takeOverCta": "Take over the place",
+      "takenOver": "You're taking over an offered place",
+      "toTakeOver": "{n} to take over",
+      "withdraw": "Withdraw offer",
+      "withdrawn": "Offer withdrawn",
+      "withdrawnBody": "You're in as planned."
     },
     "selector": {
       "chooseShift": "Choose an assignment",
@@ -1724,10 +1835,9 @@
       "visibility": "Visibility",
       "location": "Location",
       "staffing": "Staffing",
-      "recurrenceSince": "Since {date}",
-      "expandOccurrences": "Expand occurrences",
       "pendingCount": "{count, plural, one {# pending invite} other {# pending invites}}",
-      "collapseOccurrences": "Collapse occurrences"
+      "recurringHint": "Recurring assignment: see all occurrences",
+      "date": "Date"
     },
     "filter": {
       "location": "Location",
@@ -1832,6 +1942,8 @@
     "joinedNote": "You're signed up for this assignment.",
     "later": "Later",
     "locationDivider": "·",
+    "nextInstanceCta": "Go to next date",
+    "pastInstanceNote": "This date is in the past. Signing up is no longer possible.",
     "pendingMembershipNote": "Your membership request is pending. You will be added to this assignment once approved.",
     "pendingApprovalNote": "Your request is pending. You will be notified, once your request was decided.",
     "pickDayLabel": "Choose a day",
@@ -1856,15 +1968,55 @@
       "clear": "Remove",
       "dropHint": "Drag and drop a file here, or click to browse",
       "failed": "The upload didn't work. Please try again.",
-      "documentHint": "PDF, JPEG, PNG, WebP, or GIF, up to 10 MB",
-      "imageHint": "Recommended: JPEG, PNG, or WebP, up to 10 MB",
+      "documentHint": "PDF, JPEG, PNG or WebP up to 10 MB",
+      "imageHint": "Recommended: JPEG, PNG, or WebP up to 10 MB",
       "invalidFileType": "This file type is not allowed. Use JPEG, PNG, or WebP.",
-      "invalidFileTypeDocument": "This file type is not allowed. Use PDF, JPEG, PNG, or WebP.",
+      "invalidFileTypeDocument": "This file type is not allowed. Use PDF, JPEG, PNG or WebP.",
       "label": "Upload file",
       "previewAlt": "Uploaded file preview",
       "replace": "Replace",
       "uploaded": "File uploaded",
       "uploading": "Uploading..."
+    },
+    "focalPoint": {
+      "button": "Focus",
+      "title": "Set focus",
+      "hint": "Drag the dot onto what must always stay visible.",
+      "reset": "Reset",
+      "frameLabel": "Image: click, drag or use the arrow keys to set the focus",
+      "volunteersHeading": "This is how volunteers will see your image:",
+      "organizersHeading": "This is how organisers see your image:",
+      "placements": {
+        "eventPagePhone": {
+          "title": "Event page on a phone",
+          "description": "At the very top of the page."
+        },
+        "eventPageDesktop": {
+          "title": "Event page on a computer",
+          "description": "At the very top of the page, very wide."
+        },
+        "discoverAssignments": {
+          "title": "Discover: this event's assignments",
+          "description": "Above each assignment in the list."
+        },
+        "eventOverview": {
+          "title": "Events overview",
+          "description": "Card in your events overview."
+        },
+        "assignmentPagePhone": {
+          "title": "Assignment page on a phone",
+          "description": "At the very top of the page."
+        },
+        "assignmentPageDesktop": {
+          "title": "Assignment page on a computer",
+          "description": "At the very top of the page, very wide."
+        },
+        "assignmentDetail": {
+          "title": "Assignment detail page",
+          "description": "Cover image on the detail page."
+        }
+      },
+      "position": "Focus at {x}% from the left and {y}% from the top"
     }
   },
   "DataTable": {
@@ -1949,7 +2101,9 @@
       "emailsCopied": "{count, plural, one {1 email address copied} other {# email addresses copied}}",
       "loading": "Loading timesheets…",
       "truncatedNotice": "Showing the first 50,000 entries. Narrow the filters to see the full set.",
-      "loadError": "Could not load time entries. Please try again."
+      "loadError": "Could not load time entries. Please try again.",
+      "fromPlanningAuto": "automatically from planning",
+      "fromPlanningConfirmed": "from planning · confirmed by {name}"
     },
     "csv": {
       "volunteerName": "Volunteer Name",
@@ -1968,7 +2122,7 @@
       "endedAtRequired": "Please enter an end time.",
       "organizationUnitRequired": "Please select an organisation unit.",
       "shiftInstanceRequired": "Please select an assignment date.",
-      "startAfterShiftEnd": "Check-in can't be later than the appointment end ({end})",
+      "startAfterShiftEnd": "Check-in can't be later than the assignment end ({end})",
       "startedAtRequired": "Please enter a start time.",
       "timeEntryIdRequired": "Time entry ID is required",
       "volunteerRequired": "Please select a volunteer."
@@ -1977,7 +2131,7 @@
       "status": "Status",
       "statusPlaceholder": "All statuses",
       "shift": "Shift",
-      "shiftPlaceholder": "All appointments",
+      "shiftPlaceholder": "All assignments",
       "volunteer": "Volunteer",
       "volunteerPlaceholder": "All volunteers",
       "date": "Date",
@@ -1986,7 +2140,7 @@
       "locationPlaceholder": "All locations",
       "locationEmpty": "No locations found",
       "sheetTitle": "Filters",
-      "shiftEmpty": "No appointments found",
+      "shiftEmpty": "No assignments found",
       "volunteerEmpty": "No volunteers found",
       "dateFromOnly": "from {date}",
       "dateToOnly": "until {date}"
@@ -2077,7 +2231,23 @@
       "submittedForms": "Submitted forms",
       "titleFallback": "Volunteer",
       "userInfo": "Personal information",
-      "zipLabel": "Postal code"
+      "zipLabel": "Postal code",
+      "activity": {
+        "title": "Assignments",
+        "hours": "{hours, number, ::.#} h",
+        "statWeek": "This week",
+        "tabUpcoming": "Upcoming ({count})",
+        "tabPast": "Past ({count})",
+        "statusAttended": "Attended",
+        "emptyUpcoming": "Not planned into any assignment right now.",
+        "emptyPast": "No past assignments yet.",
+        "showAll": "Show all {count}",
+        "showLess": "Show less",
+        "statusCancelled": "Cancelled",
+        "statPlanned": "planned",
+        "statUpcoming": "{hours, number, ::.#} h of it upcoming",
+        "loadError": "Assignments could not be loaded."
+      }
     },
     "configureView": {
       "label": "Configure view",
@@ -2173,6 +2343,7 @@
     "timerVolunteering": "You're volunteering for {time}",
     "todayButton": "Today",
     "waitlistBadge": "You're on the waitlist",
+    "daily": "Daily",
     "weekly": "Weekly",
     "yourEventsEmpty": "You have no upcoming events.",
     "yourEventsHeading": "Your events",
@@ -2290,5 +2461,194 @@
   "AdminWelcome": {
     "title": "Welcome to {orgUnitName}",
     "metaTitle": "Welcome"
+  },
+  "CalendarExport": {
+    "addToCalendar": "Add to calendar",
+    "downloadAll": "Download assignments and events",
+    "downloadAllShort": "All",
+    "calendarName": "Caluno – my dates",
+    "allFileName": "caluno my dates",
+    "joinedTitle": "You're in!",
+    "joinedBodyShift": "Great to have you. Add the assignment to your calendar now so you don't lose track of it.",
+    "joinedBodyEvent": "Great to have you. Add the event to your calendar now so you don't lose track of it.",
+    "joinedDone": "Done",
+    "addToCalendarShort": "To calendar"
+  },
+  "Onboarding": {
+    "steps": {
+      "organisation": "Organisation",
+      "assignment": "First assignment",
+      "account": "Create account",
+      "trial": "Start trial"
+    },
+    "trust": "No payment details needed. You'll find the privacy policy <privacyLink>here.</privacyLink>",
+    "organisation": {
+      "heading": "Set up your organisation",
+      "subtitle": "Ready in two minutes!",
+      "nameLabel": "Organisation name",
+      "namePlaceholder": "e.g. Altonaer Lesepaten",
+      "emailLabel": "Contact email",
+      "emailHint": "· this is where we'll reach your organisation",
+      "emailPlaceholder": "contact@org.org",
+      "volunteerCountLabel": "Number of volunteers",
+      "volunteerCountHint": "· a rough estimate is fine",
+      "volunteerCountPlaceholder": "e.g. 15",
+      "descriptionLabel": "Description",
+      "descriptionHint": "· optional",
+      "descriptionPlaceholder": "What are you about?",
+      "phoneLabel": "Phone",
+      "phoneHint": "· optional",
+      "phonePlaceholder": "+49 …",
+      "websiteLabel": "Website",
+      "websiteHint": "· optional",
+      "websitePlaceholder": "https://…",
+      "addressLabel": "Address",
+      "addressHint": "· optional",
+      "streetPlaceholder": "Street and number",
+      "zipPlaceholder": "ZIP",
+      "cityPlaceholder": "City",
+      "moreDetails": "Additional details",
+      "cta": "Continue to your first assignment",
+      "optional": "optional",
+      "errorRequired": "Please fill in this field.",
+      "errorEmail": "Please enter a valid email address.",
+      "errorUrl": "Please enter a valid web address starting with http:// or https://.",
+      "errorVolunteerCount": "Please enter a whole number, e.g. 15."
+    },
+    "step1": {
+      "headline": "Find out how Caluno <circle>fits your organisation</circle>.",
+      "subtitle": "14 days, all features free. Then you pick the right plan.",
+      "footnote": "Up to 20 volunteers, 5 assignments and simple time tracking stay free forever. Your data stays stored for 3 months after the trial.",
+      "cards": {
+        "inviteTitle": "Invite volunteers",
+        "inviteHint": "Plan your assignments and events the way that suits you. Clear and easy to use.",
+        "projects": "Organise work in projects or locations",
+        "appointments": "Create appointments and manage participants",
+        "events": "Plan assignments and manage sign-ups",
+        "contribution": "Track volunteer hours",
+        "reimbursements": "Handle all kinds of volunteer reimbursements",
+        "eventsHint": "Plan your assignments and events the way that suits you. Clear and easy to use.",
+        "contributionHint": "Every hour contributed, visible and logged",
+        "projectsHint": "Assignments grouped by project or location",
+        "appointmentsHint": "Confirmations and cancellations at a glance",
+        "reimbursementsHint": "Fair reimbursement without the paperwork"
+      }
+    },
+    "assignment": {
+      "heading": "Create your first assignment",
+      "subtitle": "Once the assignment is created, you can invite your volunteers to it directly.",
+      "imageLabel": "Cover image",
+      "imageRemove": "Remove image",
+      "nameLabel": "Assignment name",
+      "namePlaceholder": "e.g. Reading group A",
+      "datePlaceholder": "Select date",
+      "locationLabel": "Location",
+      "locationHint": "· optional",
+      "locationPlaceholder": "e.g. City library, room 2",
+      "instructionsLabel": "What do volunteers do?",
+      "instructionsHint": "· optional",
+      "instructionsPlaceholder": "Briefly describe what happens during this assignment …",
+      "cta": "Continue to trial",
+      "skipCta": "Skip and create later →",
+      "preview": {
+        "placeholder": "Your assignment — live",
+        "placeholderSub": "This is how volunteers will see the assignment.",
+        "join": "Sign up now",
+        "joinCaption": "This is how volunteers see the assignment",
+        "shareUrl": "caluno.org/s/preview"
+      },
+      "errorRequired": "Please fill in this field.",
+      "errorDateRequired": "Please choose a date and time.",
+      "errorEndBeforeStart": "The end must be after the start."
+    },
+    "account": {
+      "signupHeading": "Create your account",
+      "signupSubtitle": "You'll get full rights for {orgName}.",
+      "signupSubtitleGeneric": "Set up your personal account.",
+      "loginHeading": "Welcome back",
+      "loginSubtitle": "Sign in to create your organisation.",
+      "tabSignup": "Create new account",
+      "tabLogin": "Sign in",
+      "firstnameLabel": "First name",
+      "firstnamePlaceholder": "e.g. Maria",
+      "lastnameLabel": "Last name",
+      "lastnamePlaceholder": "e.g. Müller",
+      "emailLabel": "Email address",
+      "emailPlaceholder": "your@email.com",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "At least 8 characters",
+      "legalText": "By registering you accept the <termsLink>Terms of Service</termsLink> and <communityLink>Community Standards</communityLink>. How we process your data is explained in the <privacyLink>Privacy Policy</privacyLink>.",
+      "signupCta": "Create account",
+      "loginCta": "Sign in",
+      "errorEmailTaken": "This email is already registered. Sign in instead.",
+      "errorLogin": "Invalid email or password.",
+      "errorRequired": "Required",
+      "errorEmail": "Please enter a valid email address.",
+      "errorPasswordMin": "At least 8 characters",
+      "passwordHint": "· min. 8 characters",
+      "errorPasswordWeak": "That password is too easy to guess. Try a longer password with letters, numbers, and symbols.",
+      "errorSignupFailed": "We couldn’t create your account. Please check your details and try again.",
+      "errorPasswordMax": "Use at most 128 characters."
+    },
+    "trial": {
+      "panel": {
+        "tagline1": "Volunteering.",
+        "tagline2": "Simply done.",
+        "heading1": "You're",
+        "heading2": "almost",
+        "heading3": "there.",
+        "subtitle": "After that you'll have access to:",
+        "feature1Title": "Assignment planning",
+        "feature1Body": "Create and manage all your assignments",
+        "feature2Title": "Volunteer team",
+        "feature2Body": "Manage all members in one place",
+        "feature3Title": "Time tracking",
+        "feature3Body": "Automatic for every assignment",
+        "feature4Title": "Organisation",
+        "feature4Body": "Roles, units and permissions",
+        "afterStart": "We set up your organisation in seconds. After that you can plan assignments and invite volunteers."
+      },
+      "form": {
+        "heading": "Start your trial",
+        "subtitle": "Try all features for free",
+        "trialDaysUnit": "days",
+        "benefitAllFeatures": "All features unlocked",
+        "benefitUnlimitedAssignments": "Unlimited assignments & events",
+        "benefitVolunteers": "For up to 20 volunteers",
+        "afterFree": "After that, 20 volunteers and 5 assignments per week stay free forever.",
+        "consentLabel": "I accept the <trialTermsLink>Trial Terms</trialTermsLink>, the <servicesAndFeesLink>Service and Fee Overview</servicesAndFeesLink>, Caluno's general <termsLink>Terms of Service</termsLink> and the <avvLink>Data Processing Agreement</avvLink>. I am authorised to represent the organisation.",
+        "cta": "Start trial",
+        "errorNoAuth": "Please create your account first.",
+        "errorConsent": "Please agree to the terms to continue."
+      },
+      "creating": {
+        "heading": "Setting up your organisation …",
+        "body": "Just a moment, please.",
+        "createError": "Something went wrong. Please try again.",
+        "retry": "Try again",
+        "defaultShiftTitle": "My first shift"
+      }
+    }
+  },
+  "InstallApp": {
+    "button": "Install app",
+    "helpTitle": "Add Caluno to your home screen",
+    "helpBody": "Then you can open Caluno with one tap.",
+    "iosStep1": "Tap <share></share> “Share” in the toolbar. If you don’t see it, tap <more></more> first.",
+    "iosStep2": "Scroll down and choose <add></add> “Add to Home Screen”.",
+    "iosStep3": "Tap “Add” in the top right.",
+    "macTitle": "Add Caluno to your Dock",
+    "macBody": "Then you can open Caluno straight from the Dock. Add to Dock is available on macOS Sonoma or later.",
+    "macStep1": "Click <share></share> “Share” in the top right. If you don’t see it, click <overflow></overflow> first.",
+    "macStep2": "Choose “Add to Dock…”.",
+    "macStep3": "Click “Add”.",
+    "manualStep1": "Open your browser’s menu, usually via <menu></menu> in the top or bottom right.",
+    "manualStep2": "Choose “Install app” or “Add to Home screen”.",
+    "inAppTitle": "Open Caluno in your browser",
+    "inAppBody": "This page is open inside another app, where Caluno can't be installed. Open it in Safari or Chrome first.",
+    "inAppStep1": "Tap <menu></menu> and choose “Open in browser”.",
+    "inAppStep2": "Then add Caluno to your home screen from Safari or Chrome.",
+    "dontShowAgain": "Don't show again",
+    "gotIt": "Got it"
   }
 }

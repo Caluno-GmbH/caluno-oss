@@ -32,6 +32,9 @@ export const shiftInstanceInvites = snakeCase.table(
       .$type<ShiftInviteStatus>()
       .notNull(),
     remindedAt: timestamp('reminded_at'),
+    // Maintained by the shift_instance_invites_status_changed_at trigger.
+    statusChangedAt: timestamp('status_changed_at').defaultNow(),
+    seatOfferedAt: timestamp('seat_offered_at'),
     ...timestampColumns,
   },
   (table) => [

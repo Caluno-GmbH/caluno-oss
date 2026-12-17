@@ -6,8 +6,7 @@ import { FieldType } from '@repo/data';
  * never be required
  */
 export type RequiredToggleState =
-  | { disabled: false }
-  | { disabled: true; reasonKey: 'requiredFixedInfoText' };
+  { disabled: false } | { disabled: true; reasonKey: 'requiredFixedInfoText' };
 
 export const requiredToggleState = (
   type: string | FieldType | undefined | null,

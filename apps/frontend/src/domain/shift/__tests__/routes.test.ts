@@ -6,6 +6,7 @@ import {
   parseShiftListQuery,
   pendingVolunteerProfileHref,
   shiftDetailPath,
+  shiftDuplicatePath,
   shiftInvitePath,
 } from '../routes';
 
@@ -147,5 +148,22 @@ describe('pendingVolunteerProfileHref', () => {
     expect(pendingVolunteerProfileHref('a b', 'c&d')).toBe(
       '/admin/a%20b/volunteers?status=PENDING&sheet=volunteer-profile&userId=c%26d',
     );
+  });
+});
+
+describe('shiftDuplicatePath', () => {
+  it('copies the whole series by default', () => {
+    expect(shiftDuplicatePath('org', 'shift')).toBe(
+      '/admin/org/shifts/shift/duplicate',
+    );
+  });
+
+  it('copies a single date when given its instance', () => {
+    expect(
+      shiftDuplicatePath('org', 'shift', {
+        redirectToDetail: true,
+        instanceId: 'inst',
+      }),
+    ).toBe('/admin/org/shifts/shift/duplicate?redirect=detail&instanceId=inst');
   });
 });

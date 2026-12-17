@@ -62,11 +62,10 @@ export function ShiftCardMyShift({
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-3">
         {showDate && (
           <p className="text-sm font-semibold text-foreground">
-            {formatDate(new Date(shiftInstance.actualStartsAt), {
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short',
-            })}
+            {formatDate(
+              new Date(shiftInstance.actualStartsAt),
+              'weekdayDayMonthShort',
+            )}
           </p>
         )}
         {showTime && (

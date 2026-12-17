@@ -484,6 +484,21 @@ export class MembershipService {
       .filter((r): r is RoleEntity => r !== null);
   }
 
+  /** Whether the user holds a membership on any unit of the organization. */
+  async isMemberOfOrganization(
+    userId: string,
+    organizationId: string,
+  ): Promise<boolean> {
+    const memberships = await this.db.query.memberships.findMany({
+      where: { userId },
+      with: { organizationUnit: { columns: { organizationId: true } } },
+    });
+    return memberships.some(
+      (membership) =>
+        membership.organizationUnit?.organizationId === organizationId,
+    );
+  }
+
   /**
    * Returns `true` when the user holds a membership on `organizationUnitId`
    * itself or on any of its ancestors within the same organization. Access
@@ -545,6 +560,41 @@ export class MembershipService {
     }
 
     return false;
+  }
+
+  /**
+   * Rejects unless every user holds a membership on `organizationUnitId` or
+   * one of its ancestors (same rule as {@link isMemberOfUnitOrAncestor}).
+   * NotFound rather than Forbidden, so a foreign user id cannot be told apart
+   * from a missing one.
+   */
+  async assertAllMembersOfUnitOrAncestor(
+    userIds: string[],
+    organizationUnitId: string,
+  ): Promise<void> {
+    const uniqueUserIds = [...new Set(userIds)];
+    if (uniqueUserIds.length === 0) return;
+
+    const unitIds =
+      await this.organizationUnitDataService.listInclusiveAncestorUnitIds(
+        organizationUnitId,
+      );
+    const memberships =
+      unitIds.length === 0
+        ? []
+        : await this.db
+            .selectDistinct({ userId: schema.memberships.userId })
+            .from(schema.memberships)
+            .where(
+              and(
+                inArray(schema.memberships.userId, uniqueUserIds),
+                inArray(schema.memberships.organizationUnitId, unitIds),
+              ),
+            );
+
+    if (memberships.length !== uniqueUserIds.length) {
+      throw new NotFoundGraphQLError('Member not found');
+    }
   }
 
   /**
@@ -1321,26 +1371,48 @@ export class MembershipService {
       );
   }
 
+  /**
+   * A rejected request is hidden from the volunteer rather than deleted: the
+   * row is what keeps the rejection in force, so deleting it would let them
+   * apply again.
+   */
   async removeMembershipRequest(
     id: string,
     userId: string,
   ): Promise<MembershipRequestEntity> {
-    const [deleted] = await this.db
-      .delete(schema.membershipRequests)
-      .where(
-        and(
-          eq(schema.membershipRequests.id, id),
-          eq(schema.membershipRequests.userId, userId),
-        ),
-      )
-      .returning();
-
-    if (!deleted) {
+    const request = await this.db.query.membershipRequests.findFirst({
+      where: { id, userId },
+    });
+    if (!request) {
       throw new NotFoundGraphQLError('Membership request not found');
     }
 
+    // Matching on the status we read stops an admin review that lands in
+    // between from turning a fresh rejection into a delete.
+    const unchanged = and(
+      eq(schema.membershipRequests.id, request.id),
+      eq(schema.membershipRequests.status, request.status),
+    );
+    const dismissed = request.status === MembershipRequestStatus.REJECTED;
+    const [removed] = dismissed
+      ? await this.db
+          .update(schema.membershipRequests)
+          .set({ dismissedAt: new Date() })
+          .where(unchanged)
+          .returning()
+      : await this.db
+          .delete(schema.membershipRequests)
+          .where(unchanged)
+          .returning();
+
+    if (!removed) {
+      throw new ConflictGraphQLError(
+        'The membership request changed, please try again.',
+      );
+    }
+
     const orgUnit = await this.db.query.organizationUnits.findFirst({
-      where: { id: deleted.organizationUnitId },
+      where: { id: removed.organizationUnitId },
     });
     this.postHogService.capture({
       event: POSTHOG_EVENT.MEMBERSHIP_REQUEST_DELETE,
@@ -1348,12 +1420,13 @@ export class MembershipService {
       properties: {
         surface: POSTHOG_SURFACE.VOLUNTEERING,
         organization_id: orgUnit?.organizationId,
-        organization_unit_id: deleted.organizationUnitId,
-        membership_request_id: deleted.id,
+        organization_unit_id: removed.organizationUnitId,
+        membership_request_id: removed.id,
+        dismissed,
       },
     });
 
-    return deleted;
+    return removed;
   }
 
   async getMembershipRequests(
@@ -1390,7 +1463,7 @@ export class MembershipService {
     userId: string,
   ): Promise<MembershipRequestEntity[]> {
     return this.db.query.membershipRequests.findMany({
-      where: { userId },
+      where: { userId, dismissedAt: { isNull: true } },
       with: {
         user: true,
         organizationUnit: true,
@@ -1665,6 +1738,17 @@ export class MembershipService {
             roleId,
           })),
         );
+      }
+
+      // Roles live in their own table, so touch the (already locked)
+      // membership row: its change-feed trigger is what tells other open
+      // pages that this membership changed. Skip it when the role set is
+      // unchanged, so a no-op save writes no feed entry.
+      if (addedIds.length > 0 || removed.length > 0) {
+        await tx
+          .update(schema.memberships)
+          .set({ updatedAt: new Date() })
+          .where(eq(schema.memberships.id, membership.id));
       }
     });
 

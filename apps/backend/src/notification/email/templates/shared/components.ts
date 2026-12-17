@@ -43,6 +43,11 @@ export function strong(content: string): string {
   return `<strong style="color:${colors.ink};font-weight:700">${content}</strong>`;
 }
 
+/** Inline link in brand color. `href` and `label` are escaped. */
+export function link(href: string, label: string): string {
+  return `<a href="${escapeHtml(href)}" style="color:${colors.primary};text-decoration:none">${escapeHtml(label)}</a>`;
+}
+
 /** Primary body copy. */
 export function paragraph(
   content: string,
@@ -232,6 +237,17 @@ export function shiftCard(options: ShiftCardOptions): string {
       </div>
     </a>`,
     { padding: '0' },
+  );
+}
+
+/** Tinted, bordered note inside a card, e.g. to point at an attachment. */
+export function infoBox(title: string, body: string): string {
+  return text(
+    `<div style="background-color:${colors.bg};border:1px solid ${colors.border};border-radius:12px;padding:14px 16px;">
+      <div style="font-weight:700;color:${colors.ink};font-size:14px;line-height:1.5;">${title}</div>
+      <div style="color:${colors.muted};font-size:14px;line-height:1.5;">${body}</div>
+    </div>`,
+    { padding: '0 0 24px' },
   );
 }
 

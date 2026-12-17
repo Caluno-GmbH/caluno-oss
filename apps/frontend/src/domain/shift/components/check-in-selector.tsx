@@ -7,6 +7,7 @@ import {
   CommandItem,
   CommandList,
   cn,
+  PersonName,
 } from '@repo/ui';
 import { UserCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -14,6 +15,7 @@ import { useTranslations } from 'next-intl';
 type Volunteer = {
   checkInId: string;
   name: string;
+  email?: string | null;
 };
 
 type CheckInSelectorProps = {
@@ -47,7 +49,7 @@ export const CheckInSelector = ({
                 isSelected && 'bg-accent text-accent-foreground',
               )}
             >
-              {volunteer.name}
+              <PersonName name={volunteer.name} email={volunteer.email} />
               {isSelected && <UserCheck />}
             </CommandItem>
           );

@@ -1,4 +1,3 @@
-import { PERMISSIONS } from '../../auth/constants';
 import type { OrganizationUnitEntity } from '../../organization/schemas/organization-unit.schema';
 import type { MembershipRequestEntity } from '../schemas/membership-request.schema';
 import { MembershipRequestFieldResolver } from './membership-request-field.resolver';
@@ -35,24 +34,11 @@ const organizationUnit = (
     ...overrides,
   }) as OrganizationUnitEntity;
 
-const newResolver = (deps: {
-  findOrganizationUnitById?: jest.Mock;
-  findUsersWithPermission?: jest.Mock;
-  findUserById?: jest.Mock;
-}) =>
-  new MembershipRequestFieldResolver(
-    {
-      findUsersWithPermission:
-        deps.findUsersWithPermission ?? jest.fn().mockResolvedValue([]),
-    } as never,
-    {
-      findById: deps.findUserById ?? jest.fn().mockResolvedValue(undefined),
-    } as never,
-    {
-      findById:
-        deps.findOrganizationUnitById ?? jest.fn().mockResolvedValue(undefined),
-    } as never,
-  );
+const newResolver = (deps: { findOrganizationUnitById?: jest.Mock }) =>
+  new MembershipRequestFieldResolver({
+    findById:
+      deps.findOrganizationUnitById ?? jest.fn().mockResolvedValue(undefined),
+  } as never);
 
 describe('MembershipRequestFieldResolver', () => {
   describe('contact', () => {
@@ -74,11 +60,7 @@ describe('MembershipRequestFieldResolver', () => {
           phone: '+49 30 123456',
         }),
       );
-      const findUsersWithPermission = jest.fn();
-      const resolver = newResolver({
-        findOrganizationUnitById,
-        findUsersWithPermission,
-      });
+      const resolver = newResolver({ findOrganizationUnitById });
 
       const result = await resolver.contact(request());
 
@@ -87,50 +69,13 @@ describe('MembershipRequestFieldResolver', () => {
         email: 'alex@example.org',
         phone: '+49 30 123456',
       });
-      expect(findUsersWithPermission).not.toHaveBeenCalled();
     });
 
-    it('falls back to the first volunteer admin when org-unit contact is unset', async () => {
+    it('returns null when org-unit contact is unset', async () => {
       const findOrganizationUnitById = jest
         .fn()
         .mockResolvedValue(organizationUnit());
-      const findUsersWithPermission = jest
-        .fn()
-        .mockResolvedValue([{ id: 'admin-1' }]);
-      const findUserById = jest.fn().mockResolvedValue({
-        id: 'admin-1',
-        name: 'Admin User',
-        email: 'admin@example.org',
-      });
-      const resolver = newResolver({
-        findOrganizationUnitById,
-        findUsersWithPermission,
-        findUserById,
-      });
-
-      const result = await resolver.contact(request());
-
-      expect(result).toEqual({
-        name: 'Admin User',
-        email: 'admin@example.org',
-        phone: null,
-      });
-      expect(findUsersWithPermission).toHaveBeenCalledWith(
-        'unit-1',
-        PERMISSIONS.VOLUNTEER_EDIT,
-      );
-      expect(findUserById).toHaveBeenCalledWith('admin-1');
-    });
-
-    it('returns null when org-unit contact is unset and no admin is found', async () => {
-      const findOrganizationUnitById = jest
-        .fn()
-        .mockResolvedValue(organizationUnit());
-      const findUsersWithPermission = jest.fn().mockResolvedValue([]);
-      const resolver = newResolver({
-        findOrganizationUnitById,
-        findUsersWithPermission,
-      });
+      const resolver = newResolver({ findOrganizationUnitById });
 
       const result = await resolver.contact(request());
 

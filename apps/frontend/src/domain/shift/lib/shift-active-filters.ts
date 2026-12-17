@@ -2,11 +2,7 @@ import type { ShiftVisibility } from '@repo/data';
 import type { TableToolbarActiveFilter } from '@repo/ui';
 
 export type ShiftFilterField =
-  | 'q'
-  | 'location'
-  | 'visibility'
-  | 'date'
-  | 'fill';
+  'q' | 'location' | 'visibility' | 'date' | 'fill';
 
 export interface ShiftFilterValues {
   q: string;

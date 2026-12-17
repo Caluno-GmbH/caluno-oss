@@ -8,6 +8,7 @@ import {
   emailTheme,
   escapeHtml,
   heading,
+  infoBox,
   note,
   paragraph,
   renderEmail,
@@ -86,6 +87,7 @@ export async function shiftInstanceJoinApprovedTemplate(
       padding: '0 0 16px',
     })}
     ${detailTable(buildDetailRows(data, context))}
+    ${infoBox(t('calendarAttachment.title'), t('calendarAttachment.body'))}
     ${button({ href: shiftUrl, label: t('shiftInstanceJoinApproved.buttonLabel') })}
     ${divider('0 0 16px')}
     ${note(t('shiftInstanceJoinApproved.note'))}
@@ -93,6 +95,7 @@ export async function shiftInstanceJoinApprovedTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceJoinApprovedTemplate',
+    t,
     subject: t('shiftInstanceJoinApproved.subject', {
       shiftTitle: data.shiftTitle,
       organizationName: data.organizationUnitName,

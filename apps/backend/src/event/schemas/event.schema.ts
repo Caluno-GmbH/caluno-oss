@@ -1,6 +1,7 @@
 import {
   boolean,
   index,
+  jsonb,
   snakeCase,
   text,
   timestamp,
@@ -9,6 +10,7 @@ import {
 import { users } from '../../auth/schemas/auth.schema';
 import { idColumn, timestampColumns } from '../../database/database-columns';
 import { organizationUnits } from '../../organization/schemas/organization-unit.schema';
+import type { FocalPoint } from '../../shared/focal-point';
 
 export const events = snakeCase.table(
   'events',
@@ -18,8 +20,8 @@ export const events = snakeCase.table(
     slug: text('slug').notNull().unique(),
     description: text('description'),
     location: text('location'),
-    logoUrl: text('logo_url'),
     coverUrl: text('cover_url'),
+    coverFocalPoint: jsonb('cover_focal_point').$type<FocalPoint>(),
     organizationUnitId: uuid('organization_unit_id')
       .references(() => organizationUnits.id, { onDelete: 'cascade' })
       .notNull(),

@@ -1,6 +1,8 @@
 import { Injectable, Scope } from '@nestjs/common';
 import DataLoader from 'dataloader';
+import type { UserEntity } from '../../auth/schemas/auth.schema';
 import { RegisterLoader } from '../../graphql/interceptors';
+import { OrganizationUnitDataService } from '../../organization/organization-unit-data.service';
 import type { TimeEntryEntity } from '../../time-tracking/schemas/time-entry.schema';
 import { ShiftInviteStatus } from '../enums';
 import type { ShiftInstanceEntity } from '../schemas/shift-instance.schema';
@@ -14,6 +16,7 @@ export class ShiftInstanceLoader {
   constructor(
     private readonly shiftService: ShiftService,
     private readonly shiftCallOutService: ShiftCallOutService,
+    private readonly organizationUnitDataService: OrganizationUnitDataService,
   ) {}
 
   public readonly filledCountByInstanceId = new DataLoader<string, number>(
@@ -51,41 +54,99 @@ export class ShiftInstanceLoader {
     },
   );
 
-  public readonly lastCallOutByInstanceId = new DataLoader<
-    string,
-    ShiftCallOutSummary | null
-  >(async (instanceIds) => {
-    const summaries = await this.shiftCallOutService.getLastCallOutSummaries(
-      instanceIds as string[],
-    );
-    return instanceIds.map((id) => summaries.get(id) ?? null);
-  });
+  /** Keyed by `${organizationUnitId}:${instanceId}`; participating invitees. */
+  public readonly volunteersByKey = new DataLoader<string, UserEntity[]>(
+    async (keys) => {
+      const instanceIdsByOrgUnit = new Map<string, string[]>();
+      for (const key of keys) {
+        const [organizationUnitId, instanceId] = key.split(':');
+        const list = instanceIdsByOrgUnit.get(organizationUnitId) ?? [];
+        list.push(instanceId);
+        instanceIdsByOrgUnit.set(organizationUnitId, list);
+      }
 
-  public readonly callOutsByInstanceId = new DataLoader<
-    string,
-    ShiftCallOutSummary[]
-  >(async (instanceIds) => {
-    const history = await this.shiftCallOutService.getCallOutHistory(
-      instanceIds as string[],
-    );
-    return instanceIds.map((id) => history.get(id) ?? []);
-  });
+      const volunteersByKey = new Map<string, UserEntity[]>();
+      for (const [organizationUnitId, instanceIds] of instanceIdsByOrgUnit) {
+        const byInstanceId =
+          await this.shiftService.findVolunteersByInstanceIds(
+            instanceIds,
+            organizationUnitId,
+          );
+        for (const [instanceId, users] of byInstanceId) {
+          volunteersByKey.set(`${organizationUnitId}:${instanceId}`, users);
+        }
+      }
+
+      return keys.map((key) => volunteersByKey.get(key) ?? []);
+    },
+  );
+
+  /** Keyed by `${headerUnitId}:${instanceId}`; foreign instances get []. */
+  public readonly callOutsByKey = new DataLoader<string, ShiftCallOutSummary[]>(
+    async (keys) => {
+      const instanceIdsByHeaderUnit = new Map<string, string[]>();
+      for (const key of keys) {
+        const [headerUnitId, instanceId] = key.split(':');
+        const list = instanceIdsByHeaderUnit.get(headerUnitId) ?? [];
+        list.push(instanceId);
+        instanceIdsByHeaderUnit.set(headerUnitId, list);
+      }
+
+      const historyByKey = new Map<string, ShiftCallOutSummary[]>();
+      for (const [headerUnitId, instanceIds] of instanceIdsByHeaderUnit) {
+        const scopeUnitIds =
+          await this.organizationUnitDataService.listInclusiveDescendantUnitIds(
+            headerUnitId,
+          );
+        const history = await this.shiftCallOutService.getCallOutHistory(
+          instanceIds,
+          scopeUnitIds,
+        );
+        for (const [instanceId, batches] of history) {
+          historyByKey.set(`${headerUnitId}:${instanceId}`, batches);
+        }
+      }
+
+      return keys.map((key) => historyByKey.get(key) ?? []);
+    },
+  );
 
   public readonly instancesByShiftId = new DataLoader<
-    string,
-    ShiftInstanceEntity[]
-  >(async (shiftIds) => {
-    const rows = await this.shiftService.findPublicInstancesByShiftIds(
-      shiftIds as string[],
-    );
-    const byShiftId = new Map<string, ShiftInstanceEntity[]>();
-    for (const row of rows) {
-      const list = byShiftId.get(row.masterId) ?? [];
-      list.push(row);
-      byShiftId.set(row.masterId, list);
-    }
-    return shiftIds.map((id) => byShiftId.get(id) ?? []);
-  });
+    { shiftId: string; viewerId: string | null },
+    ShiftInstanceEntity[],
+    string
+  >(
+    async (keys) => {
+      // The viewer is part of the key because the batch also decides whether a
+      // members-only shift contributes its instances.
+      const shiftIdsByViewer = new Map<string | null, string[]>();
+      for (const key of keys) {
+        const list = shiftIdsByViewer.get(key.viewerId) ?? [];
+        list.push(key.shiftId);
+        shiftIdsByViewer.set(key.viewerId, list);
+      }
+
+      const instancesByKey = new Map<string, ShiftInstanceEntity[]>();
+      for (const [viewerId, shiftIds] of shiftIdsByViewer) {
+        const rows = await this.shiftService.findPublicInstancesByShiftIds(
+          shiftIds,
+          viewerId,
+        );
+        for (const row of rows) {
+          const key = `${viewerId ?? ''}:${row.masterId}`;
+          const list = instancesByKey.get(key) ?? [];
+          list.push(row);
+          instancesByKey.set(key, list);
+        }
+      }
+
+      return keys.map(
+        (key) =>
+          instancesByKey.get(`${key.viewerId ?? ''}:${key.shiftId}`) ?? [],
+      );
+    },
+    { cacheKeyFn: (key) => `${key.viewerId ?? ''}:${key.shiftId}` },
+  );
 
   // Keyed by `${instanceId}:${userId}` so the loader stays stateless — the
   // current user is otherwise not a DataLoader key.

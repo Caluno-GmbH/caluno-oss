@@ -73,16 +73,32 @@ test.describe('Login validation', () => {
       });
     }
   });
+});
 
-  test.describe('password length', () => {
-    test('rejects password shorter than 6', async ({ page }) => {
-      await login.fillForm({ email: VALID_EMAIL, password: '12345' });
-      await login.submit();
+/**
+ * Regression: the login form is a native form with a JS submit handler. When
+ * the handler is not attached yet (hydration pending) or bypassed (a password
+ * manager calling form.submit()), the browser falls back to the form's default
+ * GET method — which serialises email and password into the URL, where a
+ * locale/session redirect then echoes them into history, logs and referrers.
+ */
+test.describe('Login without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
 
-      expect(await login.fieldValidity('password')).toMatchObject({
-        valid: false,
-      });
-      await expect(page).toHaveURL(/\/login/);
-    });
+  test('a native submit never puts credentials in the URL', async ({
+    page,
+  }) => {
+    const login = new LoginPage(page);
+    await login.goto();
+    await login.fillForm({ email: VALID_EMAIL, password: VALID_PASSWORD });
+
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'load' }).catch(() => {}),
+      login.submit(),
+    ]);
+
+    const url = new URL(page.url());
+    expect(url.searchParams.has('email')).toBe(false);
+    expect(url.searchParams.has('password')).toBe(false);
   });
 });

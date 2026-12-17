@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { AppDataProvider } from '@/components/app-data-provider';
 import { LocaleCookieSeeder } from '@/components/locale-cookie-seeder';
 import { VolunteerNav } from '@/components/navigation/volunteer-nav';
+import { EeSlot } from '@/edition/enterprise-slot';
 import { resolveLocale } from '@/i18n/routing';
 import { requireAuth } from '@/lib/auth-server';
 import { GRAPHQL_API_URL } from '@/lib/constants';
@@ -37,9 +38,9 @@ export default async function VolunteeringOrgLayout({
       {localeSeed && <LocaleCookieSeeder value={localeSeed} />}
       <div className="flex min-h-screen flex-col">
         <main className="grow pb-24">{children}</main>
-
         <VolunteerNav isAdmin={isAdmin} />
       </div>
+      <EeSlot ee="who-is-in-prompt" />
     </AppDataProvider>
   );
 }

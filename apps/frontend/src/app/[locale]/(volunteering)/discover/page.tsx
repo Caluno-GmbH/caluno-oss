@@ -1,3 +1,4 @@
+import { getNow } from 'next-intl/server';
 import { DiscoverView } from '@/domain/home/components/discover-view';
 import { getDiscoverWindow } from '@/domain/home/lib/date-helpers';
 import { getDataClient } from '@/lib/data-client';
@@ -11,7 +12,7 @@ export default async function DiscoverPage({ params }: DiscoverPageProps) {
   const client = await getDataClient();
 
   const [availableShiftInstancesPage, availableEventsPage] = await Promise.all([
-    client.shift.findAvailableShiftInstances(getDiscoverWindow()),
+    client.shift.findAvailableShiftInstances(getDiscoverWindow(await getNow())),
     client.event.findAvailableEvents({ limit: 15 }),
   ]);
 

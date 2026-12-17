@@ -31,7 +31,7 @@ export class TimeTrackingMutationResolver {
   ): Promise<TimeEntry> {
     // A client-supplied volunteer id must belong to the unit (or an ancestor),
     // exactly like the manager check-in path. Without this, a time entry could
-    // be created for a user from another unit/organisation and the export
+    // be created for a user from another unit/organization and the export
     // would then disclose their personal data.
     const isMember = await this.membershipService.isMemberOfUnitOrAncestor(
       input.volunteerId,

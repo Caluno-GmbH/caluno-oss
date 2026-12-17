@@ -58,14 +58,14 @@ describe('buildLegalDocumentCards', () => {
 
 describe('formatLastChanged', () => {
   it('formats a German date without shifting the day', () => {
-    expect(formatLastChanged('2026-09-28', 'de')).toBe('28. Sept. 2026');
+    expect(formatLastChanged('2026-09-28', 'de')).toBe('28. Sep. 2026');
   });
 
   it('keeps the calendar day on a server east of Berlin', () => {
     const originalTz = process.env.TZ;
     process.env.TZ = 'Asia/Bangkok';
     try {
-      expect(formatLastChanged('2026-09-08', 'de')).toBe('8. Sept. 2026');
+      expect(formatLastChanged('2026-09-08', 'de')).toBe('8. Sep. 2026');
     } finally {
       if (originalTz === undefined) delete process.env.TZ;
       else process.env.TZ = originalTz;

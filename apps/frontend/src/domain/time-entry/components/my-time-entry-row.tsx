@@ -1,4 +1,4 @@
-import { TimeEntryStatus } from '@repo/data';
+import { TimeEntrySource, TimeEntryStatus } from '@repo/data';
 import { Card, CardContent } from '@repo/ui';
 import { useTranslations } from 'next-intl';
 import { useFormatting } from '@/lib/formatting/use-formatting';
@@ -29,6 +29,12 @@ export const MyTimeEntryRow = ({ entry }: { entry: TimeEntry }) => {
         <h3 className="truncate text-sm text-muted-foreground">
           {organizationUnit.organization.name} · {organizationUnit.name}
         </h3>
+        {(entry.source === TimeEntrySource.PlanningAuto ||
+          entry.source === TimeEntrySource.PlanningConfirmed) && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t('fromPlanning')}
+          </p>
+        )}
         <div className="mt-2 flex items-center justify-between">
           <span className="text-base">{duration}</span>
           <TimeEntryStatusBadge status={state} />

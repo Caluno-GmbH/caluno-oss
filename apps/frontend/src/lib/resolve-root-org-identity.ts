@@ -3,7 +3,7 @@ import { getDataClient } from '@/lib/data-client';
 import { requireOrgAccess } from '@/lib/org-context-server';
 import { requireFound } from '@/lib/require-found';
 
-/** Root org-unit name + logo for organisation-wide admin surfaces. */
+/** Root org-unit name + logo for organization-wide admin surfaces. */
 export const resolveRootOrgIdentity = cache(async (orgUId: string) => {
   const { org, organizations } = await requireOrgAccess(orgUId);
 

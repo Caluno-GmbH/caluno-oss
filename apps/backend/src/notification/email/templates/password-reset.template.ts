@@ -35,6 +35,7 @@ export async function passwordResetTemplate(
 
   return renderEmail({
     templateName: 'passwordResetTemplate',
+    t,
     subject: t('passwordReset.subject', { brandName }),
     previewText: t('passwordReset.previewText', { brandName }),
     body,

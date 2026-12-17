@@ -1,15 +1,13 @@
 import type { Database } from '../../database/database.module';
 import { ForbiddenGraphQLError } from '../../graphql/errors';
 
-export async function isUnitInOrg(
+export async function unitBelongsToOrg(
   db: Database,
   organizationUnitId: string,
   organizationId: string,
-): Promise<void> {
+): Promise<boolean> {
   if (!organizationUnitId || !organizationId) {
-    throw new ForbiddenGraphQLError(
-      'You can only perform this action if you are a member of an organization unit within this organization.',
-    );
+    return false;
   }
 
   const organizationUnit = await db.query.organizationUnits.findFirst({
@@ -17,7 +15,15 @@ export async function isUnitInOrg(
     columns: { id: true },
   });
 
-  if (!organizationUnit) {
+  return organizationUnit !== undefined;
+}
+
+export async function isUnitInOrg(
+  db: Database,
+  organizationUnitId: string,
+  organizationId: string,
+): Promise<void> {
+  if (!(await unitBelongsToOrg(db, organizationUnitId, organizationId))) {
     throw new ForbiddenGraphQLError(
       'You can only perform this action if you are a member of an organization unit within this organization.',
     );

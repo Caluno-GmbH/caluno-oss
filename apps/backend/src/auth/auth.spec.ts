@@ -32,7 +32,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { APIError } from 'better-auth';
 import { emailOTP } from 'better-auth/plugins';
-import { createAuthConfig } from './auth';
+import { createAuthConfig, relaxedRateLimitRules } from './auth';
 
 const privacyPolicyDirectory = mkdtempSync(
   join(tmpdir(), 'auth-privacy-policy-'),
@@ -135,6 +135,23 @@ describe('createAuthConfig', () => {
       expect(findUserByEmail).not.toHaveBeenCalled();
     });
   });
+
+  it.each(['staging', 'release', 'development', 'load-test'])(
+    'relaxes auth rate limits in %s',
+    (appEnv) => {
+      const rules = relaxedRateLimitRules(appEnv);
+      expect(rules['/sign-in/*']).toEqual({ window: 60, max: 1000 });
+      expect(rules['/email-otp/*']).toEqual({ window: 60, max: 1000 });
+    },
+  );
+
+  it.each(['production', undefined])(
+    'keeps default auth rate limits in %s',
+    (appEnv) => {
+      console.log('appEnv', appEnv);
+      expect(relaxedRateLimitRules(appEnv)).toEqual({});
+    },
+  );
 
   it('enforces the configured password length bounds', () => {
     expect(authConfig().emailAndPassword).toMatchObject({

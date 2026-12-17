@@ -16,3 +16,5 @@ export const ALL_ORGANIZATION_UNIT_AUTOMATION_KINDS: readonly OrganizationUnitAu
     OrganizationUnitAutomationKind.URGENT_CALL,
     OrganizationUnitAutomationKind.DISCOVERY_EMAIL,
   ];
+
+export { PlannedAttendanceMode } from './planned-attendance-mode.enum';

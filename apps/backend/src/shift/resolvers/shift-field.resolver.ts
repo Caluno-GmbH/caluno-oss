@@ -4,13 +4,15 @@ import {
   Session,
   type UserSession,
 } from '@thallesp/nestjs-better-auth';
+import { AuthService } from '../../auth/auth.service';
+import { PERMISSIONS } from '../../auth/constants';
 import { Loader } from '../../graphql/decorators/loader.decorator';
-import { Organization } from '../../organization/models/organization.model';
-import { OrganizationUnit } from '../../organization/models/organization-unit.model';
 import { RequiredFormRef } from '../../organization/models/organization-unit-required-form.model';
+import { PublicOrganization } from '../../organization/models/public-organization.model';
+import { PublicOrganizationUnit } from '../../organization/models/public-organization-unit.model';
 import { RequiredFormRefMapper } from '../../requirement-profile/mappers/required-form-ref.mapper';
-import { UserMapper } from '../../user/mappers/user.mapper';
-import { User } from '../../user/models/user.model';
+import { PublicUserMapper } from '../../user/mappers/public-user.mapper';
+import { PublicUser } from '../../user/models/public-user.model';
 import { ShiftInstanceMapper } from '../mappers/shift-instance.mapper';
 import { Shift } from '../models/shift.model';
 import { ShiftInstance } from '../models/shift-instance.model';
@@ -25,40 +27,64 @@ import { ShiftRequiredFormsLoader } from './shift-required-forms.loader';
 export class ShiftFieldResolver {
   constructor(
     private readonly shiftService: ShiftService,
-    private readonly userMapper: UserMapper,
+    private readonly publicUserMapper: PublicUserMapper,
+    private readonly authService: AuthService,
     private readonly shiftInstanceMapper: ShiftInstanceMapper,
     private readonly requiredFormRefMapper: RequiredFormRefMapper,
   ) {}
 
   @AllowAnonymous()
-  @ResolveField(() => User, { nullable: true })
+  @ResolveField(() => PublicUser, { nullable: true })
   async createdBy(
     @Parent() shift: ShiftEntity,
     @Session() session: UserSession,
-  ): Promise<User | null> {
+  ): Promise<PublicUser | null> {
     if (!session?.user) {
       return null;
     }
 
     const creator = await this.shiftService.findCreator(shift.createdById);
-    return this.userMapper.toModelOrThrow(creator);
+    return this.publicUserMapper.toModelOrThrow(creator);
   }
 
   @AllowAnonymous()
-  @ResolveField(() => OrganizationUnit)
+  @ResolveField(() => String, { nullable: true })
+  async createdByEmail(
+    @Parent() shift: ShiftEntity,
+    @Session() session: UserSession,
+  ): Promise<string | null> {
+    if (!session?.user) {
+      return null;
+    }
+
+    const canViewVolunteers = await this.authService.hasRequiredPermissions(
+      session.user.id,
+      shift.organizationUnitId,
+      [PERMISSIONS.VOLUNTEER_VIEW],
+    );
+    if (!canViewVolunteers) {
+      return null;
+    }
+
+    const creator = await this.shiftService.findCreator(shift.createdById);
+    return creator.email;
+  }
+
+  @AllowAnonymous()
+  @ResolveField(() => PublicOrganizationUnit)
   async organizationUnit(
     @Parent() shift: ShiftEntity,
     @Loader(ShiftLoader) loader: ShiftLoader,
-  ): Promise<OrganizationUnit> {
+  ): Promise<PublicOrganizationUnit> {
     return loader.organizationUnitById.load(shift.organizationUnitId);
   }
 
   @AllowAnonymous()
-  @ResolveField(() => Organization)
+  @ResolveField(() => PublicOrganization)
   async organization(
     @Parent() shift: ShiftEntity,
     @Loader(ShiftLoader) loader: ShiftLoader,
-  ): Promise<Organization> {
+  ): Promise<PublicOrganization> {
     return loader.organizationByUnitId.load(shift.organizationUnitId);
   }
 
@@ -68,12 +94,16 @@ export class ShiftFieldResolver {
     @Parent() shift: ShiftEntity & {
       windowedInstances?: ShiftInstanceEntity[];
     },
+    @Session() session: UserSession,
     @Loader(ShiftInstanceLoader) loader: ShiftInstanceLoader,
   ): Promise<ShiftInstance[]> {
     if (shift.windowedInstances !== undefined) {
       return this.shiftInstanceMapper.toArray(shift.windowedInstances);
     }
-    const rows = await loader.instancesByShiftId.load(shift.id);
+    const rows = await loader.instancesByShiftId.load({
+      shiftId: shift.id,
+      viewerId: session?.user?.id ?? null,
+    });
     return this.shiftInstanceMapper.toArray(rows);
   }
 

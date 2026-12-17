@@ -168,21 +168,35 @@
     "reasonLabel": "Reason given:",
     "subject": "Your membership request for {organizationName} was rejected"
   },
+  "firstOrganizationCreated": {
+    "detailCreatedAt": "Created at",
+    "detailCreatedBy": "Created by",
+    "detailEstimatedVolunteers": "Estimated volunteers",
+    "detailOrganization": "Organisation",
+    "heading": "New organisation on Caluno",
+    "intro": "{creatorName} has just created their first organisation, \"{organizationName}\".",
+    "previewText": "{creatorName} created {organizationName}.",
+    "subject": "New organisation: {organizationName}"
+  },
   "organizationCreated": {
     "buttonLabel": "Open {organizationName}",
     "footerNote": "You're receiving this because you created an organisation on {brandName}.",
-    "greetingAfter": "is now set up on {brandName}. You can start inviting teammates and scheduling assignments right away.",
-    "greetingBefore": "Hi {firstName},",
-    "heading": "Your organisation is ready",
-    "nextStepsHeading": "What to do next",
-    "previewText": "{organizationName} is ready. Invite your team and start scheduling assignments.",
-    "step1Detail": "add admins and coordinators so you're not scheduling alone.",
+    "greeting": "Hi {firstName},",
+    "guide": "You'll find step-by-step guides to every feature at {guideLink}.",
+    "heading": "Welcome to {brandName}",
+    "introAfter": "is set up — you can get started right away.",
+    "introBefore": "great to have you here. Your organisation",
+    "nextStepsHeading": "Your next steps",
+    "previewText": "{organizationName} is set up. Three steps to get you started.",
+    "signOff": "Your {brandName} team",
+    "step1Detail": "Bring in more admins so you're not planning alone.",
     "step1Title": "Invite your team",
-    "step2Detail": "set the times, roles, and how many volunteers you need.",
-    "step2Title": "Create your first assignments",
-    "step3Detail": "share your invite link and watch the schedule fill up.",
-    "step3Title": "Bring in volunteers",
-    "subject": "Your organisation \"{organizationName}\" is ready"
+    "step2Detail": "Set the time, place and number of volunteers you need.",
+    "step2Title": "Plan assignments",
+    "step3Detail": "Invite them directly to an assignment or share your organisation's invite link.",
+    "step3Title": "Invite volunteers",
+    "subject": "Welcome to {brandName}, {firstName}",
+    "support": "If you have any questions, we're here for you. Just write to us at {supportLink}."
   },
   "organizationUnitDeletionRequest": {
     "buttonLabel": "View unit",
@@ -297,6 +311,49 @@
     "subject": "Reminder: you're invited to {shiftTitle}",
     "whenRange": "{date} · {timeRange}"
   },
+  "shiftInstanceSeatOffer": {
+    "detailLocation": "Location",
+    "detailOrganization": "Organisation",
+    "detailShift": "Assignment",
+    "detailWhen": "When",
+    "whenRange": "{date} · {timeRange}",
+    "expired": {
+      "buttonLabel": "View assignment",
+      "footerNote": "You're receiving this email because you offered your place for this assignment on {brandName}.",
+      "greeting": "Hi {firstName}, nobody took over your place by 5 hours before the start. You're still planned in.",
+      "heading": "Nobody took over your place",
+      "note": "If you can't come after all, please cancel and contact your volunteer coordination.",
+      "previewText": "You're still planned in for {shiftTitle} at {organizationName} on {startsAt}.",
+      "subject": "You're still planned in: {shiftTitle}"
+    },
+    "offered": {
+      "buttonLabel": "Take over the place",
+      "footerNote": "You're receiving this email because you're on the waitlist for this assignment on {brandName}.",
+      "greeting": "Hi {firstName}, someone is looking for a replacement on an assignment you're waiting for. If you take over, you're in.",
+      "heading": "Someone is looking for a replacement",
+      "note": "The place goes to whoever takes it over first. If you have questions, contact your volunteer coordination.",
+      "previewText": "A place to take over for {shiftTitle} ({organizationName}) on {startsAt}.",
+      "subject": "Place to take over: {shiftTitle}"
+    },
+    "takenOver": {
+      "buttonLabel": "View assignment",
+      "footerNote": "You're receiving this email because you offered your place for this assignment on {brandName}.",
+      "greeting": "Hi {firstName}, someone took over your place. You're no longer planned in for this date.",
+      "heading": "Your place has been taken over",
+      "note": "Thanks for finding a replacement in time.",
+      "previewText": "Someone took over your place for {shiftTitle} ({organizationName}) on {startsAt}.",
+      "subject": "Your place has been taken over: {shiftTitle}"
+    },
+    "tookOver": {
+      "buttonLabel": "View assignment",
+      "footerNote": "You're receiving this email because you took over an offered place on {brandName}.",
+      "greeting": "Hi {firstName}, you took over the offered place. You're in.",
+      "heading": "You took over the place",
+      "note": "Thanks for stepping in. If you have questions, contact your volunteer coordination.",
+      "previewText": "You took over an offered place for {shiftTitle} ({organizationName}) on {startsAt}.",
+      "subject": "You took over a place: {shiftTitle}"
+    }
+  },
   "shiftInstanceSeriesCancelled": {
     "bodyMessage": "All assignments in the '{shiftTitle}' series from {fromDate} onward have been cancelled.",
     "detailFrom": "From",
@@ -386,12 +443,12 @@
     "detailOrganization": "Organisation",
     "detailShift": "Assignment",
     "detailWhen": "When",
-    "footerNote": "You're receiving this because you were on the waitlist for this assignment on {brandName}.",
-    "greeting": "Hi {firstName}, good news. A spot opened up and you're now confirmed for this assignment.",
-    "heading": "You're off the waitlist",
+    "footerNote": "You're receiving this because you were moved from the waitlist onto an assignment on {brandName}.",
+    "greeting": "Hi {firstName}, good news. A spot opened up and you were moved off the waitlist. You're now scheduled for this assignment.",
+    "heading": "You're scheduled for this assignment",
     "note": "Open the assignment to see the details and your schedule.",
-    "previewText": "A spot opened up and you're now confirmed for {shiftTitle} at {organizationName}.",
-    "subject": "You're confirmed for {shiftTitle}",
+    "previewText": "You were moved off the waitlist and are now scheduled for {shiftTitle} at {organizationName}.",
+    "subject": "You're scheduled for {shiftTitle}",
     "whenRange": "{date} · {timeRange}"
   },
   "shiftInstanceWaitlistSpotOpened": {
@@ -621,5 +678,17 @@
     "detailRecordedEnd": "Recorded end",
     "contactCoordinator": "If these times are wrong, please contact your coordinator.",
     "footerNote": "You're receiving this because a time entry of yours on {brandName} was closed automatically."
+  },
+  "calendarAttachment": {
+    "title": "Add it to your calendar",
+    "body": "The assignment is attached as a calendar file. Open it to add it to your calendar, whether you use Google, Apple or Outlook."
+  },
+  "calendarCancellation": {
+    "title": "Calendar update",
+    "body": "The attached file marks the date as cancelled in your calendar.",
+    "bodySeries": "The attached file marks your dates in this series as cancelled in your calendar."
+  },
+  "layout": {
+    "supportFooter": "Need a hand? Reach us at {supportLink}."
   }
 }

@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { DatabaseModule } from '../database/database.module';
+import { MetricModule } from '../metric/metric.module';
 import { StorageModule } from '../storage/storage.module';
+import { PublicUserMapper } from './mappers/public-user.mapper';
 import { UserMapper } from './mappers/user.mapper';
 import { UserWithProfileMapper } from './mappers/user-with-profile.mapper';
 import { UserFieldResolver } from './resolvers/user-field.resolver';
@@ -13,7 +15,7 @@ import { SlackReportSchedulerService } from './services/slack-report-scheduler.s
 import { UserService } from './user.service';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, StorageModule],
+  imports: [DatabaseModule, AuthModule, StorageModule, MetricModule],
   providers: [
     UserService,
     UserQueryResolver,
@@ -21,10 +23,11 @@ import { UserService } from './user.service';
     UserFieldResolver,
     UserWithProfileFieldResolver,
     UserMapper,
+    PublicUserMapper,
     UserWithProfileMapper,
     SlackReportService,
     SlackReportSchedulerService,
   ],
-  exports: [UserService, UserMapper],
+  exports: [UserService, UserMapper, PublicUserMapper],
 })
 export class UserModule {}

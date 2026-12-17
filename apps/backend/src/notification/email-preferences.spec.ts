@@ -31,6 +31,7 @@ describe('notification email groups', () => {
       NotificationEvent.SHIFT_INSTANCE_WAITLIST_SPOT_OPENED,
       NotificationEvent.SHIFT_INSTANCE_WAITLIST_JOINED,
       NotificationEvent.SHIFT_INSTANCE_WAITLIST_PROMOTED,
+      NotificationEvent.SHIFT_INSTANCE_SEAT_OFFER,
       NotificationEvent.EVENT_INVITED,
       NotificationEvent.ORGANIZATION_UNIT_INVITED,
     ]) {

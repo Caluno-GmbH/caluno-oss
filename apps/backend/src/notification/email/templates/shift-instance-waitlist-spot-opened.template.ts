@@ -96,6 +96,7 @@ export async function shiftInstanceWaitlistSpotOpenedTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceWaitlistSpotOpenedTemplate',
+    t,
     subject: t('shiftInstanceWaitlistSpotOpened.subject', {
       shiftTitle: data.shiftTitle,
     }),

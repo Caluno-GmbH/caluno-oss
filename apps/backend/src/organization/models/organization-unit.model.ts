@@ -1,6 +1,5 @@
 import { Field, ID, Int, ObjectType } from '@nestjs/graphql';
-
-import { createPaginatedResponseType } from '../../graphql/paginated-response.model';
+import { PlannedAttendanceMode } from '../enums/planned-attendance-mode.enum';
 import type { Organization } from './organization.model';
 import { Organization as OrganizationModel } from './organization.model';
 import { RequiredFormRef } from './organization-unit-required-form.model';
@@ -56,6 +55,13 @@ export class OrganizationUnit {
   @Field(() => Boolean)
   idVerificationEnabled!: boolean;
 
+  @Field(() => PlannedAttendanceMode)
+  plannedAttendanceMode!: PlannedAttendanceMode;
+
+  /** Exact time tracking: QR check-in records times. */
+  @Field(() => Boolean)
+  checkInTimeTrackingEnabled!: boolean;
+
   @Field(() => String, { nullable: true })
   description?: string | null;
 
@@ -83,13 +89,3 @@ export class OrganizationUnit {
   @Field(() => Int)
   openShiftsCount!: number;
 }
-
-export const OrganizationUnitPaginatedResponse =
-  createPaginatedResponseType<OrganizationUnit>(
-    OrganizationUnit,
-    'OrganizationUnit',
-  );
-
-export type OrganizationUnitPaginatedResponse = InstanceType<
-  typeof OrganizationUnitPaginatedResponse
->;

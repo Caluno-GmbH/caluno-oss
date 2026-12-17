@@ -1,5 +1,6 @@
 'use client';
 
+import { format } from 'date-fns';
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -88,8 +89,8 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       formatters={{
-        formatMonthDropdown: (date) =>
-          date.toLocaleString('default', { month: 'short' }),
+        formatMonthDropdown: (date, dateLib) =>
+          dateLib ? dateLib.format(date, 'LLL') : format(date, 'LLL'),
         ...formatters,
       }}
       classNames={{
@@ -209,7 +210,7 @@ function CalendarDayButton({
       ref={ref}
       variant="ghost"
       size="icon-md"
-      data-day={day.date.toLocaleDateString()}
+      data-day={day.isoDate}
       data-selected-single={
         modifiers.selected &&
         !modifiers.range_start &&

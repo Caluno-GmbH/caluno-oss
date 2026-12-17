@@ -61,6 +61,7 @@ gitleaks-report.json
 # Subagent-driven-development scratch workspaces
 .superpowers/
 docs/superpowers/
+docs/specs
 
 # Claude Code isolated worktrees
 .claude/worktrees/
@@ -74,3 +75,6 @@ mise.toml
 
 # Reasonix
 .reasonix/
+
+# AI assistant working directory
+.ai/

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  adminContactFromUser,
   hasConfiguredOrgUnitContact,
   orgUnitContactFromEntity,
   orgUnitWelcomeContactFromEntity,
@@ -36,19 +35,6 @@ describe('membership-request-contact', () => {
       name: 'Alex',
       email: 'alex@example.org',
       phone: '+49 30 123',
-    });
-  });
-
-  it('maps admin fallback contact from user', () => {
-    expect(
-      adminContactFromUser({
-        name: 'Admin User',
-        email: 'admin@example.org',
-      }),
-    ).toEqual({
-      name: 'Admin User',
-      email: 'admin@example.org',
-      phone: null,
     });
   });
 

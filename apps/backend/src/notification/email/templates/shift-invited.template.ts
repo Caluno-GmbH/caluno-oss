@@ -202,6 +202,7 @@ export async function shiftInvitedTemplate(
 
   return renderEmail({
     templateName: 'shiftInvitedTemplate',
+    t,
     subject: t('shiftInvited.subject', {
       shiftTitle: data.shiftTitle,
       organizationName: data.organizationUnitName,

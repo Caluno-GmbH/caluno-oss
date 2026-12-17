@@ -16,6 +16,7 @@ import {
   PageHeaderSlot,
 } from '@/components/navigation/page-header-context';
 import { ProfileNavIcon } from '@/components/navigation/profile-nav-icon';
+import { RequiredFormsBannerSlot } from '@/components/required-forms-banner-slot';
 import { VolunteerSheet } from '@/components/sheets/volunteer-sheet';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { OrgSyncProvider } from '@/domain/organization/components/org-sync-provider';
@@ -97,7 +98,10 @@ export default async function OrgLayout({
                     </div>
                   </div>
                 </header>
-                <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
+                <div className="flex flex-1 flex-col gap-4 p-4">
+                  <RequiredFormsBannerSlot />
+                  {children}
+                </div>
               </PageHeaderProvider>
             </SidebarInset>
           </SidebarProvider>

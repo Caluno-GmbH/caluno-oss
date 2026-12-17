@@ -1,6 +1,7 @@
 import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql';
 import { createPaginatedResponseType } from '../../graphql/paginated-response.model';
 import { OrganizationUnit } from '../../organization/models/organization-unit.model';
+import { PublicUser } from '../../user/models/public-user.model';
 import { User } from '../../user/models/user.model';
 import { MembershipRequestStatus } from '../enums';
 import { MembershipRequestContact } from './membership-request-contact.model';
@@ -20,8 +21,8 @@ export class MembershipRequest {
   @Field(() => OrganizationUnit)
   organizationUnit!: OrganizationUnit;
 
-  @Field(() => User, { nullable: true })
-  reviewedBy?: User | null;
+  @Field(() => PublicUser, { nullable: true })
+  reviewedBy?: PublicUser | null;
 
   @Field(() => MembershipRequestContact, { nullable: true })
   contact?: MembershipRequestContact | null;

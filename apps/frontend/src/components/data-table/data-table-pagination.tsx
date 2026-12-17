@@ -24,12 +24,15 @@ interface DataTablePaginationProps {
   name: string;
   /** Client-mode tables hold all rows in the browser, so they skip the server round trip. */
   shallow?: boolean;
+  /** Other URL param names, for a second table on a page that already uses `page`. */
+  urlKeys?: { page?: string; pageSize?: string };
 }
 
 export function DataTablePagination({
   total,
   name,
   shallow = false,
+  urlKeys,
 }: DataTablePaginationProps) {
   const t = useTranslations('Pagination');
   const tDataTable = useTranslations('DataTable');
@@ -37,7 +40,7 @@ export function DataTablePagination({
 
   const [{ page, pageSize }, setParams] = useQueryStates(
     { page: pageParser, pageSize: pageSizeParser },
-    { shallow },
+    { shallow, urlKeys },
   );
 
   const pageSizeNum = Number(pageSize ?? String(DEFAULT_PAGE_SIZE));

@@ -2,6 +2,7 @@ import { EventInviteStatus, ShiftInviteStatus } from '@repo/data';
 import { Empty, EmptyMedia, EmptyTitle } from '@repo/ui';
 import { MailIcon } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import { RequiredFormsBannerSlot } from '@/components/required-forms-banner-slot';
 import { InvitationsPageHeader } from '@/domain/home/components/invitations-page-header';
 import { InviteCardMyInvited } from '@/domain/home/components/invite-card-my-invited';
 import { mergeInvitations } from '@/domain/home/lib/merge-invitations';
@@ -28,6 +29,7 @@ export default async function InvitationsPage() {
     <>
       <InvitationsPageHeader />
       <div className="mx-auto w-full max-w-4xl px-6 pt-6 pb-4">
+        <RequiredFormsBannerSlot />
         {invitations.length === 0 ? (
           <Empty>
             <EmptyMedia variant="icon">

@@ -19,6 +19,7 @@ import { VolunteeringVolunteerRow } from './volunteering-volunteer-row';
 export type VolunteeringVolunteerListItem = {
   id: string;
   name: string;
+  email?: string | null;
   image?: string | null;
   state: ShiftVolunteeringDisplayState;
   completedDuration?: string;
@@ -93,6 +94,7 @@ function VolunteerRows({
         <VolunteeringVolunteerRow
           key={volunteer.id}
           name={volunteer.name}
+          email={volunteer.email}
           image={volunteer.image}
           state={volunteer.state}
           phase={phase}
@@ -121,6 +123,12 @@ function VolunteerRows({
           }
           onAction={
             onAction ? (action) => onAction(volunteer.id, action) : undefined
+          }
+          // The name opens the profile wherever the row offers "View".
+          onNameClick={
+            onAction && volunteer.iconActions?.includes('View')
+              ? () => onAction(volunteer.id, 'View')
+              : undefined
           }
           onStatusChange={
             onStatusChange

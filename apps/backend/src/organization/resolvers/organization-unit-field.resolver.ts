@@ -4,28 +4,26 @@ import {
   Session,
   type UserSession,
 } from '@thallesp/nestjs-better-auth';
+import { Loader } from '../../graphql/decorators';
 import { MembershipService } from '../../membership/membership.service';
 import { RequiredFormTargetType } from '../../requirement-profile/enums';
 import { RequiredFormRefMapper } from '../../requirement-profile/mappers/required-form-ref.mapper';
 import { RequiredFormService } from '../../requirement-profile/services/required-form.service';
 import { JoinStatus } from '../../shared/enums/join-status.enum';
-import { OrganizationMapper } from '../mappers/organization.mapper';
 import { OrganizationUnitMapper } from '../mappers/organization-unit.mapper';
-import { OrganizationUnitTypeMapper } from '../mappers/organization-unit-type.mapper';
 import { Organization } from '../models/organization.model';
 import { OrganizationUnit } from '../models/organization-unit.model';
 import { RequiredFormRef } from '../models/organization-unit-required-form.model';
 import { OrganizationUnitType } from '../models/organization-unit-type.model';
 import { OrganizationUnitService } from '../organization-unit.service';
 import type { OrganizationUnitEntity } from '../schemas/organization-unit.schema';
+import { OrganizationLoader } from './loader';
 
 @Resolver(() => OrganizationUnit)
 export class OrganizationUnitFieldResolver {
   constructor(
     private readonly organizationUnitService: OrganizationUnitService,
-    private readonly organizationMapper: OrganizationMapper,
     private readonly organizationUnitMapper: OrganizationUnitMapper,
-    private readonly organizationUnitTypeMapper: OrganizationUnitTypeMapper,
     private readonly requiredFormService: RequiredFormService,
     private readonly membershipService: MembershipService,
     private readonly requiredFormRefMapper: RequiredFormRefMapper,
@@ -43,8 +41,20 @@ export class OrganizationUnitFieldResolver {
   @ResolveField(() => Int)
   async openShiftsCount(
     @Parent() organizationUnit: OrganizationUnitEntity,
+    @Session() session: UserSession,
+    @Loader(OrganizationLoader) loader: OrganizationLoader,
   ): Promise<number> {
-    return this.organizationUnitService.countOpenShifts(organizationUnit.id);
+    const viewerId = session?.user?.id ?? null;
+    const isMember = viewerId
+      ? await loader.isMemberOfUnitOrAncestorByKey.load({
+          viewerId,
+          unitId: organizationUnit.id,
+        })
+      : false;
+    return this.organizationUnitService.countOpenShifts(
+      organizationUnit.id,
+      isMember,
+    );
   }
 
   @AllowAnonymous()
@@ -66,35 +76,28 @@ export class OrganizationUnitFieldResolver {
   @ResolveField(() => Organization)
   async organization(
     @Parent() organizationUnit: OrganizationUnitEntity,
+    @Loader(OrganizationLoader) loader: OrganizationLoader,
   ): Promise<Organization> {
-    const organization = await this.organizationUnitService.findOrganization(
-      organizationUnit.organizationId,
-    );
-    return this.organizationMapper.toModelOrThrow(organization);
+    return loader.organizationById.load(organizationUnit.organizationId);
   }
 
   @ResolveField(() => OrganizationUnitType)
   async type(
     @Parent() organizationUnit: OrganizationUnitEntity,
+    @Loader(OrganizationLoader) loader: OrganizationLoader,
   ): Promise<OrganizationUnitType> {
-    const organizationUnitType = await this.organizationUnitService.findType(
-      organizationUnit.typeId,
-    );
-    return this.organizationUnitTypeMapper.toModelOrThrow(organizationUnitType);
+    return loader.typeById.load(organizationUnit.typeId);
   }
 
   @ResolveField(() => OrganizationUnit, { nullable: true })
   async parent(
     @Parent() organizationUnit: OrganizationUnitEntity,
+    @Loader(OrganizationLoader) loader: OrganizationLoader,
   ): Promise<OrganizationUnit | null> {
     if (!organizationUnit.parentId) {
       return null;
     }
-
-    const parent = await this.organizationUnitService.findParent(
-      organizationUnit.parentId,
-    );
-    return this.organizationUnitMapper.toModel(parent);
+    return loader.unitById.load(organizationUnit.parentId);
   }
 
   @ResolveField(() => [OrganizationUnit])

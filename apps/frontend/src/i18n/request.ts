@@ -3,7 +3,8 @@ import path from 'node:path';
 import { hasLocale } from 'next-intl';
 import { getRequestConfig } from 'next-intl/server';
 import { hasEeEdition } from '@/edition/has-ee-edition';
-import { DEFAULT_TIMEZONE } from '@/lib/formatting/formats';
+import { DEFAULT_TIMEZONE } from '@/lib/formatting/zoned';
+import { logger } from '@/lib/logger';
 import { mergeEeMessages } from './merge-ee-messages';
 import { routing } from './routing';
 
@@ -29,7 +30,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
   const messages = (await import(`../../messages/${locale}.json`)).default;
 
   if (!hasEeEdition()) {
-    return { locale, timeZone: DEFAULT_TIMEZONE, messages };
+    return { locale, timeZone: DEFAULT_TIMEZONE, now: new Date(), messages };
   }
 
   // EE-only copy lives in its own `messages/ee/` tree so the OSS mirror
@@ -54,6 +55,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     return {
       locale,
       timeZone: DEFAULT_TIMEZONE,
+      now: new Date(),
       messages: mergeEeMessages(messages, eeMessages),
     };
   } catch (error) {
@@ -62,10 +64,11 @@ export default getRequestConfig(async ({ requestLocale }) => {
     }
     if (!warnedMissingEeMessages) {
       warnedMissingEeMessages = true;
-      console.warn(
-        `[i18n] EE edition detected but missing ${eeMessagesPath}; using base messages`,
+      logger.warn(
+        { eeMessagesPath },
+        '[i18n] EE edition detected but missing EE messages; using base messages',
       );
     }
-    return { locale, timeZone: DEFAULT_TIMEZONE, messages };
+    return { locale, timeZone: DEFAULT_TIMEZONE, now: new Date(), messages };
   }
 });

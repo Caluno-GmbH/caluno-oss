@@ -8,6 +8,7 @@ import {
   emailTheme,
   escapeHtml,
   heading,
+  infoBox,
   note,
   paragraph,
   renderEmail,
@@ -86,6 +87,7 @@ export async function shiftInstanceWaitlistPromotedTemplate(
       padding: '0 0 16px',
     })}
     ${detailTable(buildDetailRows(data, context))}
+    ${infoBox(t('calendarAttachment.title'), t('calendarAttachment.body'))}
     ${button({ href: shiftUrl, label: t('shiftInstanceWaitlistPromoted.buttonLabel') })}
     ${divider('0 0 16px')}
     ${note(t('shiftInstanceWaitlistPromoted.note'))}
@@ -93,6 +95,7 @@ export async function shiftInstanceWaitlistPromotedTemplate(
 
   return renderEmail({
     templateName: 'shiftInstanceWaitlistPromotedTemplate',
+    t,
     subject: t('shiftInstanceWaitlistPromoted.subject', {
       shiftTitle: data.shiftTitle,
       organizationName: data.organizationUnitName,

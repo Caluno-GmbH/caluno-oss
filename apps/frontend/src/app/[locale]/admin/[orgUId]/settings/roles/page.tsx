@@ -2,6 +2,7 @@ import { PermissionKey } from '@repo/data';
 import { Alert, AlertDescription, AlertTitle, Button } from '@repo/ui';
 import { Lock, PlusIcon } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import { AdminPageHeader } from '@/components/admin-page-header';
 import { RolesTable } from '@/domain/role/components/roles-table';
 import { canManageRoles } from '@/domain/role/lib/role-access';
 import { Link } from '@/i18n/navigation';
@@ -37,22 +38,20 @@ export default async function RolesPage({ params }: RolesPageProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="page-title">{t('page.title')}</h1>
-          <p className="text-muted-foreground mt-1">
-            {t('page.subtitle', { orgName: root.name })}
-          </p>
-        </div>
-        {canEdit && (
-          <Button asChild>
-            <Link href={`/admin/${orgUId}/settings/roles/new`}>
-              <PlusIcon />
-              {t('page.createButton')}
-            </Link>
-          </Button>
-        )}
-      </div>
+      <AdminPageHeader
+        title={t('page.title')}
+        subtitle={t('page.subtitle', { orgName: root.name })}
+        actions={
+          canEdit ? (
+            <Button asChild>
+              <Link href={`/admin/${orgUId}/settings/roles/new`}>
+                <PlusIcon />
+                {t('page.createButton')}
+              </Link>
+            </Button>
+          ) : null
+        }
+      />
 
       {!canEdit && (
         <Alert>

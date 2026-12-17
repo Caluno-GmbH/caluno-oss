@@ -1,18 +1,22 @@
 import type { User } from '@repo/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@repo/ui';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { getInitials } from '@/lib/get-initials';
 
 type UserCardProps = {
   user: Pick<User, 'name' | 'image'> & { email?: string | null };
   size?: 'sm' | 'lg' | 'default';
   hideEmail?: boolean;
+  /** Extra line under the name, e.g. a status hint. */
+  subtitle?: ReactNode;
 };
 
 export const UserCard = ({
   user,
   size = 'default',
   hideEmail = false,
+  subtitle,
 }: UserCardProps) => {
   const t = useTranslations('Common');
 
@@ -35,6 +39,7 @@ export const UserCard = ({
               {user.email}
             </div>
           )}
+          {subtitle}
         </div>
       </div>
     </div>

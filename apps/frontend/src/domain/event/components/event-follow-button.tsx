@@ -9,9 +9,12 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import type { EventForCalendar } from '@/domain/calendar/calendar-entries';
+import { showJoinedDialog } from '@/domain/calendar/components/joined-success-dialog';
 import { useRequiredFormsGate } from '@/domain/requirement-form/use-required-forms-gate';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { useSession } from '@/lib/auth';
+import { useAppNow } from '@/lib/formatting/use-app-now';
 
 interface EventFollowButtonProps {
   eventId: string;
@@ -23,10 +26,12 @@ interface EventFollowButtonProps {
   membershipState?: JoinStatus;
   eventRequiredForms?: RequiredForm[];
   organizationUnitRequiredForms?: RequiredForm[];
+  /** Offered as a calendar file in the success dialog right after joining. */
+  calendarEvent?: EventForCalendar;
 }
 
-function isBeforeOrAtEventStart(startsAt: string): boolean {
-  return Date.now() <= new Date(startsAt).getTime();
+function isBeforeOrAtEventStart(startsAt: string, now: Date): boolean {
+  return now.getTime() <= new Date(startsAt).getTime();
 }
 
 export function EventFollowButton({
@@ -38,6 +43,7 @@ export function EventFollowButton({
   membershipState = JoinStatus.None,
   eventRequiredForms = [],
   organizationUnitRequiredForms = [],
+  calendarEvent,
 }: EventFollowButtonProps) {
   const t = useTranslations('EventDetail');
   const joinEvent = useJoinEvent();
@@ -50,7 +56,8 @@ export function EventFollowButton({
   const [joinStatus, setJoinStatus] = useState(initialStatus);
   const [inviteStatus, setInviteStatus] = useState(initialInviteStatus);
   const session = useSession();
-  const canWithdrawOrCancel = isBeforeOrAtEventStart(startsAt);
+  const now = useAppNow();
+  const canWithdrawOrCancel = isBeforeOrAtEventStart(startsAt, now);
 
   useEffect(() => {
     setJoinStatus(initialStatus);
@@ -103,6 +110,7 @@ export function EventFollowButton({
           setJoinStatus(JoinStatus.Joined);
           setInviteStatus(EventInviteStatus.Joined);
           if (isAuto) router.push('/');
+          else if (calendarEvent) showJoinedDialog({ event: calendarEvent });
         } else if (result.status === JoinStatus.PendingApproval) {
           setJoinStatus(JoinStatus.PendingApproval);
           setInviteStatus(EventInviteStatus.AwaitingAdminApproval);
@@ -141,6 +149,7 @@ export function EventFollowButton({
       goToCombinedForms,
       t,
       needsCombinedForms,
+      calendarEvent,
     ],
   );
 

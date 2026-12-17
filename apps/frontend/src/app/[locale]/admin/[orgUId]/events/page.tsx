@@ -1,5 +1,6 @@
 import { PermissionKey } from '@repo/data';
 import { getTranslations } from 'next-intl/server';
+import { AdminPageHeader } from '@/components/admin-page-header';
 import { CreateEventButton } from '@/domain/event/components/create-event-button';
 import { EventCardGrid } from '@/domain/event/components/event-card-grid';
 import { getDataClient } from '@/lib/data-client';
@@ -21,13 +22,11 @@ export default async function EventsPage({ params }: EventsPageProps) {
 
   return (
     <div className="flex flex-col h-full gap-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="page-title">{t('list.title')}</h1>
-          <p className="text-muted-foreground mt-1">{t('list.subtitle')}</p>
-        </div>
-        {canEdit && <CreateEventButton orgUId={orgUId} />}
-      </div>
+      <AdminPageHeader
+        title={t('list.title')}
+        subtitle={t('list.subtitle')}
+        actions={canEdit ? <CreateEventButton orgUId={orgUId} /> : null}
+      />
 
       <EventCardGrid events={events} orgUId={orgUId} canEdit={canEdit} />
     </div>

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { ForbiddenException } from '@nestjs/common';
 import { PERMISSIONS } from '../../auth/constants';
+import { MAX_IMAGE_BYTES } from '../constants/purpose-validation';
 import { FilePurpose, FileStatus, FileVisibility } from '../enums';
 import { FileService } from './file.service';
 import {
@@ -322,7 +323,7 @@ describe('FileService completeUpload failures', () => {
 
   it('deletes the object when the size is invalid', async () => {
     const { service, s3, file } = build({
-      contentLength: 11 * 1024 * 1024,
+      contentLength: MAX_IMAGE_BYTES + 1,
       contentType: 'image/png',
     });
     await expect(service.completeUpload('user-1', file.id)).rejects.toThrow(
@@ -363,4 +364,28 @@ describe('FileService completeUpload failures', () => {
       'MIME type is invalid',
     );
   });
+});
+
+describe('FileService presignUpload', () => {
+  it.each([FilePurpose.DOCUMENT, FilePurpose.EXPORT])(
+    'rejects a client presign for server-generated %s files',
+    async (purpose) => {
+      const { service, s3 } = buildService();
+      const createPresignedUploadUrl = mock(() =>
+        Promise.resolve('https://signed.example/put'),
+      );
+      Object.assign(s3, { createPresignedUploadUrl });
+
+      await expect(
+        service.presignUpload('user-1', {
+          purpose,
+          filename: 'contract.pdf',
+          mimeType: 'application/pdf',
+          byteSize: 1024,
+          organizationUnitId: 'unit-1',
+        }),
+      ).rejects.toThrow('This file purpose is generated server-side');
+      expect(createPresignedUploadUrl).not.toHaveBeenCalled();
+    },
+  );
 });

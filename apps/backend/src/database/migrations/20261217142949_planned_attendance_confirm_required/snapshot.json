@@ -1,0 +1,50 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "152fc85a-ba77-485d-8fb7-2758b9069d40",
+  "prevIds": [
+    "7771da6e-effa-41ad-80d6-529241a3a33f",
+    "7d7dc5ff-d983-4c01-8683-e4fb0e7ec029",
+    "47d1624e-bcd0-49ab-be18-d7e38c03ada3",
+    "d386af6d-d867-4596-86d8-f3fa0366c62e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_instances",
+        "planned_attendance_confirm_required"
+      ],
+      "writes": [
+        "s|col|public.shift_instances.planned_attendance_confirm_required",
+        "n|col|public.shift_instances.planned_attendance_confirm_required",
+        "e|col|public.shift_instances.planned_attendance_confirm_required"
+      ],
+      "reads": [
+        "n|tbl|public.shift_instances",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_instances",
+        "name": "planned_attendance_confirm_required",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

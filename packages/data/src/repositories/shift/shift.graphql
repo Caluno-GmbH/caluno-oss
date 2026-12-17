@@ -6,6 +6,10 @@ query GetShift($id: String!) {
     instructions
     location
     imageUrl
+    imageFocalPoint {
+      x
+      y
+    }
     visibility
     joinRequiresApproval
     createdAt
@@ -41,6 +45,63 @@ query GetShift($id: String!) {
       id
       title
       coverImageUrl
+      coverFocalPoint {
+        x
+        y
+      }
+    }
+  }
+}
+
+query GetShiftInstanceList(
+  $limit: Int!
+  $offset: Int!
+  $sort: ShiftInstanceSortField
+  $order: SortOrder
+  $search: String
+  $dateFrom: DateTime
+  $dateTo: DateTime
+  $location: String
+  $visibility: ShiftVisibility
+  $fill: ShiftFillFilter
+) {
+  shiftInstanceList(
+    limit: $limit
+    offset: $offset
+    sort: $sort
+    order: $order
+    search: $search
+    dateFrom: $dateFrom
+    dateTo: $dateTo
+    location: $location
+    visibility: $visibility
+    fill: $fill
+  ) {
+    items {
+      id
+      actualStartsAt
+      actualEndsAt
+      overrideTitle
+      overrideLocation
+      overrideMinVolunteers
+      overrideMaxVolunteers
+      filledCount
+      pendingCount
+      master {
+        id
+        title
+        rrule
+        visibility
+        location
+        minVolunteers
+        maxVolunteers
+      }
+    }
+    pagination {
+      total
+      limit
+      offset
+      hasMore
     }
   }
 }
@@ -93,7 +154,6 @@ query GetShifts(
       createdBy {
         id
         name
-        email
       }
     }
     pagination {
@@ -128,7 +188,6 @@ query GetEventShifts($eventId: ID!, $limit: Int!, $offset: Int!) {
       createdBy {
         id
         name
-        email
       }
     }
     pagination {
@@ -310,6 +369,20 @@ query GetShiftInstanceCallOutHistory($id: ID!) {
   }
 }
 
+mutation OfferShiftInstanceSeat($instanceId: String!) {
+  offerShiftInstanceSeat(instanceId: $instanceId) {
+    status
+    seatOfferedAt
+  }
+}
+
+mutation WithdrawShiftInstanceSeatOffer($instanceId: String!) {
+  withdrawShiftInstanceSeatOffer(instanceId: $instanceId) {
+    status
+    seatOfferedAt
+  }
+}
+
 mutation JoinShiftInstance($instanceId: String!) {
   joinShiftInstance(instanceId: $instanceId) {
     status
@@ -366,6 +439,31 @@ query GetActiveShiftInstances($userId: String!) {
   }
 }
 
+# Every date of one series with what the admin date list shows per row.
+query GetShiftDateList($shiftId: ID!) {
+  shiftInstances(shiftId: $shiftId) {
+    id
+    actualStartsAt
+    actualEndsAt
+    isCancelled
+    overrideTitle
+    overrideLocation
+    overrideMinVolunteers
+    overrideMaxVolunteers
+    filledCount
+    pendingCount
+    master {
+      id
+      title
+      rrule
+      visibility
+      location
+      minVolunteers
+      maxVolunteers
+    }
+  }
+}
+
 query GetShiftInstances($shiftId: ID!) {
   shiftInstances(shiftId: $shiftId) {
     id
@@ -406,6 +504,10 @@ query GetShiftInstance($id: ID!) {
       rrule
       createdAt
       imageUrl
+      imageFocalPoint {
+        x
+        y
+      }
       createdBy {
         id
         name
@@ -415,6 +517,7 @@ query GetShiftInstance($id: ID!) {
     invites {
       status
       remindedAt
+      statusChangedAt
       user {
         id
         name
@@ -439,11 +542,13 @@ query GetWeeklyShifts(
   $startsAfter: DateTime!
   $endsBefore: DateTime!
   $eventId: ID
+  $shiftId: ID
 ) {
   weeklyShifts(
     startsAfter: $startsAfter
     endsBefore: $endsBefore
     eventId: $eventId
+    shiftId: $shiftId
   ) {
     id
     overrideTitle
@@ -478,6 +583,7 @@ query GetWeeklyShifts(
 
 fragment PublicShiftDetailInstanceFields on ShiftInstance {
   id
+  masterId
   actualStartsAt
   actualEndsAt
   overrideTitle
@@ -485,7 +591,9 @@ fragment PublicShiftDetailInstanceFields on ShiftInstance {
   overrideJoinRequiresApproval
   filledCount
   spotsLeft
+  offeredSeatCount
   myInviteStatus
+  mySeatOfferedAt
   isIntendingToJoin
   requiredFormsCount
   requiredForms {
@@ -513,7 +621,9 @@ fragment VolunteerHomeShiftInstance on ShiftInstance {
   isCheckedIn
   filledCount
   spotsLeft
+  offeredSeatCount
   myInviteStatus
+  mySeatOfferedAt
   myInvitedAt
   isIntendingToJoin
   master {
@@ -531,6 +641,10 @@ fragment VolunteerHomeShiftInstance on ShiftInstance {
       id
       title
       coverImageUrl
+      coverFocalPoint {
+        x
+        y
+      }
     }
   }
 }
@@ -661,4 +775,24 @@ mutation CheckInAddToShiftInstance(
 
 query GetEventShiftInstanceStarts($eventId: ID!) {
   eventShiftInstanceStarts(eventId: $eventId)
+}
+
+query GetVolunteerShiftActivity(
+  $volunteerId: ID!
+  $startsAfter: DateTime!
+  $endsBefore: DateTime!
+) {
+  volunteerShiftActivity(
+    volunteerId: $volunteerId
+    startsAfter: $startsAfter
+    endsBefore: $endsBefore
+  ) {
+    shiftInstanceId
+    title
+    location
+    startsAt
+    endsAt
+    inviteStatus
+    checkedIn
+  }
 }

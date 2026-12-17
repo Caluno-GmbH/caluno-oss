@@ -12,13 +12,15 @@
     "stress": "bun run operations && mkdir -p results && K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=results/stress.html k6 run -e PROFILE=stress src/test.ts",
     "spike": "bun run operations && mkdir -p results && K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=results/spike.html k6 run -e PROFILE=spike src/test.ts",
     "soak": "bun run operations && mkdir -p results && K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=results/soak.html k6 run -e PROFILE=soak src/test.ts",
-    "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json"
+    "check-types": "node ../../node_modules/typescript-7/bin/tsc --noEmit && node ../../node_modules/typescript-7/bin/tsc --noEmit -p tsconfig.scripts.json",
+    "outdated": "bun outdated",
+    "update": "bun update"
   },
   "devDependencies": {
     "@repo/typescript-config": "*",
-    "@types/bun": "^1.4.4",
-    "@types/k6": "^2.3.1",
-    "@types/node": "^24.19.2",
+    "@types/bun": "^1.4.5",
+    "@types/k6": "^2.4.1",
+    "@types/node": "^26.6.12",
     "typescript": "^6.0.3"
   }
 }

@@ -5,13 +5,14 @@ import { registerEnumType } from '@nestjs/graphql';
  *
  * Keys are uppercase and values lowercase on purpose: `registerEnumType`
  * derives GraphQL enum *names* from the keys (so the schema reads `CONTRACTS`,
- * `INVOICES`, `MEMBERSHIP_REQUESTS`), while the database stores the lowercase
+ * `INVOICES`, `MEMBERSHIP_REQUESTS`, `MEMBERSHIPS`), while the database stores the lowercase
  * values.
  */
 export enum ChangeArea {
   CONTRACTS = 'contracts',
   INVOICES = 'invoices',
   MEMBERSHIP_REQUESTS = 'membership-requests',
+  MEMBERSHIPS = 'memberships',
 }
 
 registerEnumType(ChangeArea, {

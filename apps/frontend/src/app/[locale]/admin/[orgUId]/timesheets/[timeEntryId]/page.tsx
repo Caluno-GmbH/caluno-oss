@@ -13,7 +13,7 @@ import {
 import { getTranslations } from 'next-intl/server';
 import { ActionBar } from '@/domain/time-entry/components/action-bar';
 import { TimeEntryStatusBadge } from '@/domain/time-entry/components/time-entry-status-badge';
-import { describeRecorder } from '@/domain/time-entry/recorder';
+import { recordedByMessage } from '@/domain/time-entry/recorder';
 import { shiftTitle } from '@/domain/time-entry/shift-title';
 import { getDataClient } from '@/lib/data-client';
 import { getFormatting } from '@/lib/formatting/formatting-server';
@@ -38,7 +38,7 @@ export default async function TimeEntryDetailPage({
   const { formatDateTime, formatRange, formatDuration } = await getFormatting();
 
   const isOpen = entry.status === TimeEntryStatus.Open;
-  const recorder = describeRecorder(entry);
+  const recordedBy = recordedByMessage(entry);
 
   return (
     <div className="space-y-6">
@@ -132,9 +132,10 @@ export default async function TimeEntryDetailPage({
                   <dd className="ml-6">
                     {formatDateTime(parseISO(entry.createdAt))}
                     <span className="text-muted-foreground mt-1 block text-sm">
-                      {recorder.name
-                        ? t('table.recordedBy', { name: recorder.name })
-                        : t('table.recordedByUnknown')}
+                      {t(
+                        recordedBy.key,
+                        'values' in recordedBy ? recordedBy.values : undefined,
+                      )}
                     </span>
                   </dd>
                 </div>

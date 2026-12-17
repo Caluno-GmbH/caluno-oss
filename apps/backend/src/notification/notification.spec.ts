@@ -2,6 +2,7 @@ jest.mock('nanoid', () => ({
   customAlphabet: () => () => 'abcdefghijkl',
 }));
 
+import { ConfigService } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { Test, type TestingModule } from '@nestjs/testing';
 import type { Locale } from '../graphql/locale';
@@ -21,6 +22,8 @@ import { RecurrenceDay } from '../shift/enums';
 import { UserService } from '../user/user.service';
 import { CheckInQrService } from './email/check-in-qr.service';
 import { EmailService } from './email/email.service';
+import { EmailCategory } from './email/outbox/email-outbox.enums';
+import { EmailOutboxService } from './email/outbox/email-outbox.service';
 import { documentAwaitingSignatureTemplate } from './email/templates/document-awaiting-signature.template';
 import { documentDeclinedByOrgTemplate } from './email/templates/document-declined-by-org.template';
 import { eventCancelledTemplate } from './email/templates/event-cancelled.template';
@@ -28,6 +31,7 @@ import { eventDetailsChangedTemplate } from './email/templates/event-details-cha
 import { eventInvitedTemplate } from './email/templates/event-invited.template';
 import { eventJoinedTemplate } from './email/templates/event-joined.template';
 import { eventRemovedTemplate } from './email/templates/event-removed.template';
+import { firstOrganizationCreatedTemplate } from './email/templates/first-organization-created.template';
 import { membershipApprovedTemplate } from './email/templates/membership-approved.template';
 import { membershipLeftTemplate } from './email/templates/membership-left.template';
 import { membershipRejectedTemplate } from './email/templates/membership-rejected.template';
@@ -96,6 +100,8 @@ describe('NotificationModule', () => {
   let emailService: { send: jest.Mock };
   let userService: { findById: jest.Mock };
   let userLocaleService: { resolveForUser: jest.Mock };
+  let emailOutbox: { enqueue: jest.Mock };
+  let config: Record<string, string | undefined>;
   const originalWebUrl = process.env.WEB_URL;
 
   beforeEach(async () => {
@@ -110,6 +116,8 @@ describe('NotificationModule', () => {
     userLocaleService = {
       resolveForUser: jest.fn().mockResolvedValue('en'),
     };
+    emailOutbox = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    config = {};
 
     moduleRef = await Test.createTestingModule({
       imports: [
@@ -131,6 +139,11 @@ describe('NotificationModule', () => {
         { provide: EmailService, useValue: emailService },
         { provide: UserService, useValue: userService },
         { provide: UserLocaleService, useValue: userLocaleService },
+        { provide: EmailOutboxService, useValue: emailOutbox },
+        {
+          provide: ConfigService,
+          useValue: { get: (key: string) => config[key] },
+        },
         {
           provide: AppI18nService,
           useValue: {
@@ -168,6 +181,8 @@ describe('NotificationModule', () => {
       organizationUnitId: 'unit-root-1',
       organizationName: 'Acme Volunteers',
       userId: user.id,
+      isFirstOrganization: false,
+      estimatedVolunteerCount: null,
     };
     const expected = await organizationCreatedTemplate(
       {
@@ -192,6 +207,116 @@ describe('NotificationModule', () => {
     });
   });
 
+  it('emails the onboarding inbox in German when a user creates their first organization', async () => {
+    config.ONBOARDING_NOTIFICATION_EMAIL = 'onboarding@example.com';
+    const user = {
+      id: 'user-first-org',
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+    };
+    userService.findById.mockResolvedValue(user);
+
+    notificationService.notifyOrganizationCreated({
+      organizationUnitId: 'unit-root-1',
+      organizationName: 'Acme Volunteers',
+      userId: user.id,
+      isFirstOrganization: true,
+      estimatedVolunteerCount: 15,
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const expected = await firstOrganizationCreatedTemplate(
+      {
+        organizationName: 'Acme Volunteers',
+        creatorName: user.name,
+        creatorEmail: user.email,
+        estimatedVolunteerCount: 15,
+        createdAt: new Date(),
+      },
+      createFixtureTranslator('de'),
+    );
+    expect(emailOutbox.enqueue).toHaveBeenCalledTimes(1);
+    expect(emailOutbox.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        category: EmailCategory.SUPPORT,
+        to: 'onboarding@example.com',
+        subject: expected.subject,
+        organizationUnitId: 'unit-root-1',
+      }),
+    );
+    const { html } = emailOutbox.enqueue.mock.calls[0][0];
+    expect(html).toContain('Jane Doe');
+    expect(html).toContain('jane@example.com');
+    expect(html).toContain('Geschätzte Ehrenamtliche');
+    expect(html).toMatch(/>\s*15\s*</);
+  });
+
+  it('leaves out the volunteer estimate when none was given', async () => {
+    config.ONBOARDING_NOTIFICATION_EMAIL = 'onboarding@example.com';
+    userService.findById.mockResolvedValue({
+      id: 'user-no-estimate',
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+    });
+
+    notificationService.notifyOrganizationCreated({
+      organizationUnitId: 'unit-root-4',
+      organizationName: 'No Estimate Org',
+      userId: 'user-no-estimate',
+      isFirstOrganization: true,
+      estimatedVolunteerCount: null,
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const { html } = emailOutbox.enqueue.mock.calls[0][0];
+    expect(html).not.toContain('Geschätzte Ehrenamtliche');
+  });
+
+  it('does not email the onboarding inbox for a later organization', async () => {
+    config.ONBOARDING_NOTIFICATION_EMAIL = 'onboarding@example.com';
+    userService.findById.mockResolvedValue({
+      id: 'user-second-org',
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+    });
+
+    notificationService.notifyOrganizationCreated({
+      organizationUnitId: 'unit-root-2',
+      organizationName: 'Second Org',
+      userId: 'user-second-org',
+      isFirstOrganization: false,
+      estimatedVolunteerCount: null,
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(emailOutbox.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('falls back to onboarding@caluno.org when no onboarding inbox is configured', async () => {
+    userService.findById.mockResolvedValue({
+      id: 'user-default-inbox',
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+    });
+
+    notificationService.notifyOrganizationCreated({
+      organizationUnitId: 'unit-root-3',
+      organizationName: 'Default Inbox Org',
+      userId: 'user-default-inbox',
+      isFirstOrganization: true,
+      estimatedVolunteerCount: null,
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(emailOutbox.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'onboarding@caluno.org' }),
+    );
+  });
+
   it('sends organization created email in German when recipient locale is de', async () => {
     const user = {
       id: 'user-owner-de',
@@ -205,6 +330,8 @@ describe('NotificationModule', () => {
       organizationUnitId: 'unit-root-1',
       organizationName: 'Acme Volunteers',
       userId: user.id,
+      isFirstOrganization: false,
+      estimatedVolunteerCount: null,
     };
     const expected = await organizationCreatedTemplate(
       {
@@ -225,7 +352,7 @@ describe('NotificationModule', () => {
       subject: expected.subject,
       html: expected.html,
     });
-    expect(expected.subject).toContain('bereit');
+    expect(expected.subject).toBe('Willkommen bei Caluno, Jane');
   });
 
   it('renders password reset email with reset link and expiry', async () => {
@@ -334,6 +461,8 @@ describe('NotificationModule', () => {
       organizationUnitId: 'unit-root-1',
       organizationName: 'Acme Volunteers',
       userId: user.id,
+      isFirstOrganization: false,
+      estimatedVolunteerCount: null,
     };
     const expected = await membershipApprovedTemplate(
       {
@@ -460,6 +589,8 @@ describe('NotificationModule', () => {
       organizationUnitId: 'unit-root-1',
       organizationName: 'Acme Volunteers',
       userId: user.id,
+      isFirstOrganization: false,
+      estimatedVolunteerCount: null,
     };
     const expected = await membershipRemovedTemplate(
       {
@@ -823,6 +954,12 @@ describe('NotificationModule', () => {
       to: 'sam@example.com',
       subject: expected.subject,
       html: expected.html,
+      attachments: [
+        expect.objectContaining({
+          filename: 'morning-kitchen-2026-07-10.ics',
+          contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+        }),
+      ],
     });
   });
 
@@ -923,6 +1060,12 @@ describe('NotificationModule', () => {
       to: 'sam@example.com',
       subject: expected.subject,
       html: expected.html,
+      attachments: [
+        expect.objectContaining({
+          filename: 'morning-kitchen-2026-07-10.ics',
+          contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+        }),
+      ],
     });
   });
 
@@ -945,6 +1088,7 @@ describe('NotificationModule', () => {
       shiftTitle: 'Morning Kitchen',
       shiftLocation: 'Main hall',
       recipientUserIds: ['volunteer-1'],
+      joinedUserIds: [],
       startsAt,
       endsAt,
       instanceId: 'instance-1',
@@ -974,6 +1118,48 @@ describe('NotificationModule', () => {
     });
   });
 
+  it('attaches a calendar cancellation only for volunteers who had a seat', async () => {
+    userService.findById.mockImplementation((id: string) =>
+      Promise.resolve({
+        id,
+        name: id === 'volunteer-1' ? 'Sam Volunteer' : 'Other User',
+        email: id === 'volunteer-1' ? 'sam@example.com' : 'other@example.com',
+      }),
+    );
+
+    notificationService.notifyShiftInstanceCancelled({
+      organizationUnitId: 'unit-root-1',
+      organizationUnitName: 'Acme Volunteers',
+      shiftId: 'shift-1',
+      shiftTitle: 'Morning Kitchen',
+      shiftLocation: 'Main hall',
+      recipientUserIds: ['volunteer-1', 'volunteer-2'],
+      joinedUserIds: ['volunteer-1'],
+      startsAt: new Date('2026-07-10T09:00:00.000Z'),
+      endsAt: new Date('2026-07-10T12:00:00.000Z'),
+      instanceId: 'instance-1',
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const sent = emailService.send.mock.calls.map(
+      ([email]: [{ userId: string; html: string; attachments?: unknown[] }]) =>
+        email,
+    );
+    const joined = sent.find((email) => email.userId === 'volunteer-1');
+    const invitedOnly = sent.find((email) => email.userId === 'volunteer-2');
+
+    expect(joined?.attachments).toEqual([
+      expect.objectContaining({
+        filename: 'morning-kitchen-2026-07-10.ics',
+        contentType: 'text/calendar; charset=utf-8; method=CANCEL',
+      }),
+    ]);
+    expect(joined?.html).toContain('Calendar update');
+    expect(invitedOnly?.attachments).toBeUndefined();
+    expect(invitedOnly?.html).not.toContain('Calendar update');
+  });
+
   it('sends shift instance series cancelled emails to affected volunteers', async () => {
     const fromDate = new Date('2026-07-10T00:00:00.000Z');
 
@@ -993,6 +1179,7 @@ describe('NotificationModule', () => {
       shiftLocation: 'Main hall',
       recipientUserIds: ['volunteer-1'],
       fromDate,
+      joinedInstancesByUserId: {},
     };
     const expected = await shiftInstanceSeriesCancelledTemplate(
       {
@@ -1016,6 +1203,65 @@ describe('NotificationModule', () => {
       subject: expected.subject,
       html: expected.html,
     });
+  });
+
+  it('attaches one series calendar cancellation with only the dates the volunteer had a seat on', async () => {
+    userService.findById.mockImplementation((id: string) =>
+      Promise.resolve({
+        id,
+        name: id === 'volunteer-1' ? 'Sam Volunteer' : 'Other User',
+        email: id === 'volunteer-1' ? 'sam@example.com' : 'other@example.com',
+      }),
+    );
+
+    notificationService.notifyShiftInstanceSeriesCancelled({
+      organizationUnitId: 'unit-root-1',
+      organizationUnitName: 'Acme Volunteers',
+      shiftId: 'shift-1',
+      shiftTitle: 'Morning Kitchen',
+      shiftLocation: 'Main hall',
+      recipientUserIds: ['volunteer-1', 'volunteer-2'],
+      fromDate: new Date('2026-07-10T00:00:00.000Z'),
+      joinedInstancesByUserId: {
+        'volunteer-1': [
+          {
+            instanceId: 'instance-1',
+            startsAt: new Date('2026-07-10T09:00:00.000Z'),
+            endsAt: new Date('2026-07-10T12:00:00.000Z'),
+          },
+          {
+            instanceId: 'instance-3',
+            startsAt: new Date('2026-07-24T09:00:00.000Z'),
+            endsAt: new Date('2026-07-24T12:00:00.000Z'),
+          },
+        ],
+      },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const sent = emailService.send.mock.calls.map(
+      ([email]: [
+        {
+          userId: string;
+          html: string;
+          attachments?: { filename: string; content: Buffer }[];
+        },
+      ]) => email,
+    );
+    const joined = sent.find((email) => email.userId === 'volunteer-1');
+    const invitedOnly = sent.find((email) => email.userId === 'volunteer-2');
+
+    expect(joined?.attachments).toHaveLength(1);
+    const ics = joined?.attachments?.[0]?.content.toString('utf8') ?? '';
+    expect(joined?.attachments?.[0]?.filename).toBe('morning-kitchen.ics');
+    expect(ics).toContain('METHOD:CANCEL');
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(ics).toContain('UID:shift-instance-instance-1@caluno.org');
+    expect(ics).toContain('UID:shift-instance-instance-3@caluno.org');
+    expect(joined?.html).toContain('Calendar update');
+    expect(invitedOnly?.attachments).toBeUndefined();
+    expect(invitedOnly?.html).not.toContain('Calendar update');
   });
 
   it('sends shift invited emails for all-instance invites', async () => {
@@ -1230,6 +1476,8 @@ describe('NotificationModule', () => {
       eventTitle: 'Community Fair',
       eventLocation: 'Main hall',
       recipientUserIds: ['volunteer-1'],
+      eventId: 'event-1',
+      joinedUserIds: [],
       startsAt,
       endsAt,
     };
@@ -1423,6 +1671,8 @@ describe('NotificationModule', () => {
       shiftTitle: 'Morning Kitchen',
       shiftLocation: 'Main hall',
       userId: user.id,
+      wasJoined: false,
+      instanceId: 'instance-1',
       startsAt,
       endsAt,
     };
@@ -1508,6 +1758,7 @@ describe('NotificationModule', () => {
       eventTitle: 'Community Fair',
       eventLocation: 'Main hall',
       userId: user.id,
+      wasJoined: false,
       startsAt,
       endsAt,
     };
@@ -1974,6 +2225,7 @@ describe('NotificationModule', () => {
       shiftTitle: 'Morning Kitchen',
       shiftLocation: 'Main hall',
       recipientUserIds: ['volunteer-1'],
+      joinedUserIds: [],
       startsAt: new Date('2026-07-10T09:00:00.000Z'),
       endsAt: new Date('2026-07-10T12:00:00.000Z'),
       instanceId: 'instance-1',

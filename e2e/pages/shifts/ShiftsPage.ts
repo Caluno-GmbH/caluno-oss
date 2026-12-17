@@ -1,8 +1,18 @@
 import { expect, type Page } from '@playwright/test';
-import type { Shift } from '../../fixtures/shift';
+import type { Recurrence, Shift } from '../../fixtures/shift';
 import { BASE_URL } from '../AuthPage';
 
 const SHIFTS_URL = /\/admin\/[0-9a-f-]{36}\/shifts/;
+
+// Recurrence summary shown in the open "Assignment created" dialog. Custom
+// recurrence lists the picked weekdays instead, asserted separately.
+const RECURRENCE_SUMMARY: Record<Recurrence, string | RegExp> = {
+  'Does not repeat': 'One-time',
+  'Every day': 'Daily',
+  'Every working day': 'Weekdays',
+  'Every weekend day': 'Weekends',
+  'Custom recurrence': /Mon\./,
+};
 
 export class ShiftsPage {
   constructor(private readonly page: Page) {}
@@ -186,16 +196,42 @@ export class ShiftsPage {
     await expect(this.createShiftButton).toBeVisible();
   }
 
+  // Dismisses the "Assignment created" dialog and waits until it is gone, so a
+  // following confirmation can't be mistaken for the stale one.
+  async closeCreatedConfirmation() {
+    await this.page.keyboard.press('Escape');
+    await expect(this.shiftCreatedConfirmation).toBeHidden();
+  }
+
   async expectShiftCreated() {
     await expect(this.shiftCreatedConfirmation).toBeVisible();
   }
 
-  // One-time shifts show the "One-time" tag and date; invite-only recurring
-  // shifts land on the invite sheet covering future occurrences + weekdays.
+  // Invite-only assignments redirect to the invite sheet at
+  // /shifts/<id>/invite instead of showing the "Assignment created" dialog.
+  get inviteFormHeading() {
+    return this.page.getByText('You are managing volunteers for:');
+  }
+
+  async expectRedirectedToInvite(shiftId: string) {
+    await expect(this.page).toHaveURL(new RegExp(`/shifts/${shiftId}/invite`));
+    await expect(this.inviteFormHeading).toBeVisible();
+  }
+
+  // One-time shifts show the "One-time" tag and date; open recurring shifts
+  // show a recurrence summary; invite-only recurring shifts land on the invite
+  // sheet covering future occurrences + weekdays.
   async expectCreatedShift(shift: Shift) {
+    await expect(this.formDialog).toContainText(shift.name);
     if (shift.recurrence === 'Does not repeat') {
       await expect(this.formDialog.getByText('One-time')).toBeVisible();
       await expect(this.formDialog).toContainText(this.expectedShiftDate());
+    } else if (shift.openShift) {
+      // The open "Assignment created" dialog summarizes the recurrence
+      // (e.g. "Daily", "Weekdays"); only the invite sheet mentions occurrences.
+      await expect(this.formDialog).toContainText(
+        RECURRENCE_SUMMARY[shift.recurrence],
+      );
     } else {
       await expect(this.formDialog).toContainText(
         /future occurrences|future instances/i,

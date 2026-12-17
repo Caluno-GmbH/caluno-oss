@@ -66,7 +66,11 @@ export function useCheckInLiveReadiness({
   const readinessState = resolveVisibleCheckInReadiness(
     readiness
       ? resolveCheckInReadiness(
-          { ...readiness, membershipRequest },
+          {
+            ...readiness,
+            membershipRequest,
+            shiftInviteStatus: readiness.shiftInviteStatus ?? null,
+          },
           { requiresShift: !withoutShift },
         )
       : null,
